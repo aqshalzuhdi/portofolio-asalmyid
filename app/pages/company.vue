@@ -1,4 +1,8 @@
 <script setup>
+definePageMeta({
+    middleware: ['auth']
+})
+
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import Swal from 'sweetalert2'
 
@@ -8,9 +12,13 @@ let dtInterval = null
 
 const config = useRuntimeConfig()
 
-const isSaving = ref(false)
-const formEdit = ref({
+const companyModalTitle = ref("Create Company");
+const companyModalAction = ref("create");
+// const isSaving = ref(false)
+
+const form = ref({
     id: '',
+    logo: '',
     name: '',
     email: '',
     phone: '',
@@ -121,10 +129,13 @@ onMounted(() => {
 
                     if (rowData) {
                         // Masukkan data ke state form
-                        formEdit.value = { ...rowData }
+                        form.value = { ...rowData }
+
+                        companyModalAction.value = "update";
+                        companyModalTitle.value = "Edit Company";
 
                         // Tampilkan Bootstrap Modal menggunakan JS API Bootstrap 5
-                        const modalEl = document.getElementById('editCompanyModal')
+                        const modalEl = document.getElementById('companyModal')
                         const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
                         modal.show()
                     }
@@ -148,37 +159,60 @@ onBeforeUnmount(() => {
     }
 })
 
-// Fungsi saat form edit disubmit
-const handleUpdate = async () => {
-    isSaving.value = true // Aktifkan loading
+const createBtn = () => {
+    companyModalAction.value = "create";
+    companyModalTitle.value = "Create Company";
+
+    // Pastikan window.bootstrap ada sebelum menggunakannya
+    if (typeof window !== 'undefined' && window.bootstrap) {
+        const modalEl = document.getElementById('companyModal')
+        if (modalEl) {
+            const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
+            modal.show()
+        } else {
+            console.error('Elemen modal tidak ditemukan di DOM.')
+        }
+    } else {
+        console.error('Bootstrap JS belum ter-load.')
+    }
+}
+
+const isLoading = ref(false);
+
+// Fungsi yang dieksekusi saat form disubmit
+const handleFormSubmit = async () => {
+    isLoading.value = true
+
+    const sessionValue = useCookie('session').value || localStorage.getItem('session')
 
     try {
-        // Ambil session dari cookie Nuxt atau localStorage (sesuaikan dengan penyimpananmu)
-        // const sessionValue = useCookie('session').value || localStorage.getItem('session') || 'ed39c9870f4e4c20903c72840312798e'
-        const sessionValue = '05a2227bfd1a49358d3159b8bf8e9982'
-
-        // Susun payload sesuai format yang diminta
-        const payload = {
-            action: 'update',
-            session: sessionValue,
-            data: formEdit.value
-        }
-
-        // Lakukan request POST ke API
         const response = await $fetch(`${config.public.apiBase}/company`, {
             method: 'POST',
-            body: payload
+            body: {
+                action: companyModalAction.value,
+                session: sessionValue,
+                data: form.value
+            }
         })
 
-        console.log(payload);
-        console.log(response);
+        console.log(response)
 
-        // Cek jika response sukses dari backend
         if (response && response.status) {
-            // 1. Tutup modal Bootstrap
-            const modalEl = document.getElementById('editCompanyModal')
-            const modal = window.bootstrap.Modal.getInstance(modalEl)
-            modal.hide()
+            console.log('Berhasil disimpan:', response)
+
+            // Reset form
+            form.value.logo = ''
+            form.value.name = ''
+            form.value.email = ''
+            form.value.phone = ''
+            form.value.website = ''
+            form.value.industry = ''
+            form.value.address = ''
+
+            // Optional: Tutup modal secara otomatis via JS Bootstrap setelah sukses
+            const modalEl = document.getElementById('companyModal')
+            const modalInstance = window.bootstrap.Modal.getInstance(modalEl)
+            if (modalInstance) modalInstance.hide()
 
             // 2. Reload data pada DataTable secara otomatis agar data terbaru muncul
             if (dataTableInstance) {
@@ -188,32 +222,22 @@ const handleUpdate = async () => {
             Swal.fire({
                 icon: 'success',
                 title: 'Berhasil!',
-                text: 'Data company berhasil diperbarui.',
+                text: 'Data saved successfully.',
                 timer: 2000,
                 showConfirmButton: false
             })
-        } else {
-            Swal.fire({
-                icon: 'error',
-                title: 'Gagal',
-                text: response.message || 'Terjadi kesalahan saat memperbarui data.'
-            })
         }
-
     } catch (error) {
-        console.error('Error saat update data:', error)
         Swal.fire({
             icon: 'error',
-            title: 'Oops...',
-            text: 'Terjadi kesalahan koneksi ke server.'
+            title: 'Gagal',
+            text: response.message || 'Error while process data.'
         })
     } finally {
-        isSaving.value = false
+        isLoading.value = false
     }
 }
 
-// Fungsi untuk menghapus data
-// Fungsi untuk menghapus data dengan loading SweetAlert
 const handleDelete = async (id) => {
     const result = await Swal.fire({
         title: 'Apakah kamu yakin?',
@@ -229,8 +253,7 @@ const handleDelete = async (id) => {
         // 2. Jalankan fungsi async di dalam preConfirm
         preConfirm: async () => {
             try {
-                // const sessionValue = useCookie('session').value || localStorage.getItem('session') || ''
-                const sessionValue = '05a2227bfd1a49358d3159b8bf8e9982'
+                const sessionValue = useCookie('session').value || localStorage.getItem('session') || ''
 
                 const payload = {
                     action: 'delete',
@@ -291,7 +314,7 @@ const handleDelete = async (id) => {
                 <div class="col-12">
                     <div class="page-title-box">
                         <div class="page-title-right">
-                            <button type="button" class="btn btn-sm btn-primary">
+                            <button type="button" @click="createBtn" class="btn btn-sm btn-primary">
                                 <i class="mdi mdi-plus"></i>
                             </button>
                         </div>
@@ -323,44 +346,39 @@ const handleDelete = async (id) => {
             </div>
         </div>
 
-        <!-- Bootstrap Modal untuk Edit Company -->
-        <div class="modal fade" id="editCompanyModal" tabindex="-1" aria-labelledby="editModalLabel" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title" id="editModalLabel">Edit Company</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <Modal modalId="companyModal" :modalTitle="companyModalTitle" formId="frmCompany" :isLoading="isLoading">
+            <form id="frmCompany" @submit.prevent="handleFormSubmit">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Logo</label>
+                        <input v-model="form.logo" type="text" class="form-control" />
                     </div>
-                    <form @submit.prevent="handleUpdate">
-                        <div class="modal-body">
-                            <div class="mb-3">
-                                <label class="form-label">Company Name</label>
-                                <input v-model="formEdit.name" type="text" class="form-control" required />
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Email</label>
-                                <input v-model="formEdit.email" type="email" class="form-control" required />
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Phone</label>
-                                <input v-model="formEdit.phone" type="text" class="form-control" />
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Industry</label>
-                                <input v-model="formEdit.industry" type="text" class="form-control" />
-                            </div>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            <button type="submit" class="btn btn-primary" :disabled="isSaving">
-                                <span v-if="isSaving" class="spinner-border spinner-border-sm me-1" role="status"
-                                    aria-hidden="true"></span>
-                                <span>{{ isSaving ? 'Saving...' : 'Save Changes' }}</span>
-                            </button>
-                        </div>
-                    </form>
+                    <div class="mb-3">
+                        <label class="form-label">Name</label>
+                        <input v-model="form.name" type="text" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Email</label>
+                        <input v-model="form.email" type="email" class="form-control" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Phone</label>
+                        <input v-model="form.phone" type="text" class="form-control" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Website</label>
+                        <input v-model="form.website" type="text" class="form-control" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Industry</label>
+                        <input v-model="form.industry" type="text" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Address</label>
+                        <input v-model="form.address" type="text" class="form-control" required />
+                    </div>
                 </div>
-            </div>
-        </div>
+            </form>
+        </Modal>
     </div>
 </template>
