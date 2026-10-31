@@ -1,3 +1,55 @@
+<script setup>
+const config = useRuntimeConfig()
+
+const {
+    data: educationResponse,
+    pending: educationPending,
+    error: educationError,
+    refresh: educationRefresh
+} = await useLazyFetch('/education', {
+    baseURL: config.public.apiBase,
+    method: 'GET',
+    server: false,
+    query: {
+        sort: '-end_date',
+        // 'filter[category][operator]': '=',
+        // 'filter[category][value]': 'FRAMEWORK',
+        // 'filter[is_active][operator]': '=',
+        // 'filter[is_active][value]': 1,
+    }
+});
+
+const {
+    data: workExperienceResponse,
+    pending: workExperiencePending,
+    error: workExperienceError,
+    refresh: workExperienceRefresh
+} = await useLazyFetch('/work-experience', {
+    baseURL: config.public.apiBase,
+    method: 'GET',
+    server: false,
+    query: {
+        sort: '-end_date',
+        // 'filter[category][operator]': '=',
+        // 'filter[category][value]': 'PROGRAMMING_LANGUAGE',
+        // 'filter[is_active][operator]': '=',
+        // 'filter[is_active][value]': 1,
+        // 'filter[image][operator]': '!=',
+        // 'filter[image][value]': ""
+    }
+});
+
+const formatDate = (dateString) => {
+  if (!dateString) return '';
+  const date = new Date(dateString);
+  return new Intl.DateTimeFormat('en-US', {
+    // day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  }).format(date);
+}
+</script>
+
 <template>
     <article class="resume active" data-page="resume">
 
@@ -5,128 +57,87 @@
             <h2 class="h2 article-title">Resume</h2>
         </header>
 
-        <section class="timeline">
+        <ApiState :pending="workExperiencePending" :error="workExperienceError" :data="workExperienceResponse"
+            @retry="workExperienceRefresh">
+            <!-- <button @click="skillHighlightRefresh" style="color: #fff;" class="btn btn-sm btn-outline-primary mb-3">
+                Refresh Data
+            </button>
 
-            <div class="title-wrapper">
-                <div class="icon-box">
-                    <ion-icon name="book-outline"></ion-icon>
+            <div style="background-color: #222; color: #0f0; padding: 15px; border-radius: 5px; overflow-x: auto;">
+                <pre>{{ skillHighlightResponse }}</pre>
+            </div> -->
+
+            <section class="timeline">
+
+                <div class="title-wrapper">
+                    <div class="icon-box">
+                        <ion-icon name="book-outline"></ion-icon>
+                    </div>
+
+                    <h3 class="h3">Experience</h3>
                 </div>
 
-                <h3 class="h3">Education</h3>
-            </div>
+                <ol v-for="workExperience in workExperienceResponse?.data" :key="workExperience.id" class="timeline-list">
+                    <li class="timeline-item">
+                        <h4 class="h4 timeline-item-title">
+                            {{ workExperience.company.name }} - {{ workExperience.location }} | 
+                            {{ formatDate(workExperience.start_date) }} - {{ formatDate(workExperience.end_date) }}
+                        </h4>
+                        <span>{{ workExperience.position }}</span>
+                        <p class="timeline-text" style="margin-bottom: 24px;">
+                            Nemo enim ipsam voluptatem blanditiis praesentium voluptum delenit atque corrupti, quos
+                            dolores
+                            et qvuas
+                            molestias
+                            exceptur.
+                        </p>
+                    </li>
+                </ol>
+            </section>
+        </ApiState>
 
-            <ol class="timeline-list">
+        <ApiState :pending="educationPending" :error="educationError" :data="educationResponse"
+            @retry="educationRefresh">
+            <!-- <button @click="skillHighlightRefresh" style="color: #fff;" class="btn btn-sm btn-outline-primary mb-3">
+                Refresh Data
+            </button>
 
-                <li class="timeline-item">
+            <div style="background-color: #222; color: #0f0; padding: 15px; border-radius: 5px; overflow-x: auto;">
+                <pre>{{ skillHighlightResponse }}</pre>
+            </div> -->
 
-                    <h4 class="h4 timeline-item-title">University school of the arts</h4>
 
-                    <span>2007 — 2008</span>
+            <section class="timeline">
 
-                    <p class="timeline-text">
-                        Nemo enims ipsam voluptatem, blanditiis praesentium voluptum delenit atque corrupti, quos
-                        dolores et
-                        quas molestias
-                        exceptur.
-                    </p>
+                <div class="title-wrapper">
+                    <div class="icon-box">
+                        <ion-icon name="book-outline"></ion-icon>
+                    </div>
 
-                </li>
-
-                <li class="timeline-item">
-
-                    <h4 class="h4 timeline-item-title">New york academy of art</h4>
-
-                    <span>2006 — 2007</span>
-
-                    <p class="timeline-text">
-                        Ratione voluptatem sequi nesciunt, facere quisquams facere menda ossimus, omnis voluptas
-                        assumenda est
-                        omnis..
-                    </p>
-
-                </li>
-
-                <li class="timeline-item">
-
-                    <h4 class="h4 timeline-item-title">High school of art and design</h4>
-
-                    <span>2002 — 2004</span>
-
-                    <p class="timeline-text">
-                        Duis aute irure dolor in reprehenderit in voluptate, quila voluptas mag odit aut fugit, sed
-                        consequuntur
-                        magni dolores
-                        eos.
-                    </p>
-
-                </li>
-
-            </ol>
-
-        </section>
-
-        <section class="timeline">
-
-            <div class="title-wrapper">
-                <div class="icon-box">
-                    <ion-icon name="book-outline"></ion-icon>
+                    <h3 class="h3">Education</h3>
                 </div>
 
-                <h3 class="h3">Experience</h3>
-            </div>
+                <ol v-for="education in educationResponse?.data" :key="education.id" class="timeline-list">
+                    <li class="timeline-item">
+                        <h4 class="h4 timeline-item-title">
+                            {{ education.institution }} - {{ education.location }} |
+                            {{ education.start_date }} - {{ education.end_date }}
+                        </h4>
+                        <span style="margin-bottom: 24px;">
+                            {{ education.major }} | GPA: {{ education.gpa }}
+                        </span>
+                        <!-- <p class="timeline-text" style="margin-bottom: 24px;">
+                            Duis aute irure dolor in reprehenderit in voluptate, quila voluptas mag odit aut fugit, sed
+                            consequuntur
+                            magni dolores
+                            eos.
+                        </p> -->
+                    </li>
+                </ol>
+            </section>
+        </ApiState>
 
-            <ol class="timeline-list">
-
-                <li class="timeline-item">
-
-                    <h4 class="h4 timeline-item-title">Creative director</h4>
-
-                    <span>2015 — Present</span>
-
-                    <p class="timeline-text">
-                        Nemo enim ipsam voluptatem blanditiis praesentium voluptum delenit atque corrupti, quos dolores
-                        et qvuas
-                        molestias
-                        exceptur.
-                    </p>
-
-                </li>
-
-                <li class="timeline-item">
-
-                    <h4 class="h4 timeline-item-title">Art director</h4>
-
-                    <span>2013 — 2015</span>
-
-                    <p class="timeline-text">
-                        Nemo enims ipsam voluptatem, blanditiis praesentium voluptum delenit atque corrupti, quos
-                        dolores et
-                        quas molestias
-                        exceptur.
-                    </p>
-
-                </li>
-
-                <li class="timeline-item">
-
-                    <h4 class="h4 timeline-item-title">Web designer</h4>
-
-                    <span>2010 — 2013</span>
-
-                    <p class="timeline-text">
-                        Nemo enims ipsam voluptatem, blanditiis praesentium voluptum delenit atque corrupti, quos
-                        dolores et
-                        quas molestias
-                        exceptur.
-                    </p>
-
-                </li>
-
-            </ol>
-
-        </section>
-
-        <section class="skill">
+        <section class="skill" style="display: none;">
 
             <h3 class="h3 skills-title">My skills</h3>
 
