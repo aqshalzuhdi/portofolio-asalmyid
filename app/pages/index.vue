@@ -147,7 +147,7 @@ const {
 
             <section class="service">
                 <div>
-                    <h3 class="h3 service-title">What i'm doing</h3>
+                    <h3 class="h3 service-title">Frameworks & Runtime</h3>
                     <ul class="service-list">
                         <li v-for="skill in skillHighlightResponse?.data" :key="skill.id" class="service-item">
                             <div class="service-icon-box">
