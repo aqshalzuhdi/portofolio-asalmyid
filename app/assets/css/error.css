@@ -1,0 +1,93 @@
+/* === CSS UNTUK STATE ERROR === */
+.error-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 30px 0;
+}
+
+.error-card {
+    background: #202022;
+    /* Warna latar gelap khas vCard */
+    border: 1px solid #383838;
+    border-radius: 14px;
+    padding: 40px 30px;
+    text-align: center;
+    max-width: 400px;
+    width: 100%;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+
+.error-icon-box {
+    font-size: 60px;
+    color: #ffdb70;
+    margin-bottom: 15px;
+    display: flex;
+    justify-content: center;
+    animation: shake 0.5s ease-in-out;
+}
+
+.error-title {
+    color: #fafafa;
+    margin-bottom: 10px;
+    font-weight: 600;
+}
+
+.error-text {
+    color: #d6d6d6;
+    font-size: 14px;
+    margin-bottom: 25px;
+    line-height: 1.6;
+}
+
+.error-detail {
+    font-size: 12px;
+    color: #ef4444;
+    /* Warna merah halus untuk detail error */
+    display: block;
+    margin-top: 5px;
+}
+
+.error-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: transparent;
+    color: #ffdb70;
+    border: 1px solid #ffdb70;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.error-btn:hover {
+    background: #ffdb70;
+    color: #202022;
+    transform: translateY(-2px);
+    /* Efek tombol terangkat */
+}
+
+/* Keyframes untuk animasi icon error */
+@keyframes shake {
+
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+
+    25% {
+        transform: translateX(-5px) rotate(-5deg);
+    }
+
+    50% {
+        transform: translateX(5px) rotate(5deg);
+    }
+
+    75% {
+        transform: translateX(-5px) rotate(-5deg);
+    }
+}

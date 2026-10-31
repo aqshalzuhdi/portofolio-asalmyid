@@ -1,7 +1,7 @@
 <template>
     <nav class="navbar">
         <ul class="navbar-list">
-            <li class="navbar-item">
+            <!-- <li class="navbar-item">
                 <NuxtLink to="/" class="navbar-link" active-class="active">About</NuxtLink>
             </li>
             <li class="navbar-item">
@@ -15,7 +15,7 @@
             </li>
             <li class="navbar-item">
                 <NuxtLink to="/contact" class="navbar-link" active-class="active">Contact</NuxtLink>
-            </li>
+            </li> -->
         </ul>
     </nav>
 </template>

@@ -1,14 +1,117 @@
 <script setup>
-// Gunakan useFetch untuk GET request
-// Ganti URL dengan endpoint API Cloudflare/GAS Anda
-const { data: apiResponse, pending, error, refresh } = await useFetch('https://api.asal.my.id/company', {
-    method: 'GET',
-    // Jika API GAS Anda butuh parameter query seperti ?action=read, tambahkan di sini:
-    query: {
-        action: 'read'
+import { ref } from 'vue'
+
+const config = useRuntimeConfig()
+
+const slider = ref(null)
+const isDown = ref(false)
+const startX = ref(0)
+const scrollLeft = ref(0)
+
+const startDrag = (e) => {
+    isDown.value = true
+    slider.value.style.scrollBehavior = 'auto'
+    startX.value = e.pageX - slider.value.offsetLeft
+    scrollLeft.value = slider.value.scrollLeft
+}
+
+const stopDrag = () => {
+    isDown.value = false
+
+    if (slider.value) {
+        slider.value.style.scrollBehavior = 'smooth'
     }
-})
+}
+
+const doDrag = (e) => {
+    if (!isDown.value) return
+    e.preventDefault()
+
+    window.requestAnimationFrame(() => {
+        const x = e.pageX - slider.value.offsetLeft
+        const walk = (x - startX.value)
+        slider.value.scrollLeft = scrollLeft.value - walk
+    })
+}
+
+const {
+    data: skillHighlightResponse,
+    pending: skillHighlightPending,
+    error: skillHighlightError,
+    refresh: skillHighlightRefresh
+} = await useLazyFetch('/skill', {
+    baseURL: config.public.apiBase,
+    method: 'GET',
+    server: false,
+    query: {
+        'filter[category][operator]': '=',
+        'filter[category][value]': 'FRAMEWORK',
+        'filter[is_active][operator]': '=',
+        'filter[is_active][value]': 1,
+    }
+});
+
+const {
+    data: familiarWithResponse,
+    pending: familiarWithPending,
+    error: familiarWithError,
+    refresh: familiarWithRefresh
+} = await useLazyFetch('/skill', {
+    baseURL: config.public.apiBase,
+    method: 'GET',
+    server: false,
+    query: {
+        'filter[category][operator]': '=',
+        'filter[category][value]': 'PROGRAMMING_LANGUAGE',
+        'filter[is_active][operator]': '=',
+        'filter[is_active][value]': 1,
+        'filter[image][operator]': '!=',
+        'filter[image][value]': ""
+    }
+});
 </script>
+
+<style scoped>
+.drag-slider {
+    cursor: grab;
+    user-select: none;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    -ms-overflow-style: none;
+}
+
+.drag-slider:active {
+    cursor: grabbing;
+    scroll-snap-type: none;
+}
+
+.testimonials-item,
+.clients-item {
+    scroll-snap-align: center;
+}
+
+.text-justify {
+    text-align: justify;
+    hyphens: auto;
+}
+
+.fw-logo {
+    width: 100px !important;
+    height: 100px !important;
+    object-fit: contain !important;
+    margin: 0 auto;
+    filter: grayscale(1);
+    opacity: 0.7;
+    transition: all 0.3s ease;
+}
+
+/* (Opsional) Efek menyala saat di-hover/disentuh */
+.clients-item:hover .fw-logo {
+    filter: grayscale(0);
+    opacity: 1;
+}
+</style>
 
 <template>
     <article class="about active" data-page="about">
@@ -16,343 +119,85 @@ const { data: apiResponse, pending, error, refresh } = await useFetch('https://a
             <h2 class="h2 article-title">About me</h2>
         </header>
 
-        <!-- 2. STATE LOADING -->
-        <div v-if="pending" class="text-center py-5">
-            <p style="color: #fff;">Sedang memuat data...</p>
-        </div>
-
-        <!-- 3. STATE ERROR -->
-        <div v-else-if="error" class="alert alert-danger">
-            <div style="color: #fff;">
-                Terjadi kesalahan: {{ error.message }}
-            </div>
-        </div>
-
-        <!-- 4. STATE SUKSES (v-else DITARUH DI SINI) -->
-        <div v-else>
-            <button @click="refresh" style="color: #fff;" class="btn btn-sm btn-outline-primary mb-3">
+        <ApiState :pending="skillHighlightPending" :error="skillHighlightError" :data="skillHighlightResponse"
+            @retry="skillHighlightRefresh">
+            <!-- <button @click="skillHighlightRefresh" style="color: #fff;" class="btn btn-sm btn-outline-primary mb-3">
                 Refresh Data
             </button>
 
-            <!-- Tampilan JSON Mentah untuk Testing -->
             <div style="background-color: #222; color: #0f0; padding: 15px; border-radius: 5px; overflow-x: auto;">
-                <pre>{{ apiResponse }}</pre>
-            </div>
-
-            <!-- Nanti desain tabel atau list diletakkan di bawah sini -->
+                <pre>{{ skillHighlightResponse }}</pre>
+            </div> -->
 
             <section class="about-text">
-                <!-- BUNGKUS DENGAN SATU DIV PERMANEN DI SINI -->
                 <div>
-                    <p>
-                        I'm Creative Director and UI/UX Designer from Sydney, Australia, working in web development and
-                        print
-                        media.
-                        I enjoy
-                        turning complex problems into simple, beautiful and intuitive designs.
-                    </p>
-
-                    <p>
-                        My job is to build your website so that it is functional and user-friendly but at the same time
-                        attractive.
-                        Moreover, I
-                        add personal touch to your product and make sure that is eye-catching and easy to use. My aim is
-                        to
-                        bring
-                        across your
-                        message and identity in the most creative way. I created web design for many famous brand
-                        companies.
+                    <p class="text-justify">
+                        Full-stack developer (Laravel, Flutter) with 2+ years owning features from database design to
+                        real-time UI,
+                        including WebSocket, MQTT, or TCP communication with device integration. My previous role is
+                        mainained 96%+ of
+                        tickets resolved within target time across 8+ departments with a real-time ticketing system, cut
+                        supplier forecast
+                        preparation for 50+ suppliers from ~1 day to ~30 minutes, and built the TCP calling system behind 2+
+                        AMRs. Also experienced
+                        in hardware integration (ESP32, TCP, RS485).
                     </p>
                 </div>
             </section>
 
             <section class="service">
-                <!-- BUNGKUS DENGAN SATU DIV PERMANEN DI SINI -->
                 <div>
-
                     <h3 class="h3 service-title">What i'm doing</h3>
-
                     <ul class="service-list">
-
-                        <li class="service-item">
-
+                        <li v-for="skill in skillHighlightResponse?.data" :key="skill.id" class="service-item">
                             <div class="service-icon-box">
-                                <img src="/assets/images/icon-design.svg" alt="design icon" width="40">
+                                <img :src="skill.image || '/assets/images/icon-app.svg'" :alt="skill.name"
+                                    class="skill-icon" width="50"
+                                    @error="$event.target.src = '/assets/images/icon-app.svg'; $event.target.onerror = null">
                             </div>
 
                             <div class="service-content-box">
-                                <h4 class="h4 service-item-title">Web design</h4>
-
+                                <!-- Menampilkan nama skill dan deskripsinya -->
+                                <h4 class="h4 service-item-title">{{ skill.name }}</h4>
                                 <p class="service-item-text">
-                                    The most modern and high-quality design made at a professional level.
+                                    {{ skill.description }}
                                 </p>
                             </div>
-
                         </li>
-
-                        <li class="service-item">
-
-                            <div class="service-icon-box">
-                                <img src="/assets/images/icon-dev.svg" alt="Web development icon" width="40">
-                            </div>
-
-                            <div class="service-content-box">
-                                <h4 class="h4 service-item-title">Web development</h4>
-
-                                <p class="service-item-text">
-                                    High-quality development of sites at the professional level.
-                                </p>
-                            </div>
-
-                        </li>
-
-                        <li class="service-item">
-
-                            <div class="service-icon-box">
-                                <img src="/assets/images/icon-app.svg" alt="mobile app icon" width="40">
-                            </div>
-
-                            <div class="service-content-box">
-                                <h4 class="h4 service-item-title">Mobile apps</h4>
-
-                                <p class="service-item-text">
-                                    Professional development of applications for iOS and Android.
-                                </p>
-                            </div>
-
-                        </li>
-
-                        <li class="service-item">
-
-                            <div class="service-icon-box">
-                                <img src="/assets/images/icon-photo.svg" alt="camera icon" width="40">
-                            </div>
-
-                            <div class="service-content-box">
-                                <h4 class="h4 service-item-title">Photography</h4>
-
-                                <p class="service-item-text">
-                                    I make high-quality photos of any category at a professional level.
-                                </p>
-                            </div>
-
-                        </li>
-
                     </ul>
                 </div>
             </section>
+        </ApiState>
 
-            <section class="testimonials">
-                <!-- BUNGKUS DENGAN SATU DIV PERMANEN DI SINI -->
-                <div>
-                    <h3 class="h3 testimonials-title">Testimonials</h3>
+        <ApiState :pending="familiarWithPending" :error="familiarWithError" :data="familiarWithResponse"
+            @retry="familiarWithRefresh">
+            <!-- <button @click="skillHighlightRefresh" style="color: #fff;" class="btn btn-sm btn-outline-primary mb-3">
+                Refresh Data
+            </button>
 
-                    <ul class="testimonials-list has-scrollbar">
-
-                        <li class="testimonials-item">
-                            <div class="content-card" data-testimonials-item>
-
-                                <figure class="testimonials-avatar-box">
-                                    <img src="/assets/images/avatar-1.png" alt="Daniel lewis" width="60"
-                                        data-testimonials-avatar>
-                                </figure>
-
-                                <h4 class="h4 testimonials-item-title" data-testimonials-title>Daniel lewis</h4>
-
-                                <div class="testimonials-text" data-testimonials-text>
-                                    <p>
-                                        Richard was hired to create a corporate identity. We were very pleased with the
-                                        work
-                                        done. She has a
-                                        lot of experience
-                                        and is very concerned about the needs of client. Lorem ipsum dolor sit amet,
-                                        ullamcous
-                                        cididt
-                                        consectetur adipiscing
-                                        elit, seds do et eiusmod tempor incididunt ut laborels dolore magnarels alia.
-                                    </p>
-                                </div>
-
-                            </div>
-                        </li>
-
-                        <li class="testimonials-item">
-                            <div class="content-card" data-testimonials-item>
-
-                                <figure class="testimonials-avatar-box">
-                                    <img src="/assets/images/avatar-2.png" alt="Jessica miller" width="60"
-                                        data-testimonials-avatar>
-                                </figure>
-
-                                <h4 class="h4 testimonials-item-title" data-testimonials-title>Jessica miller</h4>
-
-                                <div class="testimonials-text" data-testimonials-text>
-                                    <p>
-                                        Richard was hired to create a corporate identity. We were very pleased with the
-                                        work
-                                        done. She has a
-                                        lot of experience
-                                        and is very concerned about the needs of client. Lorem ipsum dolor sit amet,
-                                        ullamcous
-                                        cididt
-                                        consectetur adipiscing
-                                        elit, seds do et eiusmod tempor incididunt ut laborels dolore magnarels alia.
-                                    </p>
-                                </div>
-
-                            </div>
-                        </li>
-
-                        <li class="testimonials-item">
-                            <div class="content-card" data-testimonials-item>
-
-                                <figure class="testimonials-avatar-box">
-                                    <img src="/assets/images/avatar-3.png" alt="Emily evans" width="60"
-                                        data-testimonials-avatar>
-                                </figure>
-
-                                <h4 class="h4 testimonials-item-title" data-testimonials-title>Emily evans</h4>
-
-                                <div class="testimonials-text" data-testimonials-text>
-                                    <p>
-                                        Richard was hired to create a corporate identity. We were very pleased with the
-                                        work
-                                        done. She has a
-                                        lot of experience
-                                        and is very concerned about the needs of client. Lorem ipsum dolor sit amet,
-                                        ullamcous
-                                        cididt
-                                        consectetur adipiscing
-                                        elit, seds do et eiusmod tempor incididunt ut laborels dolore magnarels alia.
-                                    </p>
-                                </div>
-
-                            </div>
-                        </li>
-
-                        <li class="testimonials-item">
-                            <div class="content-card" data-testimonials-item>
-
-                                <figure class="testimonials-avatar-box">
-                                    <img src="/assets/images/avatar-4.png" alt="Henry william" width="60"
-                                        data-testimonials-avatar>
-                                </figure>
-
-                                <h4 class="h4 testimonials-item-title" data-testimonials-title>Henry william</h4>
-
-                                <div class="testimonials-text" data-testimonials-text>
-                                    <p>
-                                        Richard was hired to create a corporate identity. We were very pleased with the
-                                        work
-                                        done. She has a
-                                        lot of experience
-                                        and is very concerned about the needs of client. Lorem ipsum dolor sit amet,
-                                        ullamcous
-                                        cididt
-                                        consectetur adipiscing
-                                        elit, seds do et eiusmod tempor incididunt ut laborels dolore magnarels alia.
-                                    </p>
-                                </div>
-
-                            </div>
-                        </li>
-
-                    </ul>
-                </div>
-            </section>
-
-            <div class="modal-container" data-modal-container>
-
-                <div class="overlay" data-overlay></div>
-
-                <section class="testimonials-modal">
-                    <!-- BUNGKUS DENGAN SATU DIV PERMANEN DI SINI -->
-                    <div>
-                        <button class="modal-close-btn" data-modal-close-btn>
-                            <ion-icon name="close-outline"></ion-icon>
-                        </button>
-
-                        <div class="modal-img-wrapper">
-                            <figure class="modal-avatar-box">
-                                <img src="/assets/images/avatar-1.png" alt="Daniel lewis" width="80" data-modal-img>
-                            </figure>
-
-                            <img src="/assets/images/icon-quote.svg" alt="quote icon">
-                        </div>
-
-                        <div class="modal-content">
-
-                            <h4 class="h3 modal-title" data-modal-title>Daniel lewis</h4>
-
-                            <time datetime="2021-06-14">14 June, 2021</time>
-
-                            <div data-modal-text>
-                                <p>
-                                    Richard was hired to create a corporate identity. We were very pleased with the work
-                                    done.
-                                    She has a
-                                    lot of experience
-                                    and is very concerned about the needs of client. Lorem ipsum dolor sit amet,
-                                    ullamcous
-                                    cididt
-                                    consectetur adipiscing
-                                    elit, seds do et eiusmod tempor incididunt ut laborels dolore magnarels alia.
-                                </p>
-                            </div>
-
-                        </div>
-                    </div>
-                </section>
-
-            </div>
+            <div style="background-color: #222; color: #0f0; padding: 15px; border-radius: 5px; overflow-x: auto;">
+                <pre>{{ skillHighlightResponse }}</pre>
+            </div> -->
 
             <section class="clients">
-                <!-- BUNGKUS DENGAN SATU DIV PERMANEN DI SINI -->
                 <div>
-                    <h3 class="h3 clients-title">Clients</h3>
+                    <h3 class="h3 clients-title">Familiar With</h3>
 
-                    <ul class="clients-list has-scrollbar">
+                    <ul class="clients-list has-scrollbar drag-slider" ref="slider" @mousedown="startDrag"
+                        @mouseleave="stopDrag" @mouseup="stopDrag" @mousemove="doDrag">
 
-                        <li class="clients-item">
-                            <a href="#">
-                                <img src="/assets/images/logo-1-color.png" alt="client logo">
-                            </a>
+                         <li v-for="fw in familiarWithResponse?.data" :key="fw.id" class="clients-item">
+                            <img 
+                                :src="fw.image || '/assets/images/icon-app.svg'"
+                                :alt="fw.name"
+                                class="fw-logo"
+                                @error="$event.target.src = '/assets/images/icon-app.svg'; $event.target.onerror = null"
+                            >
+                            <!-- <a href="#"></a> -->
                         </li>
-
-                        <li class="clients-item">
-                            <a href="#">
-                                <img src="/assets/images/logo-2-color.png" alt="client logo">
-                            </a>
-                        </li>
-
-                        <li class="clients-item">
-                            <a href="#">
-                                <img src="/assets/images/logo-3-color.png" alt="client logo">
-                            </a>
-                        </li>
-
-                        <li class="clients-item">
-                            <a href="#">
-                                <img src="/assets/images/logo-4-color.png" alt="client logo">
-                            </a>
-                        </li>
-
-                        <li class="clients-item">
-                            <a href="#">
-                                <img src="/assets/images/logo-5-color.png" alt="client logo">
-                            </a>
-                        </li>
-
-                        <li class="clients-item">
-                            <a href="#">
-                                <img src="/assets/images/logo-6-color.png" alt="client logo">
-                            </a>
-                        </li>
-
                     </ul>
                 </div>
             </section>
-
-        </div>
+        </ApiState>
     </article>
 </template>

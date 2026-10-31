@@ -11,8 +11,16 @@ export default defineNuxtConfig({
 
     css: [
         // '~/assets/css/bootstrap.min.css',
-        '~/assets/css/style.css'
+        '~/assets/css/style.css',
+        '~/assets/css/loader.css',
+        '~/assets/css/error.css'
     ],
+
+    runtimeConfig: {
+        public: {
+            apiBase: 'https://api.asal.my.id' // Masukkan URL utama API Anda di sini
+        }
+    },
 
     app: {
         head: {
