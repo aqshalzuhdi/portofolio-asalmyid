@@ -1,3 +1,15 @@
+<script setup>
+const account = useCookie('account');
+
+if (account && account != null) {
+	// console.log(account.value.id);
+}
+
+definePageMeta({
+	middleware: ['auth']
+})
+</script>
+
 <template>
 	<div>
 		<!-- Start Content-->
@@ -108,11 +120,12 @@
 					<div class="card">
 						<div class="card-header pb-2">
 							<!-- <div class="pb-2"> -->
-								<h4 class="header-title mb-1">Upcoming Activities</h4>
-								<!-- <p class="text-muted mb-0">Monitor activity on your CV links</p> -->
+							<h4 class="header-title mb-1">Upcoming Activities</h4>
+							<!-- <p class="text-muted mb-0">Monitor activity on your CV links</p> -->
 							<!-- </div> -->
 						</div>
-						<div class="card-body mb-3 simplebar-scrollable-y" data-simplebar="init" style="max-height: 304px;">
+						<div class="card-body mb-3 simplebar-scrollable-y" data-simplebar="init"
+							style="max-height: 304px;">
 							<div class="simplebar-wrapper" style="margin: 0px -24px;">
 								<div class="simplebar-height-auto-observer-wrapper">
 									<div class="simplebar-height-auto-observer"></div>
@@ -195,7 +208,8 @@
 								<div class="simplebar-scrollbar" style="width: 0px; display: none;"></div>
 							</div>
 							<div class="simplebar-track simplebar-vertical" style="visibility: visible;">
-								<div class="simplebar-scrollbar" style="height: 161px; transform: translate3d(0px, 0px, 0px); display: block;"></div>
+								<div class="simplebar-scrollbar"
+									style="height: 161px; transform: translate3d(0px, 0px, 0px); display: block;"></div>
 							</div>
 						</div>
 					</div>
