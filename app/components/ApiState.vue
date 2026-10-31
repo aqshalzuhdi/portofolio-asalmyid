@@ -39,7 +39,7 @@
 
         <!-- STATE 3: KOSONG (Opsional) -->
         <div v-else-if="isEmpty" class="empty-wrapper">
-            <p class="error-text">Tidak ada data yang ditemukan.</p>
+            <!-- <p class="error-text">Tidak ada data yang ditemukan.</p> -->
         </div>
 
         <!-- STATE 4: SUKSES -->
@@ -57,28 +57,30 @@ const props = defineProps({
     pending: { type: Boolean, required: true },
     error: { type: [Object, Boolean, null], default: null },
     // Menerima langsung objek data dari useLazyFetch
-    apiData: { type: [Object, Array, null], default: null }
+    data: { type: [Object, Array, null], default: null }
 })
 
 // Mendaftarkan event agar tombol refresh berfungsi
 defineEmits(['retry'])
 
-const isDataEmpty = computed(() => {
+const isEmpty = computed(() => {
     // Jika data null atau belum ada, anggap tidak kosong (biarkan loading jalan)
-    if (!props.apiData) return false;
+    if (!props.data) return false;
+
+    if(!props.data.status) return false;
 
     // Jika API mengembalikan properti 'data' berupa array (umum pada API REST)
-    if (props.apiData.data && Array.isArray(props.apiData.data)) {
-        return props.apiData.data.length === 0;
+    if (props.data.data && Array.isArray(props.data.data)) {
+        return props.data.data.length === 0;
     }
 
     // Jika API langsung mengembalikan array utama tanpa bungkus 'data'
-    if (Array.isArray(props.apiData)) {
-        return props.apiData.length === 0;
+    if (Array.isArray(props.data)) {
+        return props.data.length === 0;
     }
 
     // Jika bentuknya object tunggal tapi kosong
-    if (typeof props.apiData === 'object' && Object.keys(props.apiData).length === 0) {
+    if (typeof props.data === 'object' && Object.keys(props.data).length === 0) {
         return true;
     }
 
