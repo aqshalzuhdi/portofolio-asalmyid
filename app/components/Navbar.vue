@@ -7,13 +7,13 @@
             <li class="navbar-item">
                 <NuxtLink to="/resume" class="navbar-link" active-class="active">Resume</NuxtLink>
             </li>
-            <!-- <li class="navbar-item">
+            <li class="navbar-item">
                 <NuxtLink to="/portfolio" class="navbar-link" active-class="active">Portfolio</NuxtLink>
             </li>
-            <li class="navbar-item">
+            <!-- <li class="navbar-item">
                 <NuxtLink to="/blog" class="navbar-link" active-class="active">Blog</NuxtLink>
-            </li>
-            <li class="navbar-item">
+            </li> -->
+            <!-- <li class="navbar-item">
                 <NuxtLink to="/contact" class="navbar-link" active-class="active">Contact</NuxtLink>
             </li> -->
         </ul>
