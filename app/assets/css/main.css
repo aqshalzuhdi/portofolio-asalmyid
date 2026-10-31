@@ -16,3 +16,14 @@
   --color-green-900: #0A5331;
   --color-green-950: #052E16;
 }
+
+/* Pastikan body dan html tidak terkunci scroll-nya */
+body, html {
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+}
+
+/* Pastikan saat preloader disembunyikan (v-show="false"), pointer-events tidak memblokir klik */
+#preloader {
+    pointer-events: none; /* Supaya elemen di bawahnya tetap bisa diklik/scroll jika transisi */
+}
