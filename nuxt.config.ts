@@ -1,0 +1,74 @@
+// https://nuxt.com/docs/api/configuration/nuxt-config
+export default defineNuxtConfig({
+    modules: [
+        '@nuxt/eslint',
+        '@nuxt/ui',
+        // '@primevue/nuxt-module'
+    ],
+
+    // primevue: {
+    //     options: {
+    //         // theme: 'none' // Gunakan 'none' jika ingin murni di-style pakai Bootstrap bawaan template, atau hapus baris ini untuk pakai tema PrimeVue
+    //     }
+    // },
+
+    devtools: {
+        enabled: true
+    },
+
+    css: [
+        // '~/assets/css/main.css',
+        // '~/assets/css/app-saas.min.css',
+        // '~/assets/css/icons.min.css',
+    ],
+
+    runtimeConfig: {
+        public: {
+            // Masukkan URL utama API Anda di sini
+            apiBase: 'https://api.asal.my.id'
+        }
+    },
+
+    app: {
+        head: {
+            title: 'Asal.My.ID',
+            meta: [
+                { name: 'viewport', content: 'width=device-width, initial-scale=1.0' },
+            ],
+            link: [
+                { rel: 'shortcut icon', href: '/images/icon-asalmyid.ico' },
+                { rel: 'stylesheet', href: '/css/app-saas.min.css', id: 'app-style' },
+                { rel: 'stylesheet', href: '/css/icons.min.css' },
+                { rel: 'stylesheet', href: '/vendor/datatables.net-bs5/css/dataTables.bootstrap5.min.css' },
+                { rel: 'stylesheet', href: '/vendor/datatables.net-responsive-bs5/css/responsive.bootstrap5.min.css' },
+            ],
+            script: [
+                { src: '/js/hyper-config.js', tagPosition: 'head' },
+                { src: '/js/vendor.min.js', tagPosition: 'bodyClose' },
+                
+                { src: '/vendor/datatables.net/js/jquery.dataTables.min.js', tagPosition: 'bodyClose' },
+                { src: '/vendor/datatables.net-bs5/js/dataTables.bootstrap5.min.js', tagPosition: 'bodyClose' },
+                
+                { src: '/vendor/datatables.net-responsive/js/dataTables.responsive.min.js', tagPosition: 'bodyClose' },
+                { src: '/vendor/datatables.net-responsive-bs5/js/responsive.bootstrap5.min.js', tagPosition: 'bodyClose' },
+                
+                { src: '/js/app.min.js', tagPosition: 'bodyClose' }
+            ]
+        }
+    },
+
+    routeRules: {
+        '/': { prerender: true }
+    },
+
+    compatibilityDate: '2026-06-30',
+
+    eslint: {
+        config: {
+            stylistic: {
+                commaDangle: 'never',
+                braceStyle: '1tbs'
+            }
+        }
+    }
+})
