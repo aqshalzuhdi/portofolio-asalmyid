@@ -20,6 +20,11 @@ const categoryOptions = ref([
 	{id: 'DBMS', text: 'DBMS'},
 	{id: 'QUERY_LANGUAGE', text: 'Query Language'},
 	{id: 'DATABASE_TOOL', text: 'Database Tool'},
+	{id: 'STYLING_LANGUAGE', text: 'Styling Language'},
+	{id: 'MARKUP_LANGUAGE', text: 'Markup Language'},
+	{id: 'VERSION_CONTROL', text: 'Version Control'},
+	{id: 'LIBRARY', text: 'Library'},
+	{id: 'TOOLS', text: 'Tools'},
 ])
 
 const form = ref({
