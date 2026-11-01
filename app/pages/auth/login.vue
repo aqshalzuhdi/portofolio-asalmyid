@@ -26,6 +26,8 @@ const handleLogin = async () => {
     isLoading.value = true
     errorMessage.value = ''
 
+    const isVerified = useState('session-verified', () => false);
+
     try {
         // Request POST ke API login backend
         const response = await $fetch(`${config.public.apiBase}/auth/login`, {
@@ -49,6 +51,7 @@ const handleLogin = async () => {
             // router.push('/') // fungsi ini mematikan sidebar saat di mode hp
             // window.location.href = '/';
 
+            isVerified.value = true;
             window.location.assign('/'); // Full page redirect
             // await router.replace('/');
         } else {

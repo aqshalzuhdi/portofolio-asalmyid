@@ -1,12 +1,6 @@
 <script setup>
-const account = useCookie('account');
-
-if (account && account != null) {
-	// console.log(account.value.id);
-}
-
 definePageMeta({
-	middleware: ['auth']
+    middleware: ['auth']
 })
 </script>
 

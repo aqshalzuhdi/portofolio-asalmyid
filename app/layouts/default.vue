@@ -1,50 +1,37 @@
 <script setup>
-import { ref, onMounted } from 'vue'
-const nuxtApp = useNuxtApp();
-const router = useRouter();
+import { ref, nextTick, onMounted } from 'vue'
 
-// Set true agar preloader langsung menutupi layar saat pertama kali diakses
+const router = useRouter()
 const isLoading = ref(true)
 
-router.beforeEach((to, from, next) => {
-    // Jangan eksekusi jika rutenya sama persis (hanya beda query/hash)
+router.beforeEach(async (to, from) => {
     if (to.path !== from.path) {
-        // isLoading.value = true;
+        isLoading.value = true
+        await nextTick()
     }
-    next()
 })
 
-router.afterEach((to, from) => {
-    if (to.path !== from.path) {
-        // Gunakan setTimeout selama 1 detik setelah halaman selesai/mounted
-        setTimeout(() => {
-            // isLoading.value = false;
-        }, 1000)
+router.afterEach((to, from, failure) => {
+    if (failure) {
+        isLoading.value = false
     }
+})
+
+const nuxtApp = useNuxtApp()
+
+nuxtApp.hook('page:finish', () => {
+    isLoading.value = false
 })
 
 onMounted(() => {
-    // Matikan preloader setelah layout utama selesai di-mount di browser
-    setTimeout(() => {
-        isLoading.value = false
-    }, 500)
+    isLoading.value = false
 })
-
-// // Nyalakan preloader setiap kali user klik menu/pindah rute halaman
-// nuxtApp.hook('page:start', () => {
-//     isLoading.value = true
-// })
-
-// // Matikan preloader setelah halaman tujuan selesai dirender
-// nuxtApp.hook('page:finish', () => {
-//     isLoading.value = false
-// })
 </script>
 
 <template>
     <div>
         <!-- Preloader Start -->
-        <div v-show="isLoading" id="preloader">
+        <div v-if="isLoading" id="preloader">
             <div id="status">
                 <div class="bouncing-loader">
                     <div></div>

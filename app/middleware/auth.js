@@ -1,44 +1,53 @@
-// middleware/auth.js
 export default defineNuxtRouteMiddleware(async (to, from) => {
-    const session = useCookie('session')
-    const account = useCookie('account');
-    
-    const config = useRuntimeConfig()
-    // const isLoading = useState('auth_loading')
+    const start = performance.now()
 
-    // 1. Jika cookie sesi sama sekali tidak ada, langsung lempar ke login
+    const session = useCookie('session')
+    const account = useCookie('account')
+    const config = useRuntimeConfig()
+
+    const isVerified = useState('session-verified', () => false)
+
+    console.log('[AUTH] Navigation:', from.path, '->', to.path)
+    console.log('[AUTH] Verified:', isVerified.value)
+
     if (!session.value) {
-        account.value = null;
+        account.value = null
+        isVerified.value = false
         return navigateTo('/auth/login')
     }
 
-    // isLoading.value = true;
+    if (isVerified.value) {
+        console.log('[AUTH] Cached:', performance.now() - start, 'ms')
+        return
+    }
+
+    console.time('[AUTH] Verify API')
 
     try {
-        // 2. Validasi token ke API backend (sesuaikan endpoint verifikasi token di backend-mu)
-        const response = $fetch(`${config.public.apiBase}/auth/verify-session`, {
-            method: 'POST',
-            body: {
-                session: session.value
+        const response = await $fetch(
+            `${config.public.apiBase}/auth/verify-session`,
+            {
+                method: 'POST',
+                body: { session: session.value }
             }
-        }).then(e => {
-            console.log(e);
+        )
 
-            if (!e || !e.status) {
-                session.value = null // Hapus cookie yang invalid
-                account.value = null;
-                return navigateTo('/auth/login')
-            }
+        console.timeEnd('[AUTH] Verify API')
 
-            account.value = e.data;
-        });
+        if (!response?.status) {
+            session.value = null
+            account.value = null
+            isVerified.value = false
+
+            return navigateTo('/auth/login')
+        }
+
+        account.value = response.data
+        isVerified.value = true
+
     } catch (error) {
-        // Jika terjadi error 401 Unauthorized atau koneksi gagal
-        console.error('Token verification failed:', error)
-        session.value = null;
-        account.value = null;
-        return navigateTo('/auth/login')
-    }finally{
-        // isLoading.value = false;
+        console.error('[AUTH] Error:', error)
     }
+
+    console.log('[AUTH] Total:', performance.now() - start, 'ms')
 })
