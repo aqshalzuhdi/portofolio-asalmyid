@@ -22,6 +22,13 @@ const sessionCookie = useCookie('session', {
     // secure: import.meta.env.PROD
 })
 
+const accountCookie = useCookie('account', {
+    maxAge: 60 * 60,
+    path: '/',
+    sameSite: 'lax',
+    // secure: import.meta.env.PROD
+})
+
 const handleLogin = async () => {
     isLoading.value = true
     errorMessage.value = ''
@@ -45,6 +52,7 @@ const handleLogin = async () => {
 
         if (response && response.status) {
             // Simpan session/token ke cookie Nuxt (misal bertahan 7 hari)
+            accountCookie.value = response.data || {};
             sessionCookie.value = response.session || '';
 
             // Redirect ke halaman dashboard utama
