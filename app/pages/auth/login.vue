@@ -37,12 +37,15 @@ const handleLogin = async () => {
         if (response && response.status) {
             // Simpan session/token ke cookie Nuxt (misal bertahan 7 hari)
             const sessionCookie = useCookie('session', {
-                maxAge: 60 * 60 * 24 * 7
+                maxAge: 60 * 60 * 24 * 7, // 7 hari
+                path: '/',
+                sameSite: 'lax',
             })
             sessionCookie.value = response.session || '';
 
             // Redirect ke halaman dashboard utama
-            router.push('/')
+            // router.push('/') // fungsi ini mematikan sidebar saat di mode hp
+            window.location.href = '/';
         } else {
             errorMessage.value = response.message || 'Email atau password salah.'
         }
