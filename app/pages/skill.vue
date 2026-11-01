@@ -14,6 +14,10 @@ const config = useRuntimeConfig()
 
 const skillModalTitle = ref("Create Skill");
 const skillModalAction = ref("create");
+const categoryOptions = ref([
+	{id: 'PROGRAMMING_LANGUAGE', text: 'Programming Language'},
+	{id: 'FRAMEWORK', text: 'Framework'},
+])
 
 const form = ref({
 	id: '',
@@ -364,7 +368,13 @@ const handleDelete = async (id) => {
 					</div>
 					<div class="mb-3">
 						<label class="form-label">Category</label>
-						<input v-model="form.category" type="text" class="form-control" required />
+						<Select2 
+							v-model="form.category"
+							:options="categoryOptions"
+							placeholder="Select category"
+							dropdownParent="#frmSkill"/>
+
+						<!-- <input v-model="form.category" type="text" class="form-control" required /> -->
 					</div>
 					<div class="mb-3">
 						<label class="form-label">Name</label>
