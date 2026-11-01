@@ -9,6 +9,10 @@ export default defineNuxtConfig({
         enabled: true
     },
 
+    nitro: {
+        preset: 'cloudflare_pages'
+    },
+
     css: [
         // '~/assets/css/bootstrap.min.css',
         '~/assets/css/style.css',
