@@ -17,6 +17,9 @@ const skillModalAction = ref("create");
 const categoryOptions = ref([
 	{id: 'PROGRAMMING_LANGUAGE', text: 'Programming Language'},
 	{id: 'FRAMEWORK', text: 'Framework'},
+	{id: 'DBMS', text: 'DBMS'},
+	{id: 'QUERY_LANGUAGE', text: 'Query Language'},
+	{id: 'DATABASE_TOOL', text: 'Database Tool'},
 ])
 
 const form = ref({
