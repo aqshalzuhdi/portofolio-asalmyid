@@ -29,13 +29,7 @@ const {
     method: 'GET',
     server: false,
     query: {
-        sort: '-end_date',
-        // 'filter[category][operator]': '=',
-        // 'filter[category][value]': 'PROGRAMMING_LANGUAGE',
-        // 'filter[is_active][operator]': '=',
-        // 'filter[is_active][value]': 1,
-        // 'filter[image][operator]': '!=',
-        // 'filter[image][value]': ""
+        sort: 'end_date',
     }
 });
 
