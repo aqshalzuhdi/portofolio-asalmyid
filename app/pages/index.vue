@@ -61,8 +61,8 @@ const {
     method: 'GET',
     server: false,
     query: {
-        'filter[category][operator]': '=',
-        'filter[category][value]': 'PROGRAMMING_LANGUAGE',
+        'filter[category][operator]': '!=',
+        'filter[category][value]': 'FRAMEWORK',
         'filter[is_active][operator]': '=',
         'filter[is_active][value]': 1,
         'filter[image][operator]': '!=',
