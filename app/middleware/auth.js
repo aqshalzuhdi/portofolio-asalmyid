@@ -7,8 +7,65 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
 
     const isVerified = useState('session-verified', () => false)
 
-    console.log('[AUTH] Navigation:', from.path, '->', to.path)
-    console.log('[AUTH] Verified:', isVerified.value)
+    const EXPIRY_KEY = 'sess_expired'
+
+    if (!import.meta.client) return
+
+    const setExpiredTime = () => {
+        const duration = 2 * 60 * 1000; //2menit
+        const expiredTime = Date.now() + duration;
+
+        localStorage.setItem(EXPIRY_KEY, expiredTime);
+        if(config.public.appEnv != 'production') console.log('Expired time saved: ', new Date(expiredTime).toLocaleDateString());
+    }
+
+    const checkExpiredTime = () => {
+        const expiredTime = localStorage.getItem(EXPIRY_KEY)
+
+        // Belum ada waktu expired
+        if (!expiredTime) {
+            if(config.public.appEnv != 'production') console.log('[AUTH] Expiry time tidak ditemukan')
+            return false
+        }
+
+        const expiresAt = Number(expiredTime)
+
+        // Validasi timestamp
+        if (!Number.isFinite(expiresAt)) {
+            if(config.public.appEnv != 'production') console.log('[AUTH] Expiry time tidak valid')
+            localStorage.removeItem(EXPIRY_KEY)
+            return false
+        }
+
+        const remainingTime = expiresAt - Date.now()
+
+        if(config.public.appEnv != 'production') console.log('[AUTH] Expired at:', new Date(expiresAt).toLocaleString())
+
+        if (remainingTime <= 0) {
+            if(config.public.appEnv != 'production') console.log('[AUTH] SESSION EXPIRED')
+            localStorage.removeItem(EXPIRY_KEY)
+            return false
+        }
+
+        if(config.public.appEnv != 'production') {
+            console.log(
+                '[AUTH] SESSION ACTIVE:',
+                Math.ceil(remainingTime / 1000),
+                'seconds remaining'
+            )
+        }
+
+        return true
+    }
+
+    // Jika session expired, arahkan ke login
+    if (!checkExpiredTime()) {
+        setExpiredTime();
+
+        isVerified.value = false;
+    }else{
+        isVerified.value = true;
+    }
 
     if (!session.value) {
         account.value = null
@@ -17,11 +74,8 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     }
 
     if (isVerified.value) {
-        console.log('[AUTH] Cached:', performance.now() - start, 'ms')
-        return
+        return;
     }
-
-    console.time('[AUTH] Verify API')
 
     try {
         const response = await $fetch(
@@ -31,8 +85,6 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
                 body: { session: session.value }
             }
         )
-
-        console.timeEnd('[AUTH] Verify API')
 
         if (!response?.status) {
             session.value = null
@@ -48,6 +100,4 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     } catch (error) {
         console.error('[AUTH] Error:', error)
     }
-
-    console.log('[AUTH] Total:', performance.now() - start, 'ms')
 })

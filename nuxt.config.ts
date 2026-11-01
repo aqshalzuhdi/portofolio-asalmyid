@@ -25,7 +25,8 @@ export default defineNuxtConfig({
     runtimeConfig: {
         public: {
             // Masukkan URL utama API Anda di sini
-            apiBase: 'https://api.asal.my.id'
+            apiBase: '',
+            appEnv: '', //production, testing, development
         }
     },
 
