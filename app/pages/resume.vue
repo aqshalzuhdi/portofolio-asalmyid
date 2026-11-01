@@ -12,10 +12,6 @@ const {
     server: false,
     query: {
         sort: '-end_date',
-        // 'filter[category][operator]': '=',
-        // 'filter[category][value]': 'FRAMEWORK',
-        // 'filter[is_active][operator]': '=',
-        // 'filter[is_active][value]': 1,
     }
 });
 
@@ -29,7 +25,7 @@ const {
     method: 'GET',
     server: false,
     query: {
-        sort: 'end_date',
+        sort: '-end_date',
     }
 });
 
