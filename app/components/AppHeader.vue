@@ -1,4 +1,7 @@
 <script setup>
+const account = useCookie('account');
+const name = computed(() => account.value?.name ?? 'User');
+
 const handleLogout = () => {
     const sessionCookie = useCookie('session')
     sessionCookie.value = null // Hapus cookie sesi
@@ -331,7 +334,7 @@ const handleLogout = () => {
                             <img src="/images/users/avatar-1.jpg" alt="user-image" width="32" class="rounded-circle">
                         </span>
                         <span class="d-lg-flex flex-column gap-1 d-none">
-                            <h5 class="my-0">Dominic Keller</h5>
+                            <h5 class="my-0">{{ name }}</h5>
                             <h6 class="my-0 fw-normal">Founder</h6>
                         </span>
                     </a>
