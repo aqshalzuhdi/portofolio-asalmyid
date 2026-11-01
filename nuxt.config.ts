@@ -22,6 +22,10 @@ export default defineNuxtConfig({
         // '~/assets/css/icons.min.css',
     ],
 
+    nitro: {
+        preset: 'cloudflare_pages'
+    },
+
     runtimeConfig: {
         public: {
             // Masukkan URL utama API Anda di sini
