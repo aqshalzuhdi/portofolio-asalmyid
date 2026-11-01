@@ -25,6 +25,8 @@ const categoryOptions = ref([
 	{id: 'VERSION_CONTROL', text: 'Version Control'},
 	{id: 'LIBRARY', text: 'Library'},
 	{id: 'TOOLS', text: 'Tools'},
+	{id: 'DATA_SERIALIZATION_FORMAT', text: 'Data Serilization Format'},
+	{id: 'DATA_FORMAT', text: 'Data Format'},
 ])
 
 const form = ref({
