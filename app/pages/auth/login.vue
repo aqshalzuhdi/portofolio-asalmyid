@@ -19,7 +19,7 @@ const sessionCookie = useCookie('session', {
     maxAge: 60 * 60,
     path: '/',
     sameSite: 'lax',
-    secure: import.meta.env.PROD
+    // secure: import.meta.env.PROD
 })
 
 const handleLogin = async () => {
