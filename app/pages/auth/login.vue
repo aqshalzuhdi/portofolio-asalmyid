@@ -15,6 +15,13 @@ definePageMeta({
     layout: false // Mematikan layout utama secara total
 })
 
+const sessionCookie = useCookie('session', {
+    maxAge: 60 * 60,
+    path: '/',
+    sameSite: 'lax',
+    secure: import.meta.env.PROD
+})
+
 const handleLogin = async () => {
     isLoading.value = true
     errorMessage.value = ''
@@ -36,16 +43,14 @@ const handleLogin = async () => {
 
         if (response && response.status) {
             // Simpan session/token ke cookie Nuxt (misal bertahan 7 hari)
-            const sessionCookie = useCookie('session', {
-                maxAge: 60 * 60 * 24 * 7, // 7 hari
-                path: '/',
-                sameSite: 'lax',
-            })
             sessionCookie.value = response.session || '';
 
             // Redirect ke halaman dashboard utama
             // router.push('/') // fungsi ini mematikan sidebar saat di mode hp
-            window.location.href = '/';
+            // window.location.href = '/';
+
+            window.location.assign('/'); // Full page redirect
+            // await router.replace('/');
         } else {
             errorMessage.value = response.message || 'Email atau password salah.'
         }
