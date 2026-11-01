@@ -85,11 +85,7 @@ const formatDate = (dateString) => {
                         </h4>
                         <span>{{ workExperience.position }}</span>
                         <p class="timeline-text" style="margin-bottom: 24px;">
-                            Nemo enim ipsam voluptatem blanditiis praesentium voluptum delenit atque corrupti, quos
-                            dolores
-                            et qvuas
-                            molestias
-                            exceptur.
+                            {{ workExperience.description }}
                         </p>
                     </li>
                 </ol>
