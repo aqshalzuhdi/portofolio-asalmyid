@@ -6,6 +6,8 @@ definePageMeta({
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import Swal from 'sweetalert2'
 
+const { monthYearFormat } = useDateFormat()
+
 const tableRef = ref(null)
 let dataTableInstance = null
 let dtInterval = null
@@ -25,6 +27,20 @@ const fetchCompanies = async () => {
         console.error('Gagal memuat kategori:', error)
     }
 }
+
+const employmentTypeOptions = ref([
+    {id: 'Full-time', text: 'Full-time (Penuh Waktu)'},
+    {id: 'Part-time', text: 'Part-time (Paruh waktu)'},
+    {id: 'Contract', text: 'Contract (Kontrak)'},
+    {id: 'Freelance', text: 'Freelance (Pekerja Lepas)'},
+    {id: 'Internship', text: 'Internship (Magang)'},
+    {id: 'Apprenticeship', text: 'Apprenticeship (Program pemagangan)'},
+    {id: 'Temporary', text: 'Temporary (Pekerjaan sementara)'},
+    {id: 'Casual', text: 'Casual (Pekerjaan berdasarkan kebutuhan)'},
+    {id: 'Self-employed', text: 'Self-employed (Bekerja mandiri)'},
+    {id: 'Seasonal', text: 'Seasonal (Pekerjaan musiman)'},
+    {id: 'Volunteer', text: 'Volunteer (Sukarelawan)'},
+]);
 
 const config = useRuntimeConfig()
 
@@ -102,10 +118,27 @@ const initTable = async () => {
             { data: 'position' },
             { data: 'employment_type' },
             { data: 'location' },
-            { data: 'start_date' },
-            { data: 'end_date' },
-            { data: 'is_current' },
-            { data: 'description' },
+            { 
+                data: 'start_date',
+                render: (data, type, row) => monthYearFormat(data)
+            },
+            { 
+                data: 'end_date',
+                render: (data, type, row) => monthYearFormat(data)
+            },
+            { 
+                data: 'is_current',
+                className: 'text-center align-middle',
+				render: function (data, type, row) {
+                    const color = (data == '0') ? 'danger' : 'green';
+                    const icon = (data == '0') ? 'times' : 'check';
+                    return `<i class="uil-${icon} text-${color}"></i>`
+                }
+            },
+            { 
+                data: 'description',
+                render: (data, type, row) => data || '-'
+            },
             {
                 data: null,
                 className: 'text-center align-middle',
@@ -153,6 +186,8 @@ const initTable = async () => {
 
                 workExperienceModalAction.value = "update";
                 workExperienceModalTitle.value = "Edit Work Experience";
+                form.value.start_date = monthYearFormat(form.value.start_date);
+                form.value.end_date = monthYearFormat(form.value.end_date);
 
                 fetchCompanies();
 
@@ -412,8 +447,13 @@ const handleDelete = async (id) => {
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Employment Type</label>
-                        <input v-model="form.employment_type" type="text" class="form-control" required />
+                        <Select2 v-model="form.employment_type" :options="employmentTypeOptions" placeholder="Select employment type"
+                            dropdownParent="#workExperienceModal" />
                     </div>
+                    <!-- <div class="mb-3">
+                        <label class="form-label">Employment Type</label>
+                        <input v-model="form.employment_type" type="text" class="form-control" required />
+                    </div> -->
                     <div class="mb-3">
                         <label class="form-label">Location</label>
                         <input v-model="form.location" type="text" class="form-control" required />
