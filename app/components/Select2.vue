@@ -1,6 +1,12 @@
-<!-- components/Select2.vue -->
+
 <script setup>
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import {
+    ref,
+    onMounted,
+    onBeforeUnmount,
+    watch,
+    nextTick
+} from 'vue'
 
 const props = defineProps({
     modelValue: {
@@ -17,84 +23,98 @@ const props = defineProps({
     },
     dropdownParent: {
         type: String,
-        default: '',
+        default: ''
     }
 })
 
 const emit = defineEmits(['update:modelValue'])
+
 const selectRef = ref(null)
 let $select = null
 
-onMounted(() => {
-    // Pastikan berjalan di client-side dan jQuery + Select2 sudah ada
-    if (typeof window !== 'undefined' && window.jQuery && window.jQuery.fn.select2) {
-        const $ = window.jQuery
-        $select = $(selectRef.value)
+const syncValue = () => {
+    if (!$select) return
 
-        // Inisialisasi Select2
-        $select.select2({
-            theme: 'bootstrap-5',
-            placeholder: props.placeholder,
-            width: '100%',
-            dropdownParent: $(props.dropdownParent),
-        })
+    $select
+        .val(props.modelValue ?? null)
+        .trigger('change.select2')
+}
 
-        // Set nilai awal jika ada (misal saat mode edit)
-        if (props.modelValue) {
-            $select.val(props.modelValue).trigger('change')
-        }
+onMounted(async () => {
+    await nextTick()
 
-        // Tangkap event perubahan dari Select2 ke v-model Vue
-        $select.on('change', function () {
-            emit('update:modelValue', $(this).val())
-        })
-    } else {
-        console.warn('jQuery atau Select2 belum ter-load di window!')
+    if (!window.jQuery?.fn?.select2 || !selectRef.value) {
+        console.error('Select2 plugin belum tersedia.')
+        return
     }
-})
 
-// Pantau jika data options dari API berubah
-watch(() => props.options, (newOptions) => {
-    if ($select && window.jQuery) {
-        const $ = window.jQuery
-        // Kosongkan dan render ulang opsi
-        $select.empty()
-        
-        // Tambahkan opsi placeholder kosong
-        $select.append(new Option('', '', true, true))
+    const $ = window.jQuery
+    $select = $(selectRef.value)
 
-        newOptions.forEach(item => {
-            const newOption = new Option(item.text, item.id, false, false)
-            $select.append(newOption)
-        })
+    const config = {
+        theme: 'bootstrap-5',
+        placeholder: props.placeholder,
+        width: '100%'
+    }
 
-        $select.trigger('change')
-        
-        // Sinkronkan kembali nilai v-model jika ada
-        if (props.modelValue) {
-            $select.val(props.modelValue).trigger('change')
+    if (props.dropdownParent) {
+        const parent = $(props.dropdownParent)
+
+        if (parent.length) {
+            config.dropdownParent = parent
         }
     }
-}, { deep: true })
 
-// Pantau jika modelValue berubah dari luar
-watch(() => props.modelValue, (newValue) => {
-    if ($select && $select.val() !== newValue) {
-        $select.val(newValue).trigger('change')
-    }
+    $select.select2(config)
+
+    syncValue()
+
+    $select.on('change.vue-select2', () => {
+        emit('update:modelValue', $select.val() ?? '')
+    })
 })
 
-onUnmounted(() => {
-    if ($select && $select.data('select2')) {
+// Vue tetap menjadi pemilik DOM option
+watch(
+    () => props.options,
+    async () => {
+        await nextTick()
+        syncValue()
+    },
+    { deep: true, flush: 'post' }
+)
+
+watch(
+    () => props.modelValue,
+    async () => {
+        await nextTick()
+        syncValue()
+    },
+    { flush: 'post' }
+)
+
+onBeforeUnmount(() => {
+    if (!$select) return
+
+    $select.off('.vue-select2')
+
+    if ($select.hasClass('select2-hidden-accessible')) {
         $select.select2('destroy')
     }
+
+    $select = null
 })
 </script>
 
 <template>
     <select ref="selectRef" class="form-select">
-        <option></option>
-        <option v-for="opt in options" :key="opt.id" :value="opt.id">
+        <option value=""></option>
+
+        <option
+            v-for="opt in options"
+            :key="opt.id"
+            :value="opt.id"
+        >
             {{ opt.text }}
         </option>
     </select>
