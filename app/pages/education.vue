@@ -69,11 +69,11 @@ const initTable = async () => {
 				};
 			},
 			dataSrc: function (json) {
-				json.recordsTotal = json.meta.total;
-				json.recordsFiltered = json.meta.total;
+                json.recordsTotal = json.meta?.total ?? 0;
+                json.recordsFiltered = json.meta?.total ?? 0;
 
-				return json.data;
-			},
+                return json.data || [];
+            },
 			error: function (xhr, error, code) {
 				console.error('Gagal memuat DataTables AJAX:', error, code, xhr.responseText);
 			}
@@ -247,6 +247,12 @@ const handleFormSubmit = async () => {
 				text: 'Data saved successfully.',
 				timer: 2000,
 				showConfirmButton: false
+			})
+		}else{
+			Swal.fire({
+				icon: 'error',
+				title: 'Error',
+				text: response.message || 'Failed to fetch or execute the request.'
 			})
 		}
 	} catch (error) {
