@@ -35,7 +35,7 @@ export default defineNuxtConfig({
                 { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
                 { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
                 { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap' },
-                { rel: 'stylesheet', href: '/assets/css/style.css' } // Pastikan folder assets ada di dalam folder 'public'
+                // { rel: 'stylesheet', href: '/assets/css/style.css' } // Pastikan folder assets ada di dalam folder 'public'
             ],
             script: [
                 {
@@ -49,7 +49,7 @@ export default defineNuxtConfig({
                     tagPosition: 'bodyClose'
                 },
                 {
-                    src: '/assets/js/script.js',
+                    src: '/js/script.js',
                     defer: true,
                     tagPosition: 'bodyClose'
                 }
