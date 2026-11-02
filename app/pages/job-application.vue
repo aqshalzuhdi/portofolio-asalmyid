@@ -63,8 +63,8 @@ const formActivity = ref({
 	id: '',
 	job_application_id: 0,
 	activity_type: 'JOB_UPDATED',
-	description: '',
-	activity_date: null,
+	activity_date: new Date(),
+	notes: '',
 	status: 1,
 })
 
@@ -131,7 +131,7 @@ const initTable = async () => {
 				defaultContent: '-',
 				render: function(data, type, row) {
 					const cvURL = (row.cv_url != undefined) ? row.cv_url : '';
-					return (cvURL) ? `<a href="${cvURL}" target="_blank">${data} <i class="ms-1 uil-external-link-alt"></i></a>` : data;
+					return (cvURL) ? `<a href="${cvURL}" target="_blank">${data} <i class="uil-file-check-alt"></i></a>` : data;
 				}
 			},
             { data: 'company.name', defaultContent: '-' },
@@ -179,8 +179,13 @@ const initTable = async () => {
                 data: null,
                 className: 'text-center align-middle',
                 render: function (data, type, row) {
-                    let btn = `<button type="button" class="btn btn-sm btn-success btn-activity me-1" data-job-application-id="${row.id}">
+                    let btn = `<button type="button" class="btn btn-sm btn-success btn-activity me-1"
+										data-job-application-id="${row.id}"
+										data-job-application-activity-status-latest="${row.job_application_activities[0]?.status ?? 1}">
 									<i class="uil-history"></i>
+								</button>
+								<button type="button" class="btn btn-sm btn-info btn-history me-1" data-job-application-id="${row.id}">
+									<i class="uil-graph-bar"></i>
 								</button>
 								<button type="button" class="btn btn-sm btn-primary btn-edit me-1" data-id="${row.id}">
 									<i class="mdi mdi-square-edit-outline"></i>
@@ -243,16 +248,16 @@ const initTable = async () => {
         '.btn-activity',
         function () {
             const jobApplicationId = $(this).data('job-application-id')
+			const jobApplicationActivityStatusLatest = $(this).data('job-application-activity-status-latest');
+
             // Ambil data baris tersebut dari instance DataTables
             const rowData = dataTableInstance.rows().data().toArray().find(item => item.id == jobApplicationId)
 
             if (rowData) {
                 resetForm();
 
-                // Masukkan data ke state form
-                // form.value = { ...rowData }
-
 				formActivity.value.job_application_id = jobApplicationId;
+				formActivity.value.status = jobApplicationActivityStatusLatest ?? 1;
 				if(config.public.appEnv != 'production') console.log(formActivity.value)
 
                 jobApplicationActivityModalAction.value = "create";
@@ -307,8 +312,8 @@ const resetForm = () => {
 	formActivity.value.id = '';
 	formActivity.value.job_application_id = 0;
 	formActivity.value.activity_type = 'JOB_UPDATED';
-	formActivity.value.description = '';
-	formActivity.value.activity_date = null;
+	formActivity.value.notes = '';
+	formActivity.value.activity_date = new Date();
 	formActivity.value.status = 1;
 
 	salarySetValue(0);
@@ -384,7 +389,7 @@ const handleFormSubmit = async () => {
 
 			if(response.data?.id && action == 'create') {
 				formActivity.value.job_application_id = response.data.id;
-				formActivity.value.description = 'First activity';
+				formActivity.value.notes = 'First activity';
 				formActivity.value.activity_date = new Date();
 				formActivity.value.activity_type = 'JOB_CREATED';
 				formActivity.value.status = 1;
@@ -666,8 +671,8 @@ const handleDelete = async (id) => {
                             dropdownParent="#frmJobApplicationActivity" />
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Description</label>
-                        <input v-model="form.description" type="text" class="form-control" />
+                        <label class="form-label">Note</label>
+                        <input v-model="formActivity.notes" type="text" class="form-control" />
                     </div>
                 </div>
             </form>
