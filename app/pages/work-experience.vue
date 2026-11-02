@@ -6,7 +6,8 @@ definePageMeta({
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import Swal from 'sweetalert2'
 
-const { monthYearFormat } = useDateFormat()
+const { monthYearFormat } = useDateFormat();
+const { employmentTypeOptions } = useEmploymentTypeData();
 
 const tableRef = ref(null)
 let dataTableInstance = null
@@ -27,20 +28,6 @@ const fetchCompanies = async () => {
         console.error('Gagal memuat kategori:', error)
     }
 }
-
-const employmentTypeOptions = ref([
-    {id: 'Full-time', text: 'Full-time (Penuh Waktu)'},
-    {id: 'Part-time', text: 'Part-time (Paruh waktu)'},
-    {id: 'Contract', text: 'Contract (Kontrak)'},
-    {id: 'Freelance', text: 'Freelance (Pekerja Lepas)'},
-    {id: 'Internship', text: 'Internship (Magang)'},
-    {id: 'Apprenticeship', text: 'Apprenticeship (Program pemagangan)'},
-    {id: 'Temporary', text: 'Temporary (Pekerjaan sementara)'},
-    {id: 'Casual', text: 'Casual (Pekerjaan berdasarkan kebutuhan)'},
-    {id: 'Self-employed', text: 'Self-employed (Bekerja mandiri)'},
-    {id: 'Seasonal', text: 'Seasonal (Pekerjaan musiman)'},
-    {id: 'Volunteer', text: 'Volunteer (Sukarelawan)'},
-]);
 
 const config = useRuntimeConfig()
 
