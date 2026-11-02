@@ -54,15 +54,10 @@ onMounted(async () => {
     const config = {
         theme: 'bootstrap-5',
         placeholder: props.placeholder,
-        width: '100%'
-    }
-
-    if (props.dropdownParent) {
-        const parent = $(props.dropdownParent)
-
-        if (parent.length) {
-            config.dropdownParent = parent
-        }
+        width: '100%',
+        dropdownParent: props.dropdownParent
+            ? $(props.dropdownParent)
+            : $('body')
     }
 
     $select.select2(config)
