@@ -1,4 +1,3 @@
-
 <script setup>
 import {
     ref,
@@ -24,6 +23,14 @@ const props = defineProps({
     dropdownParent: {
         type: String,
         default: ''
+    },
+    loading: {
+        type: Boolean,
+        default: false
+    },
+    error: {
+        type: String,
+        default: ''
     }
 })
 
@@ -40,11 +47,19 @@ const syncValue = () => {
         .trigger('change.select2')
 }
 
+const syncLoading = () => {
+    if (!$select) return
+
+    $select
+        .prop('disabled', props.loading || !!props.error)
+        .trigger('change.select2')
+}
+
 onMounted(async () => {
     await nextTick()
 
     if (!window.jQuery?.fn?.select2 || !selectRef.value) {
-        console.error('Select2 plugin belum tersedia.')
+        if(config.public.appEnv != 'production') console.error('Select2 plugin belum tersedia.')
         return
     }
 
@@ -63,13 +78,14 @@ onMounted(async () => {
     $select.select2(config)
 
     syncValue()
+    syncLoading()
 
     $select.on('change.vue-select2', () => {
         emit('update:modelValue', $select.val() ?? '')
     })
 })
 
-// Vue tetap menjadi pemilik DOM option
+// Sinkronisasi options
 watch(
     () => props.options,
     async () => {
@@ -79,6 +95,7 @@ watch(
     { deep: true, flush: 'post' }
 )
 
+// Sinkronisasi modelValue
 watch(
     () => props.modelValue,
     async () => {
@@ -86,6 +103,22 @@ watch(
         syncValue()
     },
     { flush: 'post' }
+)
+
+// Sinkronisasi loading
+watch(
+    () => props.loading,
+    () => {
+        syncLoading()
+    }
+)
+
+// Sinkronisasi error
+watch(
+    () => props.error,
+    () => {
+        syncLoading()
+    }
 )
 
 onBeforeUnmount(() => {
@@ -102,15 +135,22 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <select ref="selectRef" class="form-select">
-        <option value=""></option>
+    <div class="position-relative" :aria-busy="loading">
+        <select ref="selectRef" class="form-select">
+            <option value=""></option>
 
-        <option
-            v-for="opt in options"
-            :key="opt.id"
-            :value="opt.id"
-        >
-            {{ opt.text }}
-        </option>
-    </select>
+            <option v-for="opt in options" :key="opt.id" :value="opt.id">
+                {{ opt.text }}
+            </option>
+        </select>
+
+        <!-- Loading Indicator -->
+        <div v-if="loading" class="position-absolute top-50 end-0 translate-middle-y me-4"
+            style="z-index: 5; pointer-events: none;">
+            <span class="spinner-border spinner-border-sm text-primary" role="status" aria-label="Loading"></span>
+        </div>
+    </div>
+    <div v-if="error" class="text-danger small mt-1">
+        <i class="uil uil-exclamation-circle me-1"></i> {{ error }}
+    </div>
 </template>
