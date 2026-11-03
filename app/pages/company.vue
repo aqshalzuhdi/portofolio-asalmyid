@@ -97,7 +97,7 @@ const initTable = async () => {
             {
                 data: 'phone',
                 defaultContent: '-',
-                render: (data, type, row) => (!data) ? '-' : data,
+                render: (data, type, row) => (!data || data == '0' || data == 0) ? '-' : data,
             },
             {
                 data: 'website',
