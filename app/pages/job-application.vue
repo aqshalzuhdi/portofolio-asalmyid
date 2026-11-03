@@ -201,7 +201,9 @@ const initTable = async () => {
                 data: 'job_type',
                 name: 'job_type',
                 searchable: true,
-                orderable: true
+                orderable: true,
+                defaultContent: '-',
+                render: (data, type, row) => (!data) ? '-' : data,
             },
             {
                 data: 'salary',
