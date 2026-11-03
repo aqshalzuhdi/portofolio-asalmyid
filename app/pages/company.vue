@@ -84,9 +84,21 @@ const initTable = async () => {
                     return `<img src="${imageUrl}" alt="Avatar" class="rounded-circle" width="40" height="40" style="object-fit: cover;">`
                 }
             },
-            { data: 'name', defaultContent: '-' },
-            { data: 'email', defaultContent: '-', render: (data, type, row) => data ?? '-' },
-            { data: 'phone', defaultContent: '-', render: (data, type, row) => data ?? '-' },
+            {
+                data: 'name',
+                defaultContent: '-',
+                render: (data, type, row) => (!data) ? '-' : data,
+            },
+            {
+                data: 'email',
+                defaultContent: '-',
+                render: (data, type, row) => (!data) ? '-' : data,
+            },
+            {
+                data: 'phone',
+                defaultContent: '-',
+                render: (data, type, row) => (!data) ? '-' : data,
+            },
             {
                 data: 'website',
                 defaultContent: '-',
@@ -95,8 +107,16 @@ const initTable = async () => {
                     return `<a href="${data}" target="_blank" class="text-primary fw-semibold">${data}</a>`
                 }
             },
-            { data: 'industry', defaultContent: '-', render: (data, type, row) => data ?? '-' },
-            { data: 'address', defaultContent: '-', render: (data, type, row) => data ?? '-' },
+            {
+                data: 'industry',
+                defaultContent: '-',
+                render: (data, type, row) => (!data) ? '-' : data,
+            },
+            {
+                data: 'address',
+                defaultContent: '-',
+                render: (data, type, row) => (!data) ? '-' : data,
+            },
             {
                 data: null,
                 className: 'text-center align-middle',
