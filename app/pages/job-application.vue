@@ -231,7 +231,7 @@ const initTable = async () => {
 
                 jobApplicationModalAction.value = "update";
                 jobApplicationModalTitle.value = "Edit Job Application";
-                form.value.applied_at = fullDateTimeFormat(form.value.applied_at);
+                // form.value.applied_at = form.value.applied_at;
 				salarySetValue(rowData.salary)
 
                 fetchCompanies();
