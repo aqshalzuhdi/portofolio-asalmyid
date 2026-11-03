@@ -49,6 +49,7 @@ const initTable = async () => {
         $(tableRef.value).off('click', '.btn-delete')
 
         // Jangan gunakan destroy(true)
+        $(tableRef.value).off('.dt-custom');
         $(tableRef.value).DataTable().destroy()
     }
 
@@ -71,16 +72,45 @@ const initTable = async () => {
             //     'Authorization': `Bearer ${localStorage.getItem('token')}` 
             // },
             data: function (d) {
+                const currentOrder = d.order?.[0];
+
+                let sort = '-id';
+
+                if (currentOrder) {
+                    const orderedColumn = d.columns[currentOrder.column];
+
+                    if (orderedColumn && orderedColumn.orderable !== false) {
+                        const columnName = orderedColumn.name || orderedColumn.data;
+
+                        if (typeof columnName === 'string' && columnName !== '') {
+                            sort = currentOrder.dir === 'asc'
+                                ? columnName
+                                : `-${columnName}`;
+                        }
+                    }
+                }
+
                 return {
-                    // draw: d.draw,
-					session: sessionValue,
+                    session: sessionValue,
+                    draw: d.draw,
                     page: Math.floor(d.start / d.length) + 1,
-                    per_page: d.length
+                    per_page: d.length,
+                    search: d.search.value,
+                    sort: sort,
+                    columns: d.columns.map(column => ({
+                        data: column.data,
+                        name: column.name,
+                        searchable: column.searchable,
+                        orderable: column.orderable,
+                        search: {
+                            value: column.search.value
+                        }
+                    }))
                 };
             },
             dataSrc: function (json) {
-                json.recordsTotal = json.meta?.total ?? 0;
-                json.recordsFiltered = json.meta?.total ?? 0;
+                // json.recordsTotal = json.meta?.total ?? 0;
+                // json.recordsFiltered = json.meta?.total ?? 0;
 
                 return json.data || [];
             },
@@ -92,16 +122,43 @@ const initTable = async () => {
         // 3. Petakan kolom sesuai key JSON API
         columns: [
             {
-                data: null,
+                data: null, // Tidak terikat ke field 'id' database
+                searchable: false,
+                orderable: false,
                 className: 'text-center',
                 render: function (data, type, row, meta) {
                     return meta.row + meta.settings._iDisplayStart + 1;
                 }
             },
-            { data: 'name' },
-            { data: 'username' },
-            { data: 'email' },
-            { data: null, 
+            {
+                data: 'name',
+				name: 'name',
+                searchable: true,
+                orderable: true,
+                defaultContent: '-',
+                render: (data, type, row) => (!data) ? '-' : data,
+            },
+            {
+                data: 'username',
+				name: 'username',
+                searchable: true,
+                orderable: true,
+                defaultContent: '-',
+                render: (data, type, row) => (!data) ? '-' : data,
+            },
+            {
+                data: 'email',
+				name: 'email',
+                searchable: true,
+                orderable: true,
+                defaultContent: '-',
+                render: (data, type, row) => (!data) ? '-' : data,
+            },
+            {
+                data: null,
+                searchable: false,
+                orderable: false,
+                defaultContent: '-', 
                 className: 'text-center',
                 render: function (data, type, row, meta) {
                     return 'SESSION AKTIF';

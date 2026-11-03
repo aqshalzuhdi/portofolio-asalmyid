@@ -73,10 +73,13 @@ const initTable = async () => {
 
     // 1. Hancurkan instance lama dulu kalau ada, supaya gak numpuk/bug
     if ($.fn.DataTable.isDataTable(tableRef.value)) {
+        $(tableRef.value).off('click', '.btn-activity')
+        $(tableRef.value).off('click', '.btn-history')
         $(tableRef.value).off('click', '.btn-edit')
         $(tableRef.value).off('click', '.btn-delete')
 
         // Jangan gunakan destroy(true)
+        $(tableRef.value).off('.dt-custom');
         $(tableRef.value).DataTable().destroy()
     }
 
@@ -99,16 +102,45 @@ const initTable = async () => {
             //     'Authorization': `Bearer ${localStorage.getItem('token')}` 
             // },
             data: function (d) {
+                const currentOrder = d.order?.[0];
+
+                let sort = '-id';
+
+                if (currentOrder) {
+                    const orderedColumn = d.columns[currentOrder.column];
+
+                    if (orderedColumn && orderedColumn.orderable !== false) {
+                        const columnName = orderedColumn.name || orderedColumn.data;
+
+                        if (typeof columnName === 'string' && columnName !== '') {
+                            sort = currentOrder.dir === 'asc'
+                                ? columnName
+                                : `-${columnName}`;
+                        }
+                    }
+                }
+
                 return {
-                    // draw: d.draw,
-					session: sessionValue,
+                    session: sessionValue,
+                    draw: d.draw,
                     page: Math.floor(d.start / d.length) + 1,
-                    per_page: d.length
+                    per_page: d.length,
+                    search: d.search.value,
+                    sort: sort,
+                    columns: d.columns.map(column => ({
+                        data: column.data,
+                        name: column.name,
+                        searchable: column.searchable,
+                        orderable: column.orderable,
+                        search: {
+                            value: column.search.value
+                        }
+                    }))
                 };
             },
             dataSrc: function (json) {
-                json.recordsTotal = json.meta?.total ?? 0;
-                json.recordsFiltered = json.meta?.total ?? 0;
+                // json.recordsTotal = json.meta?.total ?? 0;
+                // json.recordsFiltered = json.meta?.total ?? 0;
 
                 return json.data || [];
             },
@@ -120,81 +152,118 @@ const initTable = async () => {
         // 3. Petakan kolom sesuai key JSON API
         columns: [
             {
-                data: null, // Tidak terikat ke field 'id' database
+                data: null,
+                searchable: false,
+                orderable: false,
                 className: 'text-center',
                 render: function (data, type, row, meta) {
                     return meta.row + meta.settings._iDisplayStart + 1;
                 }
             },
             {
-				data: 'job_identity', 
-				defaultContent: '-',
-				render: function(data, type, row) {
-					const cvURL = (row.cv_url != undefined) ? row.cv_url : '';
-					return (cvURL) ? `<a href="${cvURL}" target="_blank">${data} <i class="uil-file-check-alt"></i></a>` : data;
-				}
-			},
-            { data: 'company.name', defaultContent: '-' },
-            { data: 'position', defaultContent: '-' },
-            { data: 'job_type', defaultContent: '-' },
-			{
-				data: 'salary',
-				render: (data, type, row) => currencyFormat(data),
-			},
-            { data: 'location' },
-            { 
-                data: 'applied_at',
-                render: (data, type, row) => fullDateTimeFormat(data)
-            },
-			{
-				data: 'job_application_activities',
-				defaultContent: '-',
-				render: (data, type, row) => {
-					const activities = row.job_application_activities ?? [];
-
-					if(activities.length === 0) return '-';
-
-					const latestActivity = activities.reduce((latest, current) => {
-						return latest;
-					});
-
-					return jobApplicationStatusToHtml(latestActivity.status);
-				},
-			},
-            {
-                data: null,
+                data: 'job_identity',
+                name: 'job_identity',
+                searchable: true,
+                orderable: true,
+                defaultContent: '-',
                 render: function(data, type, row) {
-					const activities = row.job_application_activities ?? [];
+                    const cvURL = row.cv_url ?? '';
 
-					if(activities.length === 0) return '-';
+                    return cvURL
+                        ? `<a href="${cvURL}" target="_blank" rel="noopener noreferrer">${data} <i class="uil-file-check-alt"></i></a>`
+                        : data;
+                }
+            },
+            {
+                data: 'company.name',
+                name: 'company.name',
+                searchable: true,
+                orderable: false,
+                defaultContent: '-'
+            },
+            {
+                data: 'position',
+                name: 'position',
+                searchable: true,
+                orderable: true,
+                defaultContent: '-'
+            },
+            {
+                data: 'job_type',
+                name: 'job_type',
+                searchable: true,
+                orderable: true
+            },
+            {
+                data: 'salary',
+                name: 'salary',
+                searchable: true,
+                orderable: true,
+                render: (data) => currencyFormat(data)
+            },
+            {
+                data: 'location',
+                name: 'location',
+                searchable: true,
+                orderable: true
+            },
+            {
+                data: 'applied_at',
+                name: 'applied_at',
+                searchable: true,
+                orderable: true,
+                render: (data) => fullDateTimeFormat(data)
+            },
+            {
+                data: 'job_application_activities',
+                searchable: false,
+                orderable: false,
+                defaultContent: '-',
+                render: (data, type, row) => {
+                    const latestActivity = row.job_application_activities?.[0];
 
-					const latestActivity = activities.reduce((latest, current) => {
-						return latest;
-					});
-
-					return fullDateTimeFormat(latestActivity.updated_at);
-				}
+                    return latestActivity
+                        ? jobApplicationStatusToHtml(latestActivity.status)
+                        : '-';
+                }
             },
             {
                 data: null,
-                className: 'text-center align-middle',
-                render: function (data, type, row) {
-                    let btn = `<button type="button" class="btn btn-sm btn-success btn-activity me-1"
-										data-job-application-id="${row.id}"
-										data-job-application-activity-status-latest="${row.job_application_activities[0]?.status ?? 1}">
-									<i class="uil-history"></i>
-								</button>
-								<button type="button" class="btn btn-sm btn-info btn-history me-1" data-job-application-id="${row.id}">
-									<i class="uil-graph-bar"></i>
-								</button>
-								<button type="button" class="btn btn-sm btn-primary btn-edit me-1" data-id="${row.id}">
-									<i class="mdi mdi-square-edit-outline"></i>
-								</button>
-								<button type="button" class="btn btn-sm btn-danger btn-delete" data-id="${row.id}">
-									<i class="mdi mdi-trash-can-outline"></i>
-								</button>`
+                searchable: false,
+                orderable: false,
+                render: function(data, type, row) {
+                    const latestActivity = row.job_application_activities?.[0];
 
-                    return btn;
+                    return latestActivity
+                        ? fullDateTimeFormat(latestActivity.updated_at)
+                        : '-';
+                }
+            },
+            {
+                data: null,
+                searchable: false,
+                orderable: false,
+                className: 'text-center align-middle',
+                render: function(data, type, row) {
+                    return `
+                        <button type="button" class="btn btn-sm btn-success btn-activity me-1"
+                            data-job-application-id="${row.id}"
+                            data-job-application-activity-status-latest="${row.job_application_activities?.[0]?.status ?? 1}">
+                            <i class="uil-history"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-info btn-history me-1"
+                            data-job-application-id="${row.id}">
+                            <i class="uil-graph-bar"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-primary btn-edit me-1"
+                            data-id="${row.id}">
+                            <i class="mdi mdi-square-edit-outline"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-danger btn-delete"
+                            data-id="${row.id}">
+                            <i class="mdi mdi-trash-can-outline"></i>
+                        </button>
+                    `;
                 }
             }
         ],
@@ -276,7 +345,7 @@ const initTable = async () => {
         function () {
             const id = $(this).data('id')
             handleDelete(id)
-        })
+    })
 }
 
 onMounted(() => {

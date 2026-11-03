@@ -43,14 +43,19 @@ const initTable = async () => {
 
 	// 1. Hancurkan instance lama dulu kalau ada, supaya gak numpuk/bug
 	if ($.fn.DataTable.isDataTable(tableRef.value)) {
-		$(tableRef.value).DataTable().destroy()
+		$(tableRef.value).off('click', '.btn-edit')
+        $(tableRef.value).off('click', '.btn-delete')
+
+        // Jangan gunakan destroy(true)
+        $(tableRef.value).off('.dt-custom');
+        $(tableRef.value).DataTable().destroy()
 	}
 
 	// 2. Buat instance baru
 	dataTableInstance = $(tableRef.value).DataTable({
 		responsive: true,
 		pageLength: 10,
-		destroy: true,
+		// destroy: true,
 		serverSide: true,
 		processing: true,
 
@@ -63,15 +68,45 @@ const initTable = async () => {
 			//     'Authorization': `Bearer ${localStorage.getItem('token')}` 
 			// },
 			data: function (d) {
-				return {
-					// draw: d.draw,
-					page: Math.floor(d.start / d.length) + 1,
-					per_page: d.length
-				};
-			},
+                const currentOrder = d.order?.[0];
+
+                let sort = '-id';
+
+                if (currentOrder) {
+                    const orderedColumn = d.columns[currentOrder.column];
+
+                    if (orderedColumn && orderedColumn.orderable !== false) {
+                        const columnName = orderedColumn.name || orderedColumn.data;
+
+                        if (typeof columnName === 'string' && columnName !== '') {
+                            sort = currentOrder.dir === 'asc'
+                                ? columnName
+                                : `-${columnName}`;
+                        }
+                    }
+                }
+
+                return {
+                    // session: sessionValue,
+                    draw: d.draw,
+                    page: Math.floor(d.start / d.length) + 1,
+                    per_page: d.length,
+                    search: d.search.value,
+                    sort: sort,
+                    columns: d.columns.map(column => ({
+                        data: column.data,
+                        name: column.name,
+                        searchable: column.searchable,
+                        orderable: column.orderable,
+                        search: {
+                            value: column.search.value
+                        }
+                    }))
+                };
+            },
 			dataSrc: function (json) {
-                json.recordsTotal = json.meta?.total ?? 0;
-                json.recordsFiltered = json.meta?.total ?? 0;
+                // json.recordsTotal = json.meta?.total ?? 0;
+                // json.recordsFiltered = json.meta?.total ?? 0;
 
                 return json.data || [];
             },
@@ -84,33 +119,68 @@ const initTable = async () => {
 		columns: [
 			{
 				data: null, // Tidak terikat ke field 'id' database
-				className: 'text-center',
+                searchable: false,
+                orderable: false,
+                className: 'text-center',
 				render: function (data, type, row, meta) {
 					return meta.row + meta.settings._iDisplayStart + 1;
 				}
 			},
 			{
 				data: 'image',
+                searchable: false,
+                orderable: false,
+                defaultContent: '-',
 				className: 'text-center align-middle',
 				render: function (data, type, row) {
 					const imageUrl = data ? data : '/images/brands/slack.png'
 					return `<img src="${imageUrl}" alt="Avatar" class="rounded-circle" width="40" height="40" style="object-fit: cover;">`
 				}
 			},
-			{ data: 'category' },
-			{ data: 'name' },
-			{ data: 'description' },
-			{ data: 'is_active' },
+			{
+				data: 'category',
+                name: 'category',
+                searchable: true,
+                orderable: true,
+                defaultContent: '-',
+				render: (data, type, row) => (!data) ? '-' : data,
+			},
+			{
+				data: 'name',
+                name: 'name',
+                searchable: true,
+                orderable: true,
+                defaultContent: '-',
+				render: (data, type, row) => (!data) ? '-' : data,
+			},
+			{
+				data: 'description',
+                name: 'description',
+                searchable: true,
+                orderable: true,
+                defaultContent: '-',
+				render: (data, type, row) => (!data) ? '-' : data,
+			},
+			{
+				data: 'is_active',
+                name: 'is_active',
+                searchable: false,
+                orderable: true,
+                defaultContent: '-',
+				render: function(data, type, row) {
+					return data;
+				},
+			},
 			{
 				data: null,
 				className: 'text-center align-middle',
 				render: function (data, type, row) {
 					let btn = `<button type="button" class="btn btn-sm btn-primary btn-edit me-1" data-id="${row.id}">
-                                                <i class="mdi mdi-square-edit-outline"></i>
-                                            </button>
-                                            <button type="button" class="btn btn-sm btn-danger btn-delete" data-id="${row.id}">
-                                                <i class="mdi mdi-trash-can-outline"></i>
-                                            </button>`
+									<i class="mdi mdi-square-edit-outline"></i>
+								</button>
+								<button type="button" class="btn btn-sm btn-danger btn-delete" data-id="${row.id}">
+									<i class="mdi mdi-trash-can-outline"></i>
+								</button>`
 
 					return btn;
 				}
