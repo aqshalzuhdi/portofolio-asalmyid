@@ -84,18 +84,19 @@ const initTable = async () => {
                     return `<img src="${imageUrl}" alt="Avatar" class="rounded-circle" width="40" height="40" style="object-fit: cover;">`
                 }
             },
-            { data: 'name' },
-            { data: 'email' },
-            { data: 'phone' },
+            { data: 'name', defaultContent: '-' },
+            { data: 'email', defaultContent: '-' },
+            { data: 'phone', defaultContent: '-' },
             {
                 data: 'website',
+                defaultContent: '-',
                 render: function (data, type, row) {
                     if (!data) return '-'
                     return `<a href="${data}" target="_blank" class="text-primary fw-semibold">${data}</a>`
                 }
             },
-            { data: 'industry' },
-            { data: 'address' },
+            { data: 'industry', defaultContent: '-' },
+            { data: 'address', defaultContent: '-' },
             {
                 data: null,
                 className: 'text-center align-middle',
