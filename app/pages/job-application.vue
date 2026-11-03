@@ -9,11 +9,11 @@ import Swal from 'sweetalert2'
 const { fullDateTimeFormat } = useDateFormat()
 const { employmentTypeOptions } = useEmploymentTypeData()
 const {
-	currencyFormat,
-	currencyRawValue: salaryValue,
-	currencyDisplayValue: salaryDisplay,
-	currencyHandleInput: salaryHandleInput,
-	currencySetValue: salarySetValue,
+    currencyFormat,
+    currencyRawValue: salaryValue,
+    currencyDisplayValue: salaryDisplay,
+    currencyHandleInput: salaryHandleInput,
+    currencySetValue: salarySetValue,
 } = useCurrencyFormat()
 const { jobApplicationStatusOptions, jobApplicationStatusToHtml } = useJobApplicationStatus()
 
@@ -22,10 +22,16 @@ let dataTableInstance = null
 let dtInterval = null
 
 const companyOptions = ref([]);
+const companyLoadingOption = ref(true);
+const companyErrorOption = ref('')
+
 const fetchCompanies = async () => {
+    companyLoadingOption.value = true;
+    companyErrorOption.value = '';
+
     try {
         const response = await $fetch(`${config.public.apiBase}/company`)
-        console.log(response);
+        if(config.public.appEnv != 'production') console.log(response);
 
         const rawData = response.data || response
         companyOptions.value = rawData.map(item => ({
@@ -34,6 +40,9 @@ const fetchCompanies = async () => {
         }))
     } catch (error) {
         console.error('Gagal memuat kategori:', error)
+        companyErrorOption.value = error.message || 'Terjadi kesalahan saat memuat data.'
+    } finally {
+        companyLoadingOption.value = false;
     }
 }
 
@@ -60,12 +69,12 @@ const form = ref({
 });
 
 const formActivity = ref({
-	id: '',
-	job_application_id: 0,
-	activity_type: 'JOB_UPDATED',
-	activity_date: new Date(),
-	notes: '',
-	status: 1,
+    id: '',
+    job_application_id: 0,
+    activity_type: 'JOB_UPDATED',
+    activity_date: new Date(),
+    notes: '',
+    status: 1,
 })
 
 const initTable = async () => {
@@ -83,7 +92,7 @@ const initTable = async () => {
         $(tableRef.value).DataTable().destroy()
     }
 
-	const sessionValue = useCookie('session').value || ''
+    const sessionValue = useCookie('session').value || ''
 
     // 2. Buat instance baru
     dataTableInstance = $(tableRef.value).DataTable({
@@ -166,7 +175,7 @@ const initTable = async () => {
                 searchable: true,
                 orderable: true,
                 defaultContent: '-',
-                render: function(data, type, row) {
+                render: function (data, type, row) {
                     const cvURL = row.cv_url ?? '';
 
                     return cvURL
@@ -231,7 +240,7 @@ const initTable = async () => {
                 data: null,
                 searchable: false,
                 orderable: false,
-                render: function(data, type, row) {
+                render: function (data, type, row) {
                     const latestActivity = row.job_application_activities?.[0];
 
                     return latestActivity
@@ -244,7 +253,7 @@ const initTable = async () => {
                 searchable: false,
                 orderable: false,
                 className: 'text-center align-middle',
-                render: function(data, type, row) {
+                render: function (data, type, row) {
                     return `
                         <button type="button" class="btn btn-sm btn-success btn-activity me-1"
                             data-job-application-id="${row.id}"
@@ -296,12 +305,12 @@ const initTable = async () => {
 
                 // Masukkan data ke state form
                 form.value = { ...rowData }
-				if(config.public.appEnv != 'production') console.log(form.value)
+                if (config.public.appEnv != 'production') console.log(form.value)
 
                 jobApplicationModalAction.value = "update";
                 jobApplicationModalTitle.value = "Edit Job Application";
                 // form.value.applied_at = form.value.applied_at;
-				salarySetValue(rowData.salary)
+                salarySetValue(rowData.salary)
 
                 fetchCompanies();
 
@@ -310,14 +319,14 @@ const initTable = async () => {
                 const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
                 modal.show()
             }
-    })
+        })
 
     $(tableRef.value).on(
         'click.dt-custom',
         '.btn-activity',
         function () {
             const jobApplicationId = $(this).data('job-application-id')
-			const jobApplicationActivityStatusLatest = $(this).data('job-application-activity-status-latest');
+            const jobApplicationActivityStatusLatest = $(this).data('job-application-activity-status-latest');
 
             // Ambil data baris tersebut dari instance DataTables
             const rowData = dataTableInstance.rows().data().toArray().find(item => item.id == jobApplicationId)
@@ -325,9 +334,9 @@ const initTable = async () => {
             if (rowData) {
                 resetForm();
 
-				formActivity.value.job_application_id = jobApplicationId;
-				formActivity.value.status = jobApplicationActivityStatusLatest ?? 1;
-				if(config.public.appEnv != 'production') console.log(formActivity.value)
+                formActivity.value.job_application_id = jobApplicationId;
+                formActivity.value.status = jobApplicationActivityStatusLatest ?? 1;
+                if (config.public.appEnv != 'production') console.log(formActivity.value)
 
                 jobApplicationActivityModalAction.value = "create";
                 jobApplicationActivityModalTitle.value = "Create Job Application Activity";
@@ -337,15 +346,15 @@ const initTable = async () => {
                 const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
                 modal.show()
             }
-    })
+        })
 
     $(tableRef.value).on(
-		'click.dt-custom',
-		'.btn-delete', 
+        'click.dt-custom',
+        '.btn-delete',
         function () {
             const id = $(this).data('id')
             handleDelete(id)
-    })
+        })
 }
 
 onMounted(() => {
@@ -378,14 +387,14 @@ const resetForm = () => {
     form.value.salary = '';
     form.value.notes = '';
 
-	formActivity.value.id = '';
-	formActivity.value.job_application_id = 0;
-	formActivity.value.activity_type = 'JOB_UPDATED';
-	formActivity.value.notes = '';
-	formActivity.value.activity_date = new Date();
-	formActivity.value.status = 1;
+    formActivity.value.id = '';
+    formActivity.value.job_application_id = 0;
+    formActivity.value.activity_type = 'JOB_UPDATED';
+    formActivity.value.notes = '';
+    formActivity.value.activity_date = new Date();
+    formActivity.value.status = 1;
 
-	salarySetValue(0);
+    salarySetValue(0);
 }
 
 const generateIdentity = () => {
@@ -405,7 +414,7 @@ const createBtn = () => {
 
     resetForm();
 
-	form.value.job_identity = generateIdentity()
+    form.value.job_identity = generateIdentity()
 
     // Pastikan window.bootstrap ada sebelum menggunakannya
     if (typeof window !== 'undefined' && window.bootstrap) {
@@ -429,11 +438,11 @@ const handleFormSubmit = async () => {
     isLoading.value = true
 
     const sessionValue = useCookie('session').value || ''
-	const action = jobApplicationModalAction.value;
+    const action = jobApplicationModalAction.value;
 
-	const companyIdSelected = form.value.company_id;
-	const companyOptionSelected = companyOptions.value.find(item => item.id == companyIdSelected);
-	const companyTextSelected = companyOptionSelected ? companyOptionSelected.text : '';
+    const companyIdSelected = form.value.company_id;
+    const companyOptionSelected = companyOptions.value.find(item => item.id == companyIdSelected);
+    const companyTextSelected = companyOptionSelected ? companyOptionSelected.text : '';
 
     try {
         const response = await $fetch(`${config.public.apiBase}/job-application`, {
@@ -442,12 +451,12 @@ const handleFormSubmit = async () => {
                 action: action,
                 session: sessionValue,
                 data: {
-					...form.value,
-					company_name: companyTextSelected,
-					salary: salaryValue.value
-						? Number(salaryValue.value)
-						: null
-				}
+                    ...form.value,
+                    company_name: companyTextSelected,
+                    salary: salaryValue.value
+                        ? Number(salaryValue.value)
+                        : null
+                }
             }
         })
 
@@ -456,15 +465,15 @@ const handleFormSubmit = async () => {
 
             resetForm();
 
-			if(response.data?.id && action == 'create') {
-				formActivity.value.job_application_id = response.data.id;
-				formActivity.value.notes = 'First activity';
-				formActivity.value.activity_date = new Date();
-				formActivity.value.activity_type = 'JOB_CREATED';
-				formActivity.value.status = 1;
+            if (response.data?.id && action == 'create') {
+                formActivity.value.job_application_id = response.data.id;
+                formActivity.value.notes = 'First activity';
+                formActivity.value.activity_date = new Date();
+                formActivity.value.activity_type = 'JOB_CREATED';
+                formActivity.value.status = 1;
 
-				activityHandleFormSubmit(false);
-			}
+                activityHandleFormSubmit(false);
+            }
 
             // Optional: Tutup modal secara otomatis via JS Bootstrap setelah sukses
             const modalEl = document.getElementById('jobApplicationModal')
@@ -483,13 +492,13 @@ const handleFormSubmit = async () => {
                 timer: 2000,
                 showConfirmButton: false
             })
-        }else{
-			Swal.fire({
-				icon: 'error',
-				title: 'Error',
-				text: response.message || 'Failed to fetch or execute the request.'
-			})
-		}
+        } else {
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: response.message || 'Failed to fetch or execute the request.'
+            })
+        }
     } catch (error) {
         Swal.fire({
             icon: 'error',
@@ -531,20 +540,20 @@ const activityHandleFormSubmit = async (showMsgBox = true) => {
                 dataTableInstance.ajax.reload(null, false) // false menjaga posisi pagination tetap di halaman saat ini
             }
 
-            if(showMsgBox) Swal.fire({
+            if (showMsgBox) Swal.fire({
                 icon: 'success',
                 title: 'Berhasil!',
                 text: 'Data saved successfully.',
                 timer: 2000,
                 showConfirmButton: false
             })
-        }else{
-			Swal.fire({
-				icon: 'error',
-				title: 'Error',
-				text: response.message || 'Failed to fetch or execute the request.'
-			})
-		}
+        } else {
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: response.message || 'Failed to fetch or execute the request.'
+            })
+        }
     } catch (error) {
         Swal.fire({
             icon: 'error',
@@ -670,8 +679,12 @@ const handleDelete = async (id) => {
             <form id="frmJobApplication" @submit.prevent="handleFormSubmit">
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label">Commpany</label>
-                        <Select2 v-model="form.company_id" :options="companyOptions" placeholder="Select company"
+                        <label class="form-label">Company</label>
+                        <Select2 v-model="form.company_id"
+                            :loading="companyLoadingOption"
+                            :options="companyOptions"
+                            :error="companyErrorOption"
+                            placeholder="Select company"
                             dropdownParent="#jobApplicationModal" />
                     </div>
                     <div class="mb-3">
@@ -685,13 +698,8 @@ const handleDelete = async (id) => {
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Salary</label>
-                        <input
-							:value="salaryDisplay"
-							@input="salaryHandleInput"
-							type="text"
-							inputmode="numeric"
-							class="form-control" 
-						/>
+                        <input :value="salaryDisplay" @input="salaryHandleInput" type="text" inputmode="numeric"
+                            class="form-control" />
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Location</label>
@@ -707,10 +715,7 @@ const handleDelete = async (id) => {
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Applied At</label>
-                        <DateTimePicker
-							v-model="form.applied_at"
-							placeholder="Select application date"
-						/>
+                        <DateTimePicker v-model="form.applied_at" placeholder="Select application date" />
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Notes</label>
@@ -720,24 +725,18 @@ const handleDelete = async (id) => {
             </form>
         </Modal>
 
-		<Modal modalId="jobApplicationActivityModal" :modalTitle="jobApplicationActivityModalTitle" formId="frmJobApplicationActivity"
-            :isLoading="isLoading">
+        <Modal modalId="jobApplicationActivityModal" :modalTitle="jobApplicationActivityModalTitle"
+            formId="frmJobApplicationActivity" :isLoading="isLoading">
             <form id="frmJobApplicationActivity" @submit.prevent="activityHandleFormSubmit">
                 <div class="modal-body">
                     <div class="mb-3">
                         <label class="form-label">Activity Date</label>
-                        <DateTimePicker
-							v-model="formActivity.activity_date"
-							placeholder="Select activity date"
-						/>
+                        <DateTimePicker v-model="formActivity.activity_date" placeholder="Select activity date" />
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Status</label>
-                        <Select2 
-							v-model="formActivity.status" 
-							:options="jobApplicationStatusOptions" 
-							placeholder="Select status"
-                            dropdownParent="#frmJobApplicationActivity" />
+                        <Select2 v-model="formActivity.status" :options="jobApplicationStatusOptions"
+                            placeholder="Select status" dropdownParent="#frmJobApplicationActivity" />
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Note</label>

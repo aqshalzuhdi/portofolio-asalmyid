@@ -14,10 +14,16 @@ let dataTableInstance = null
 let dtInterval = null
 
 const companyOptions = ref([]);
+const companyLoadingOption = ref(true);
+const companyErrorOption = ref('')
+
 const fetchCompanies = async () => {
+    companyLoadingOption.value = true;
+    companyErrorOption.value = '';
+
     try {
         const response = await $fetch(`${config.public.apiBase}/company`)
-        console.log(response);
+        if(config.public.appEnv != 'production') console.log(response);
 
         const rawData = response.data || response
         companyOptions.value = rawData.map(item => ({
@@ -26,6 +32,9 @@ const fetchCompanies = async () => {
         }))
     } catch (error) {
         console.error('Gagal memuat kategori:', error)
+        companyErrorOption.value = error.message || 'Terjadi kesalahan saat memuat data.'
+    } finally {
+        companyLoadingOption.value = false;
     }
 }
 
@@ -498,7 +507,11 @@ const handleDelete = async (id) => {
                 <div class="modal-body">
                     <div class="mb-3">
                         <label class="form-label">Company</label>
-                        <Select2 v-model="form.company_id" :options="companyOptions" placeholder="Select company"
+                        <Select2 v-model="form.company_id"
+                            :loading="companyLoadingOption"
+                            :options="companyOptions"
+                            :error="companyErrorOption"
+                            placeholder="Select company"
                             dropdownParent="#workExperienceModal" />
                     </div>
                     <div class="mb-3">
