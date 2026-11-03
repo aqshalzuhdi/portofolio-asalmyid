@@ -85,8 +85,8 @@ const initTable = async () => {
                 }
             },
             { data: 'name', defaultContent: '-' },
-            { data: 'email', defaultContent: '-' },
-            { data: 'phone', defaultContent: '-' },
+            { data: 'email', defaultContent: '-', render: (data, type, row) => data ?? '-' },
+            { data: 'phone', defaultContent: '-', render: (data, type, row) => data ?? '-' },
             {
                 data: 'website',
                 defaultContent: '-',
@@ -95,8 +95,8 @@ const initTable = async () => {
                     return `<a href="${data}" target="_blank" class="text-primary fw-semibold">${data}</a>`
                 }
             },
-            { data: 'industry', defaultContent: '-' },
-            { data: 'address', defaultContent: '-' },
+            { data: 'industry', defaultContent: '-', render: (data, type, row) => data ?? '-' },
+            { data: 'address', defaultContent: '-', render: (data, type, row) => data ?? '-' },
             {
                 data: null,
                 className: 'text-center align-middle',
