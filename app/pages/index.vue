@@ -874,6 +874,7 @@ onBeforeUnmount(() => {
 
 		<Modal modalId="ipLookupModal" modalTitle="IP Address Lookup" formId="frmIpLookup"
 			modalSize="modal-lg"
+			:saveButton="false"
 			:isLoading="isLoadingIpLookup">
 			<form id="frmIpLookup" @submit.prevent="handleIpLookup">
 				<div class="modal-body">

@@ -25,6 +25,10 @@ defineProps({
     modalSize: {
         type: String,
         default: ''
+    },
+    saveButton: {
+        type: Boolean,
+        default: true,
     }
 })
 
@@ -46,6 +50,10 @@ defineEmits(['submit'])
 
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" v-if="saveButton" :form="formId" class="btn btn-primary" :disabled="isLoading">
+                        <span v-if="isLoading" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                        {{ isLoading ? 'Loading...' : 'Simpan' }}
+                    </button>
                 </div>
             </div>
         </div>
