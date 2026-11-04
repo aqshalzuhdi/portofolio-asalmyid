@@ -11,7 +11,7 @@ definePageMeta({
 })
 
 const config = useRuntimeConfig()
-const sessionValue =  import.meta.client ? useCookie('session').value : ''
+const sessionValue = import.meta.client ? useCookie('session').value : ''
 
 const { fullDateTimeFormat } = useDateFormat()
 const { jobApplicationStatusToHtml } = useJobApplicationStatus()
@@ -28,6 +28,8 @@ const dashboardTotal = ref({
 	total_companies: 0,
 	total_cv_access: 0
 })
+
+const isLoadingIpLookup = ref(false)
 
 const isLoadingTotal = ref(false)
 const totalError = ref(null)
@@ -116,7 +118,7 @@ const getDashboardTotal = async () => {
 		dashboardTotal.value = response.data ?? response
 
 	} catch (error) {
-		console.error('Gagal mengambil dashboard total:', error)
+		if(config.public.appEnv != 'production') console.error('Gagal mengambil dashboard total:', error)
 
 		totalError.value = error.message || 'Gagal memuat dashboard overview'
 	} finally {
@@ -142,15 +144,15 @@ const initLatestActivitiesTable = async () => {
 	}
 
 	latestActivityTableInstance = $(latestActivityTableRef.value).DataTable({
-        responsive: true,
-        pageLength: 5,
+		responsive: true,
+		pageLength: 5,
 		lengthMenu: [
-            [5, 10, 25, 50], // Value yang dikirim ke API
-            [5, 10, 25, 50], // Label yang tampil di dropdown
-        ],
-        // destroy: true,
-        serverSide: true,
-        processing: true,
+			[5, 10, 25, 50], // Value yang dikirim ke API
+			[5, 10, 25, 50], // Label yang tampil di dropdown
+		],
+		// destroy: true,
+		serverSide: true,
+		processing: true,
 		ajax: {
 			url: `${config.public.apiBase}/dashboard/latest-activity`,
 			type: 'GET',
@@ -158,48 +160,48 @@ const initLatestActivitiesTable = async () => {
 			data: function (d) {
 				const currentOrder = d.order?.[0];
 
-                let sort = '-id';
+				let sort = '-id';
 
-                if (currentOrder) {
-                    const orderedColumn = d.columns[currentOrder.column];
+				if (currentOrder) {
+					const orderedColumn = d.columns[currentOrder.column];
 
-                    if (orderedColumn && orderedColumn.orderable !== false) {
-                        const columnName = orderedColumn.name || orderedColumn.data;
+					if (orderedColumn && orderedColumn.orderable !== false) {
+						const columnName = orderedColumn.name || orderedColumn.data;
 
-                        if (typeof columnName === 'string' && columnName !== '') {
-                            sort = currentOrder.dir === 'asc'
-                                ? columnName
-                                : `-${columnName}`;
-                        }
-                    }
-                }
+						if (typeof columnName === 'string' && columnName !== '') {
+							sort = currentOrder.dir === 'asc'
+								? columnName
+								: `-${columnName}`;
+						}
+					}
+				}
 
-                return {
-                    session: sessionValue,
-                    draw: d.draw,
-                    page: Math.floor(d.start / d.length) + 1,
-                    per_page: d.length,
-                    search: d.search.value,
-                    sort: sort,
-                    columns: d.columns.map(column => ({
-                        data: column.data,
-                        name: column.name,
-                        searchable: column.searchable,
-                        orderable: column.orderable,
-                        search: {
-                            value: column.search.value
-                        }
-                    }))
-                };
+				return {
+					session: sessionValue,
+					draw: d.draw,
+					page: Math.floor(d.start / d.length) + 1,
+					per_page: d.length,
+					search: d.search.value,
+					sort: sort,
+					columns: d.columns.map(column => ({
+						data: column.data,
+						name: column.name,
+						searchable: column.searchable,
+						orderable: column.orderable,
+						search: {
+							value: column.search.value
+						}
+					}))
+				};
 			},
 			dataSrc: function (json) {
-                // json.recordsTotal = json.meta?.total ?? 0;
-                // json.recordsFiltered = json.meta?.total ?? 0;
+				// json.recordsTotal = json.meta?.total ?? 0;
+				// json.recordsFiltered = json.meta?.total ?? 0;
 
-                return json.data || [];
-            },
+				return json.data || [];
+			},
 			error: function (xhr, error, code) {
-				console.error(
+				if(config.public.appEnv != 'production') console.error(
 					'Failed load Latest Activities:',
 					error,
 					code,
@@ -225,9 +227,9 @@ const initLatestActivitiesTable = async () => {
 				searchable: true,
 				orderable: false,
 				defaultContent: '-',
-				render: function(data, type, row) {
+				render: function (data, type, row) {
 					const jobIdentity = (!row.job_application.job_identity) ? '' : '<span class="ms-1 font-14">#' + escapeHtml(row.job_application.job_identity) + "</span>";
-					const position = (row.job_application?.position) ? escapeHtml(row.job_application?.position) + jobIdentity  : '';
+					const position = (row.job_application?.position) ? escapeHtml(row.job_application?.position) + jobIdentity : '';
 					const companyName = row.job_application?.company?.name || '';
 					const companyNameHtml = (companyName) ? `<div class="text-muted font-12 text-truncate">${escapeHtml(companyName)}</div>` : '';
 
@@ -266,16 +268,16 @@ const initLatestActivitiesTable = async () => {
 				render: (data, type, row) => jobApplicationStatusToHtml(data)
 			}
 		],
-        dom:
-            "<'row pt-3'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6'f>>" +
-            "<'row'<'col-sm-12 table-responsive'tr>>" +
-            "<'row pb-3'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
-        language: {
-            paginate: {
-                previous: "<i class='mdi mdi-chevron-left'>",
-                next: "<i class='mdi mdi-chevron-right'>"
-            }
-        },
+		dom:
+			"<'row pt-3'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6'f>>" +
+			"<'row'<'col-sm-12 table-responsive'tr>>" +
+			"<'row pb-3'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
+		language: {
+			paginate: {
+				previous: "<i class='mdi mdi-chevron-left'>",
+				next: "<i class='mdi mdi-chevron-right'>"
+			}
+		},
 		drawCallback: function () {
 			$('.dataTables_paginate > .pagination')
 				.addClass('pagination-rounded')
@@ -302,14 +304,14 @@ const initRecentAccessTable = async () => {
 
 	recentAccessTableInstance = $(recentAccessTableRef.value).DataTable({
 		responsive: true,
-        pageLength: 5,
+		pageLength: 5,
 		lengthMenu: [
-            [5, 10, 25, 50], // Value yang dikirim ke API
-            [5, 10, 25, 50], // Label yang tampil di dropdown
-        ],
-        // destroy: true,
-        serverSide: true,
-        processing: true,
+			[5, 10, 25, 50], // Value yang dikirim ke API
+			[5, 10, 25, 50], // Label yang tampil di dropdown
+		],
+		// destroy: true,
+		serverSide: true,
+		processing: true,
 
 		ajax: {
 			url: `${config.public.apiBase}/dashboard/recent-cv-access`,
@@ -318,39 +320,39 @@ const initRecentAccessTable = async () => {
 			data: function (d) {
 				const currentOrder = d.order?.[0];
 
-                let sort = '-id';
+				let sort = '-id';
 
-                if (currentOrder) {
-                    const orderedColumn = d.columns[currentOrder.column];
+				if (currentOrder) {
+					const orderedColumn = d.columns[currentOrder.column];
 
-                    if (orderedColumn && orderedColumn.orderable !== false) {
-                        const columnName = orderedColumn.name || orderedColumn.data;
+					if (orderedColumn && orderedColumn.orderable !== false) {
+						const columnName = orderedColumn.name || orderedColumn.data;
 
-                        if (typeof columnName === 'string' && columnName !== '') {
-                            sort = currentOrder.dir === 'asc'
-                                ? columnName
-                                : `-${columnName}`;
-                        }
-                    }
-                }
+						if (typeof columnName === 'string' && columnName !== '') {
+							sort = currentOrder.dir === 'asc'
+								? columnName
+								: `-${columnName}`;
+						}
+					}
+				}
 
-                return {
-                    session: sessionValue,
-                    draw: d.draw,
-                    page: Math.floor(d.start / d.length) + 1,
-                    per_page: d.length,
-                    search: d.search.value,
-                    sort: sort,
-                    columns: d.columns.map(column => ({
-                        data: column.data,
-                        name: column.name,
-                        searchable: column.searchable,
-                        orderable: column.orderable,
-                        search: {
-                            value: column.search.value
-                        }
-                    }))
-                };
+				return {
+					session: sessionValue,
+					draw: d.draw,
+					page: Math.floor(d.start / d.length) + 1,
+					per_page: d.length,
+					search: d.search.value,
+					sort: sort,
+					columns: d.columns.map(column => ({
+						data: column.data,
+						name: column.name,
+						searchable: column.searchable,
+						orderable: column.orderable,
+						search: {
+							value: column.search.value
+						}
+					}))
+				};
 			},
 
 			dataSrc: function (json) {
@@ -362,7 +364,7 @@ const initRecentAccessTable = async () => {
 			},
 
 			error: function (xhr, error, code) {
-				console.error(
+				if(config.public.appEnv != 'production') console.error(
 					'Gagal memuat Recent CV Access:',
 					error,
 					code,
@@ -409,7 +411,7 @@ const initRecentAccessTable = async () => {
 				orderable: false,
 				defaultContent: '-',
 				render: function (data) {
-					return escapeHtml(data)
+					return `<a href="javascript:;" class="btn-ip-lookup" data-ip="${data}">${escapeHtml(data)} <i class="uil-external-link-alt"></i></a>`
 				}
 			},
 			{
@@ -451,7 +453,115 @@ const initRecentAccessTable = async () => {
 				.addClass('pagination-rounded')
 		}
 	})
+
+	// Menangkap event klik pada tombol .btn-edit di dalam tabel
+	$(recentAccessTableRef.value).on(
+		'click.dt-custom',
+		'.btn-ip-lookup',
+		function () {
+			const ip = $(this).data('ip');
+
+			if (ip) {
+				formIpLookup.ip_address = ip;
+				handleIpLookup();
+
+				// Tampilkan Bootstrap Modal menggunakan JS API Bootstrap 5
+				const modalEl = document.getElementById('ipLookupModal')
+				const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
+				modal.show()
+			}
+		})
 }
+
+// ======================================================
+// IP LOOKUP
+// ======================================================
+
+const ipLookupErrMsg = ref('')
+
+const formIpLookup = reactive({
+    ip_address: ''
+})
+
+const ipLookupResult = ref(null)
+
+const handleIpLookup = async () => {
+    const ip = formIpLookup.ip_address.trim()
+
+    if (!ip) {
+        ipLookupErrMsg.value = 'Please enter an IP address.'
+        return
+    }
+
+    isLoadingIpLookup.value = true
+    ipLookupErrMsg.value = ''
+    ipLookupResult.value = null
+
+    try {
+        const response = await $fetch('https://ip-info.com/json', {
+            query: {
+                ip
+            },
+            timeout: 10000
+        })
+
+        ipLookupResult.value = response
+
+    } catch (error) {
+        if(config.public.appEnv != 'production')  console.error('IP Lookup Error:', error)
+
+        ipLookupErrMsg.value =
+            error.data?.error?.message ||
+            error.message ||
+            'Failed to lookup IP address.'
+    } finally {
+        isLoadingIpLookup.value = false
+    }
+}
+
+// Network Type berdasarkan user_type
+const networkTypeLabel = computed(() => {
+    const type = ipLookupResult.value?.user_type
+
+    const labels = {
+        hosting: 'Cloud / Hosting',
+        residential: 'Residential Network',
+        business: 'Business Network',
+        education: 'Education Network',
+        government: 'Government Network',
+        isp: 'ISP Network',
+        mobile: 'Mobile Network'
+    }
+
+    return labels[type] || type || '-'
+})
+
+// Local Time
+const localTime = computed(() => {
+    const timezone = ipLookupResult.value?.timezone
+
+    if (!timezone) return '-'
+
+    try {
+        return new Intl.DateTimeFormat('en-US', {
+            timeZone: timezone,
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true
+        }).format(new Date())
+    } catch {
+        return '-'
+    }
+})
+
+// ASN URL
+const asnUrl = computed(() => {
+    const asn = ipLookupResult.value?.asn
+
+    return asn
+        ? `https://ip-lookup.net/asn/${asn}`
+        : null
+})
 
 // ======================================================
 // LIFECYCLE
@@ -761,5 +871,124 @@ onBeforeUnmount(() => {
 
 			</div>
 		</div>
+
+		<Modal modalId="ipLookupModal" modalTitle="IP Address Lookup" formId="frmIpLookup"
+			modalSize="modal-lg"
+			:isLoading="isLoadingIpLookup">
+			<form id="frmIpLookup" @submit.prevent="handleIpLookup">
+				<div class="modal-body">
+					<h5 class="fs-14 mb-3">IP Information</h5>
+					<div class="row">
+						<div class="col-md-6 mb-3">
+							<label class="form-label text-muted">IP Address</label>
+							<input :value="ipLookupResult?.ip || '-'" type="text" class="form-control" readonly />
+						</div>
+
+						<div class="col-md-6 mb-3">
+							<label class="form-label text-muted">Network Owner</label>
+							<input :value="ipLookupResult?.as_name || '-'" type="text" class="form-control" readonly />
+						</div>
+
+						<div class="col-md-6 mb-3">
+							<label class="form-label text-muted">Hostname</label>
+							<input :value="ipLookupResult?.hostname || '-'" type="text" class="form-control" readonly />
+						</div>
+
+						<div class="col-md-6 mb-3">
+							<label class="form-label text-muted">ISP</label>
+							<input :value="ipLookupResult?.isp || '-'" type="text" class="form-control" readonly />
+						</div>
+
+						<div class="col-md-6 mb-3">
+							<label class="form-label text-muted">Organization</label>
+							<input :value="ipLookupResult?.org || '-'" type="text" class="form-control" readonly />
+						</div>
+					</div>
+
+					<hr />
+
+					<h5 class="fs-14 mb-3">Location Information</h5>
+
+					<div class="row">
+						<div class="col-md-6 mb-3">
+							<label class="form-label text-muted">Country</label>
+							<input :value="ipLookupResult?.country_name || '-'" type="text" class="form-control"
+								readonly />
+						</div>
+
+						<div class="col-md-6 mb-3">
+							<label class="form-label text-muted">Country Code</label>
+							<input :value="ipLookupResult?.country || '-'" type="text" class="form-control" readonly />
+						</div>
+
+						<div class="col-md-6 mb-3">
+							<label class="form-label text-muted">Region</label>
+							<input :value="ipLookupResult?.region || '-'" type="text" class="form-control" readonly />
+						</div>
+
+						<div class="col-md-6 mb-3">
+							<label class="form-label text-muted">District</label>
+							<input :value="ipLookupResult?.district || '-'" type="text" class="form-control" readonly />
+						</div>
+
+						<div class="col-md-6 mb-3">
+							<label class="form-label text-muted">City</label>
+							<input :value="ipLookupResult?.city || '-'" type="text" class="form-control" readonly />
+						</div>
+
+						<div class="col-md-6 mb-3">
+							<label class="form-label text-muted">ZIP Code</label>
+							<input :value="ipLookupResult?.postal || '-'" type="text" class="form-control" readonly />
+						</div>
+					</div>
+
+					<hr />
+
+					<h5 class="fs-14 mb-3">Network Information</h5>
+
+					<div class="row">
+						<div class="col-md-6 mb-3">
+							<label class="form-label text-muted">ASN</label>
+							<input :value="`${asnUrl}`" type="text" class="form-control"
+								readonly />
+						</div>
+
+						<div class="col-md-6 mb-3">
+							<label class="form-label text-muted">Network Type</label>
+							<input :value="networkTypeLabel" type="text" class="form-control"
+								readonly />
+						</div>
+
+						<div class="col-md-6 mb-3">
+							<label class="form-label text-muted">User Type</label>
+							<input :value="ipLookupResult?.user_type || '-'" type="text" class="form-control"
+								readonly />
+						</div>
+
+						<div class="col-md-6 mb-3">
+							<label class="form-label text-muted">Timezone</label>
+							<input :value="ipLookupResult?.timezone || '-'" type="text" class="form-control" readonly />
+						</div>
+
+						<div class="col-md-6 mb-3">
+							<label class="form-label text-muted">Latitude</label>
+							<input :value="ipLookupResult?.latitude ?? '-'" type="text" class="form-control" readonly />
+						</div>
+
+						<div class="col-md-6 mb-3">
+							<label class="form-label text-muted">Longitude</label>
+							<input :value="ipLookupResult?.longitude ?? '-'" type="text" class="form-control"
+								readonly />
+						</div>
+
+						<div class="col-md-6 mb-3">
+							<label class="form-label text-muted">Anycast</label>
+							<input :value="ipLookupResult?.is_anycast ? 'Yes' : 'No'" type="text" class="form-control"
+								readonly />
+						</div>
+					</div>
+				</div>
+			</form>
+		</Modal>
 	</div>
 </template>
