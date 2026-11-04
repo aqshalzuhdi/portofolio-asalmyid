@@ -1,30 +1,45 @@
 <script setup>
-import { ref, nextTick, onMounted } from 'vue'
+import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 
 const router = useRouter()
+const nuxtApp = useNuxtApp()
+
 const isLoading = ref(true)
+let loadingTimeout = null
+
+const hidePreloader = () => {
+    clearTimeout(loadingTimeout)
+
+    loadingTimeout = setTimeout(() => {
+        isLoading.value = false
+    }, 500)
+}
 
 router.beforeEach(async (to, from) => {
     if (to.path !== from.path) {
+        clearTimeout(loadingTimeout)
         isLoading.value = true
+
         await nextTick()
     }
 })
 
 router.afterEach((to, from, failure) => {
     if (failure) {
-        isLoading.value = false
+        hidePreloader()
     }
 })
 
-const nuxtApp = useNuxtApp()
-
 nuxtApp.hook('page:finish', () => {
-    isLoading.value = false
+    hidePreloader()
 })
 
 onMounted(() => {
-    isLoading.value = false
+    hidePreloader()
+})
+
+onBeforeUnmount(() => {
+    clearTimeout(loadingTimeout)
 })
 </script>
 
@@ -47,15 +62,13 @@ onMounted(() => {
             <AppHeader />
             <AppSidebar />
 
-            <!-- Start Page Content here -->
             <div class="content-page">
                 <div class="content">
-                    <!-- Area dinamis untuk konten halaman -->
                     <slot />
                 </div>
+
                 <AppFooter />
             </div>
-            <!-- End Page content -->
         </div>
 
         <ThemeSetting />
