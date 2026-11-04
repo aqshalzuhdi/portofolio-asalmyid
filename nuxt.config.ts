@@ -48,6 +48,8 @@ export default defineNuxtConfig({
                 { rel: 'stylesheet', href: '/vendor/datatables.net-responsive-bs5/css/responsive.bootstrap5.min.css' },
                 { rel: 'stylesheet', href: '/vendor/select2/css/select2.min.css' },
                 { rel: 'stylesheet', href: 'https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css' },
+                
+                { rel: 'stylesheet', href: '/css/app-custom.css' },
             ],
             script: [
                 { src: '/js/hyper-config.js', tagPosition: 'head' },
