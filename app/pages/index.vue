@@ -1,45 +1,527 @@
 <script setup>
+import {
+	ref,
+	onMounted,
+	onBeforeUnmount,
+	nextTick
+} from 'vue'
+
 definePageMeta({
-    middleware: ['auth']
+	middleware: ['auth']
+})
+
+const config = useRuntimeConfig()
+const sessionValue = useCookie('session').value || localStorage.getItem('session')
+
+const { fullDateTimeFormat } = useDateFormat()
+const { jobApplicationStatusToHtml } = useJobApplicationStatus()
+
+// ======================================================
+// STATE
+// ======================================================
+
+const dashboardTotal = ref({
+	total_applications: 0,
+	interview: 0,
+	screening: 0,
+	rejected: 0,
+	total_companies: 0,
+	total_cv_access: 0
+})
+
+const isLoadingTotal = ref(false)
+const totalError = ref(null)
+
+const latestActivityTableRef = ref(null)
+const recentAccessTableRef = ref(null)
+
+let latestActivityTableInstance = null
+let recentAccessTableInstance = null
+
+// ======================================================
+// HELPERS
+// ======================================================
+
+const escapeHtml = (value) => {
+	if (value === null || value === undefined || value === '') {
+		return '-'
+	}
+
+	return String(value).replace(/[&<>"']/g, (char) => {
+		const entities = {
+			'&': '&amp;',
+			'<': '&lt;',
+			'>': '&gt;',
+			'"': '&quot;',
+			"'": '&#039;'
+		}
+
+		return entities[char]
+	})
+}
+
+// Mengambil total dari beberapa kemungkinan nama key.
+// Sesuaikan alias jika struktur JSON endpoint berbeda.
+const getTotalValue = (key, type = 'total') => {
+	const data = dashboardTotal.value || {}
+	const status = data.application_status || {}
+
+	if (type === 'total') {
+		return Number(data[key] || 0)
+	}
+
+	if (type === 'total_interview') {
+		return Number(status.interview_hr || 0) +
+			Number(status.interview_user || 0)
+	}
+
+	if (type === 'total_screening') {
+		return Number(status.under_review || 0) +
+			Number(status.portfolio_review || 0) +
+			Number(status.shortlisted || 0) +
+			Number(status.assessment || 0)
+	}
+
+	if (type === 'total_rejected') {
+		return Number(status.rejected || 0)
+	}
+
+	return 0
+}
+
+// ======================================================
+// DASHBOARD TOTAL
+// ======================================================
+
+const getDashboardTotal = async () => {
+	isLoadingTotal.value = true
+	totalError.value = null
+
+	try {
+		const response = await $fetch(
+			`${config.public.apiBase}/dashboard`,
+			{
+				method: 'GET',
+				query: {
+					session: sessionValue
+				}
+			}
+		)
+
+		if (response?.status === false) {
+			throw new Error(response.message || 'Gagal mengambil dashboard overview')
+		}
+
+		// Mendukung response dengan atau tanpa wrapper data.
+		dashboardTotal.value = response.data ?? response
+
+	} catch (error) {
+		console.error('Gagal mengambil dashboard total:', error)
+
+		totalError.value = error.message || 'Gagal memuat dashboard overview'
+	} finally {
+		isLoadingTotal.value = false
+	}
+}
+
+// ======================================================
+// LATEST ACTIVITIES DATATABLE
+// ======================================================
+
+const initLatestActivitiesTable = async () => {
+	await nextTick()
+
+	const $ = window.jQuery
+
+	if (!$ || !latestActivityTableRef.value) return
+
+	// Destroy instance lama
+	if ($.fn.DataTable.isDataTable(latestActivityTableRef.value)) {
+		$(latestActivityTableRef.value).off('.dt-custom')
+		$(latestActivityTableRef.value).DataTable().destroy()
+	}
+
+	latestActivityTableInstance = $(latestActivityTableRef.value).DataTable({
+        responsive: true,
+        pageLength: 5,
+		lengthMenu: [
+            [5, 10, 25, 50], // Value yang dikirim ke API
+            [5, 10, 25, 50], // Label yang tampil di dropdown
+        ],
+        // destroy: true,
+        serverSide: true,
+        processing: true,
+		ajax: {
+			url: `${config.public.apiBase}/dashboard/latest-activity`,
+			type: 'GET',
+			cache: true,
+			data: function (d) {
+				const currentOrder = d.order?.[0];
+
+                let sort = '-id';
+
+                if (currentOrder) {
+                    const orderedColumn = d.columns[currentOrder.column];
+
+                    if (orderedColumn && orderedColumn.orderable !== false) {
+                        const columnName = orderedColumn.name || orderedColumn.data;
+
+                        if (typeof columnName === 'string' && columnName !== '') {
+                            sort = currentOrder.dir === 'asc'
+                                ? columnName
+                                : `-${columnName}`;
+                        }
+                    }
+                }
+
+                return {
+                    session: sessionValue,
+                    draw: d.draw,
+                    page: Math.floor(d.start / d.length) + 1,
+                    per_page: d.length,
+                    search: d.search.value,
+                    sort: sort,
+                    columns: d.columns.map(column => ({
+                        data: column.data,
+                        name: column.name,
+                        searchable: column.searchable,
+                        orderable: column.orderable,
+                        search: {
+                            value: column.search.value
+                        }
+                    }))
+                };
+			},
+			dataSrc: function (json) {
+                // json.recordsTotal = json.meta?.total ?? 0;
+                // json.recordsFiltered = json.meta?.total ?? 0;
+
+                return json.data || [];
+            },
+			error: function (xhr, error, code) {
+				console.error(
+					'Failed load Latest Activities:',
+					error,
+					code,
+					xhr.responseText
+				)
+			}
+		},
+		columns: [
+			{
+				data: null,
+				searchable: false,
+				orderable: false,
+				className: 'text-center',
+				width: '50px',
+				render: function (data, type, row, meta) {
+					return meta.row + meta.settings._iDisplayStart + 1
+				}
+			},
+			{
+				data: 'job_application.position',
+				name: 'job_application.position',
+				width: '180px',
+				searchable: true,
+				orderable: false,
+				defaultContent: '-',
+				render: function(data, type, row) {
+					const jobIdentity = (!row.job_application.job_identity) ? '' : '<span class="ms-1 font-14">#' + escapeHtml(row.job_application.job_identity) + "</span>";
+					const position = (row.job_application?.position) ? escapeHtml(row.job_application?.position) + jobIdentity  : '';
+					const companyName = row.job_application?.company?.name || '';
+					const companyNameHtml = (companyName) ? `<div class="text-muted font-12 text-truncate">${escapeHtml(companyName)}</div>` : '';
+
+					return (!position) ? '-' : `
+						<div class="fw-semibold text-truncate">${position}</div>
+						${companyNameHtml}
+					`;
+				}
+			},
+			{
+				data: 'job_application.company.name',
+				name: 'job_application.company.name',
+				searchable: true,
+				orderable: false,
+				visible: false,
+			},
+			{
+				data: 'activity_date',
+				name: 'activity_date',
+				width: '180px',
+				searchable: true,
+				orderable: false,
+				defaultContent: '-',
+				render: function (data) {
+					return escapeHtml(fullDateTimeFormat(data))
+				}
+			},
+			{
+				data: 'status',
+				name: 'status',
+				width: '120px',
+				className: 'text-center',
+				searchable: false,
+				orderable: false,
+				defaultContent: '-',
+				render: (data, type, row) => jobApplicationStatusToHtml(data)
+			}
+		],
+        dom:
+            "<'row pt-3'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6'f>>" +
+            "<'row'<'col-sm-12 table-responsive'tr>>" +
+            "<'row pb-3'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
+        language: {
+            paginate: {
+                previous: "<i class='mdi mdi-chevron-left'>",
+                next: "<i class='mdi mdi-chevron-right'>"
+            }
+        },
+		drawCallback: function () {
+			$('.dataTables_paginate > .pagination')
+				.addClass('pagination-rounded')
+		}
+	})
+}
+
+// ======================================================
+// RECENT CV ACCESS DATATABLE
+// ======================================================
+
+const initRecentAccessTable = async () => {
+	await nextTick()
+
+	const $ = window.jQuery
+
+	if (!$ || !recentAccessTableRef.value) return
+
+	// Destroy instance lama
+	if ($.fn.DataTable.isDataTable(recentAccessTableRef.value)) {
+		$(recentAccessTableRef.value).off('.dt-custom')
+		$(recentAccessTableRef.value).DataTable().destroy()
+	}
+
+	recentAccessTableInstance = $(recentAccessTableRef.value).DataTable({
+		responsive: true,
+        pageLength: 5,
+		lengthMenu: [
+            [5, 10, 25, 50], // Value yang dikirim ke API
+            [5, 10, 25, 50], // Label yang tampil di dropdown
+        ],
+        // destroy: true,
+        serverSide: true,
+        processing: true,
+
+		ajax: {
+			url: `${config.public.apiBase}/dashboard/recent-cv-access`,
+			type: 'GET',
+			cache: true,
+			data: function (d) {
+				const currentOrder = d.order?.[0];
+
+                let sort = '-id';
+
+                if (currentOrder) {
+                    const orderedColumn = d.columns[currentOrder.column];
+
+                    if (orderedColumn && orderedColumn.orderable !== false) {
+                        const columnName = orderedColumn.name || orderedColumn.data;
+
+                        if (typeof columnName === 'string' && columnName !== '') {
+                            sort = currentOrder.dir === 'asc'
+                                ? columnName
+                                : `-${columnName}`;
+                        }
+                    }
+                }
+
+                return {
+                    session: sessionValue,
+                    draw: d.draw,
+                    page: Math.floor(d.start / d.length) + 1,
+                    per_page: d.length,
+                    search: d.search.value,
+                    sort: sort,
+                    columns: d.columns.map(column => ({
+                        data: column.data,
+                        name: column.name,
+                        searchable: column.searchable,
+                        orderable: column.orderable,
+                        search: {
+                            value: column.search.value
+                        }
+                    }))
+                };
+			},
+
+			dataSrc: function (json) {
+				// return handleDataTableResponse(json)
+				// json.recordsTotal = json.meta?.total ?? 0;
+				// json.recordsFiltered = json.meta?.total ?? 0;
+
+				return json.data || [];
+			},
+
+			error: function (xhr, error, code) {
+				console.error(
+					'Gagal memuat Recent CV Access:',
+					error,
+					code,
+					xhr.responseText
+				)
+			}
+		},
+
+		columns: [
+			{
+				data: null,
+				width: '50px',
+				className: 'text-center',
+				searchable: false,
+				orderable: false,
+				render: function (data, type, row, meta) {
+					return meta.row + meta.settings._iDisplayStart + 1
+				}
+			},
+			{
+				data: 'job_application.job_identity',
+				name: 'job_application.job_identity',
+				searchable: true,
+				orderable: false,
+				defaultContent: '-',
+				render: function (data) {
+					return `
+                        <h5 class="font-14 my-1">
+                            Application #${escapeHtml(data)}
+                        </h5>
+                    `
+				}
+			},
+			{
+				data: 'time_ago',
+				searchable: false,
+				orderable: false,
+				defaultContent: '-',
+				render: (data, type, row) => data
+			},
+			{
+				data: 'ip_address',
+				searchable: false,
+				orderable: false,
+				defaultContent: '-',
+				render: function (data) {
+					return escapeHtml(data)
+				}
+			},
+			{
+				data: 'path',
+				name: 'path',
+				searchable: true,
+				orderable: false,
+				defaultContent: '-',
+				render: function (data) {
+					return `
+                        <span class="text-muted" title="${escapeHtml(data)}">
+                            ${escapeHtml(data)}
+                        </span>
+                    `
+				}
+			},
+			{
+				data: 'user_agent',
+				width: '120px',
+				searchable: false,
+				orderable: false,
+				defaultContent: '-',
+				render: (data, type, row) => data
+			}
+		],
+		dom:
+			"<'row pt-3'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6'f>>" +
+			"<'row'<'col-sm-12 table-responsive'tr>>" +
+			"<'row pb-3'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
+		language: {
+			infoFiltered: "",
+			paginate: {
+				previous: "<i class='mdi mdi-chevron-left'>",
+				next: "<i class='mdi mdi-chevron-right'>"
+			}
+		},
+		drawCallback: function () {
+			$('.dataTables_paginate > .pagination')
+				.addClass('pagination-rounded')
+		}
+	})
+}
+
+// ======================================================
+// LIFECYCLE
+// ======================================================
+
+onMounted(async () => {
+	await getDashboardTotal()
+
+	await initLatestActivitiesTable()
+	await initRecentAccessTable()
+})
+
+onBeforeUnmount(() => {
+	const $ = window.jQuery
+
+	if (!$) return
+
+	if (
+		latestActivityTableRef.value &&
+		$.fn.DataTable.isDataTable(latestActivityTableRef.value)
+	) {
+		$(latestActivityTableRef.value).off('.dt-custom')
+		$(latestActivityTableRef.value).DataTable().destroy()
+	}
+
+	if (
+		recentAccessTableRef.value &&
+		$.fn.DataTable.isDataTable(recentAccessTableRef.value)
+	) {
+		$(recentAccessTableRef.value).off('.dt-custom')
+		$(recentAccessTableRef.value).DataTable().destroy()
+	}
+
+	latestActivityTableInstance = null
+	recentAccessTableInstance = null
 })
 </script>
 
 <template>
 	<div>
-		<!-- Start Content-->
 		<div class="container-fluid">
-			<!-- start page title -->
+
+			<!-- ================================================== -->
+			<!-- JOB APPLICATION OVERVIEW -->
+			<!-- ================================================== -->
+
 			<div class="row">
 				<div class="col-12">
 					<div class="page-title-box">
-						<!-- <div class="page-title-right">
-							<ol class="breadcrumb m-0">
-								<li class="breadcrumb-item"><a href="javascript: void(0);">Hyper</a></li>
-								<li class="breadcrumb-item"><a href="javascript: void(0);">Hyper</a></li>
-								<li class="breadcrumb-item active">Dashboard</li>
-							</ol>
-						</div> -->
 						<h4 class="page-title">Job Application Overview</h4>
 					</div>
 				</div>
 
-				<!-- Job Application Overview -->
 				<div class="col-12">
-					<!-- <div class="card-header pb-2">
-						<h4 class="header-title mb-1">Job Application Overview</h4>
-						<p class="text-muted mb-0">Overview of your job application progress</p>
-					</div> -->
-					<!-- Total Applications -->
 					<div class="row">
+
+						<!-- Total Applications -->
 						<div class="col-md-3 col-sm-6">
 							<div class="card">
 								<div class="card-body p-0">
 									<div class="border rounded p-3">
 										<div class="d-flex justify-content-between align-items-center">
 											<div>
-												<p class="text-muted mb-1">Total</p>
-												<h3 class="mb-0">16</h3>
+												<p class="text-muted mb-1">Total Applications</p>
+												<h3 class="mb-0">
+													{{ isLoadingTotal ? '...' : getTotalValue('total_applications',
+														'total') }}
+												</h3>
 											</div>
+
 											<div class="avatar-sm">
 												<span class="avatar-title bg-primary-subtle text-primary rounded">
 													<i class="ri-briefcase-line fs-4"></i>
@@ -50,6 +532,8 @@ definePageMeta({
 								</div>
 							</div>
 						</div>
+
+						<!-- Interview -->
 						<div class="col-md-3 col-sm-6">
 							<div class="card">
 								<div class="card-body p-0">
@@ -57,8 +541,12 @@ definePageMeta({
 										<div class="d-flex justify-content-between align-items-center">
 											<div>
 												<p class="text-muted mb-1">Interview</p>
-												<h3 class="mb-0">4</h3>
+												<h3 class="mb-0">
+													{{ isLoadingTotal ? '...' : getTotalValue('interview',
+														'total_interview') }}
+												</h3>
 											</div>
+
 											<div class="avatar-sm">
 												<span class="avatar-title bg-success-subtle text-success rounded">
 													<i class="mdi mdi-calendar-check fs-4"></i>
@@ -69,6 +557,8 @@ definePageMeta({
 								</div>
 							</div>
 						</div>
+
+						<!-- Screening -->
 						<div class="col-md-3 col-sm-6">
 							<div class="card">
 								<div class="card-body p-0">
@@ -76,8 +566,12 @@ definePageMeta({
 										<div class="d-flex justify-content-between align-items-center">
 											<div>
 												<p class="text-muted mb-1">Screening</p>
-												<h3 class="mb-0">3</h3>
+												<h3 class="mb-0">
+													{{ isLoadingTotal ? '...' : getTotalValue('screening',
+														'total_screening') }}
+												</h3>
 											</div>
+
 											<div class="avatar-sm">
 												<span class="avatar-title bg-warning-subtle text-warning rounded">
 													<i class="mdi mdi-eye-outline fs-4"></i>
@@ -88,6 +582,8 @@ definePageMeta({
 								</div>
 							</div>
 						</div>
+
+						<!-- Rejected -->
 						<div class="col-md-3 col-sm-6">
 							<div class="card">
 								<div class="card-body p-0">
@@ -95,8 +591,12 @@ definePageMeta({
 										<div class="d-flex justify-content-between align-items-center">
 											<div>
 												<p class="text-muted mb-1">Rejected</p>
-												<h3 class="mb-0">5</h3>
+												<h3 class="mb-0">
+													{{ isLoadingTotal ? '...' : getTotalValue('rejected',
+														'total_rejected') }}
+												</h3>
 											</div>
+
 											<div class="avatar-sm">
 												<span class="avatar-title bg-danger-subtle text-danger rounded">
 													<i class="ri-close-circle-line fs-4"></i>
@@ -107,123 +607,72 @@ definePageMeta({
 								</div>
 							</div>
 						</div>
+
 					</div>
 				</div>
+
+				<!-- Error Total -->
+				<div v-if="totalError" class="col-12">
+					<div class="alert alert-danger">
+						{{ totalError }}
+					</div>
+				</div>
+
+				<!-- ================================================== -->
+				<!-- LATEST ACTIVITIES -->
+				<!-- ================================================== -->
 
 				<div class="col-12">
 					<div class="card">
-						<div class="card-header pb-2">
-							<!-- <div class="pb-2"> -->
-							<h4 class="header-title mb-1">Upcoming Activities</h4>
-							<!-- <p class="text-muted mb-0">Monitor activity on your CV links</p> -->
-							<!-- </div> -->
+						<div class="card-header pb-1">
+							<h4 class="header-title pb-0">Latest Activities</h4>
 						</div>
-						<div class="card-body mb-3 simplebar-scrollable-y" data-simplebar="init"
-							style="max-height: 304px;">
-							<div class="simplebar-wrapper" style="margin: 0px -24px;">
-								<div class="simplebar-height-auto-observer-wrapper">
-									<div class="simplebar-height-auto-observer"></div>
-								</div>
-								<div class="simplebar-mask">
-									<div class="simplebar-offset" style="right: 0px; bottom: 0px;">
-										<div class="simplebar-content-wrapper" tabindex="0" role="region"
-											aria-label="scrollable content"
-											style="height: auto; overflow: hidden scroll;">
-											<div class="simplebar-content px-3">
-												<div class="border rounded p-2 mb-2">
-													<ul class="list-inline mb-2">
-														<li class="list-inline-item font-16 fw-semibold"><a
-																href="javascript:void(0);" class="text-reset">Landing
-																Page Design</a></li>
-														<li class="list-inline-item text-muted"><i
-																class="mdi mdi-circle-small"></i></li>
-														<li class="list-inline-item font-13 fw-semibold text-muted">2
-															Hrs ago</li>
-													</ul>
-													<p class="text-muted mb-0">Create a new landing page (Saas Product)
-													</p>
-													<p class="text-muted mb-0"><i
-															class="mdi mdi-account-group me-1"></i> <b>5</b> People</p>
-												</div>
-												<div class="border rounded p-2 mb-2">
-													<ul class="list-inline mb-2">
-														<li class="list-inline-item font-16 fw-semibold"><a
-																href="javascript:void(0);" class="text-reset">Admin
-																Dashboard</a></li>
-														<li class="list-inline-item text-muted"><i
-																class="mdi mdi-circle-small"></i></li>
-														<li class="list-inline-item font-13 fw-semibold text-muted">3
-															Hrs ago</li>
-													</ul>
-													<p class="text-muted mb-0">Create a new Admin dashboard</p>
-													<p class="text-muted mb-0"><i
-															class="mdi mdi-account-group me-1"></i> <b>2</b> People</p>
-												</div>
-												<div class="border rounded p-2 mb-2">
-													<ul class="list-inline mb-2">
-														<li class="list-inline-item font-16 fw-semibold"><a
-																href="javascript:void(0);" class="text-reset">Client
-																Work</a></li>
-														<li class="list-inline-item text-muted"><i
-																class="mdi mdi-circle-small"></i></li>
-														<li class="list-inline-item font-13 fw-semibold text-muted">5
-															Hrs ago</li>
-													</ul>
-													<p class="text-muted mb-0">Create a new Power Project (Sktech
-														design)</p>
-													<p class="text-muted mb-0"><i
-															class="mdi mdi-account-group me-1"></i> <b>2</b> People</p>
-												</div>
-												<div class="border rounded p-2 mb-2">
-													<ul class="list-inline mb-2">
-														<li class="list-inline-item font-16 fw-semibold"><a
-																href="javascript:void(0);" class="text-reset">UI/UX
-																Design</a></li>
-														<li class="list-inline-item text-muted"><i
-																class="mdi mdi-circle-small"></i></li>
-														<li class="list-inline-item font-13 fw-semibold text-muted">6
-															Hrs ago</li>
-													</ul>
-													<p class="text-muted mb-0">Create a new UI Kit in figma</p>
-													<p class="text-muted mb-0"><i
-															class="mdi mdi-account-group me-1"></i> <b>3</b> People</p>
-												</div>
 
-												<div class="text-center">
-													<i class="mdi mdi-dots-circle mdi-spin font-20 text-muted"></i>
-												</div>
-											</div>
-										</div>
-									</div>
-								</div>
-								<div class="simplebar-placeholder" style="width: 314px; height: 571px;"></div>
-							</div>
-							<div class="simplebar-track simplebar-horizontal" style="visibility: hidden;">
-								<div class="simplebar-scrollbar" style="width: 0px; display: none;"></div>
-							</div>
-							<div class="simplebar-track simplebar-vertical" style="visibility: visible;">
-								<div class="simplebar-scrollbar"
-									style="height: 161px; transform: translate3d(0px, 0px, 0px); display: block;"></div>
-							</div>
+						<div class="card-body pt-0">
+							<table ref="latestActivityTableRef" class="table table-centered dt-responsive nowrap w-100">
+								<thead class="table-light">
+									<tr>
+										<th>#</th>
+										<th>Position / Company</th>
+										<th style="display: none;">Company</th>
+										<th>Activity date</th>
+										<th>Status</th>
+									</tr>
+								</thead>
+								<tbody></tbody>
+							</table>
 						</div>
 					</div>
 				</div>
 
-				<!-- HR Engagement Monitoring -->
+				<!-- ================================================== -->
+				<!-- HR ENGAGEMENT MONITORING -->
+				<!-- ================================================== -->
+
 				<div class="col-12">
 					<div class="pb-2">
 						<h4 class="header-title mb-1">HR Engagement Monitoring</h4>
-						<p class="text-muted mb-0">Monitor activity on your CV links</p>
+						<p class="text-muted mb-0">
+							Monitor activity on your CV
+						</p>
 					</div>
+
 					<div class="card">
 						<div class="card-body">
+
 							<!-- Engagement Statistics -->
+
 							<div class="row g-3">
+
 								<!-- Total CV Views -->
 								<div class="col-md-3 col-sm-6">
 									<div class="border rounded p-3">
 										<p class="text-muted mb-1">Total CV Views</p>
-										<h3 class="mb-0">28</h3>
+
+										<h3 class="mb-0">
+											{{ isLoadingTotal ? '...' : getTotalValue('total_cv_views') }}
+										</h3>
+
 										<small class="text-muted">All-time visits</small>
 									</div>
 								</div>
@@ -232,8 +681,12 @@ definePageMeta({
 								<div class="col-md-3 col-sm-6">
 									<div class="border rounded p-3">
 										<p class="text-muted mb-1">Unique Visitors</p>
-										<h3 class="mb-0">12</h3>
-										<small class="text-muted">Based on access tracking</small>
+
+										<h3 class="mb-0">
+											{{ isLoadingTotal ? '...' : getTotalValue('unique_visitors') }}
+										</h3>
+
+										<small class="text-muted">Based on unique IP addresses</small>
 									</div>
 								</div>
 
@@ -241,8 +694,12 @@ definePageMeta({
 								<div class="col-md-3 col-sm-6">
 									<div class="border rounded p-3">
 										<p class="text-muted mb-1">Active CV Links</p>
-										<h3 class="mb-0">8</h3>
-										<small class="text-muted">Currently active tokens</small>
+
+										<h3 class="mb-0">
+											{{ isLoadingTotal ? '...' : getTotalValue('active_cv_links') }}
+										</h3>
+
+										<small class="text-muted">Applications with CV links</small>
 									</div>
 								</div>
 
@@ -250,77 +707,44 @@ definePageMeta({
 								<div class="col-md-3 col-sm-6">
 									<div class="border rounded p-3">
 										<p class="text-muted mb-1">Last CV Access</p>
-										<h5 class="mb-1">30 Oct 2026</h5>
-										<small class="text-muted">10:45 AM</small>
+
+										<h4 class="mb-1">
+											{{
+												isLoadingTotal
+													? '...'
+													: dashboardTotal.last_cv_access
+														? fullDateTimeFormat(dashboardTotal.last_cv_access)
+														: 'No access yet'
+											}}
+										</h4>
+
+										<small class="text-muted">Most recent CV visit</small>
 									</div>
 								</div>
+
 							</div>
 
 							<!-- Recent CV Access -->
 							<div class="mt-3">
-								<div class="d-flex justify-content-between align-items-center mb-3">
+								<div class="d-flex justify-content-between align-items-center pb-1">
 									<h5 class="mb-0">Recent CV Access</h5>
-									<a href="#" class="text-primary">View All</a>
 								</div>
 
 								<div class="table-responsive">
-									<table class="table table-centered table-hover mb-0">
+									<table ref="recentAccessTableRef"
+										class="table table-centered table-hover dt-responsive nowrap w-100">
 										<thead class="table-light">
 											<tr>
-												<th>Company / Application</th>
+												<th>#</th>
+												<th>Application</th>
 												<th>Access Date</th>
 												<th>IP Address</th>
-												<th>CV Link</th>
-												<th>Status</th>
+												<th>Page</th>
+												<th>User Agent</th>
 											</tr>
 										</thead>
-										<tbody>
-											<tr>
-												<td>
-													<h5 class="font-14 my-1">PT Example Indonesia</h5>
-													<span class="text-muted font-13">Software Developer</span>
-												</td>
-												<td>30 Oct 2026, 10:45</td>
-												<td>192.168.1.10</td>
-												<td>CV - October 2026</td>
-												<td>
-													<span class="badge bg-success-subtle text-success">
-														Accessed
-													</span>
-												</td>
-											</tr>
 
-											<tr>
-												<td>
-													<h5 class="font-14 my-1">PT Technology Indonesia</h5>
-													<span class="text-muted font-13">Application
-														Developer</span>
-												</td>
-												<td>29 Oct 2026, 14:20</td>
-												<td>192.168.1.15</td>
-												<td>CV - October 2026</td>
-												<td>
-													<span class="badge bg-success-subtle text-success">
-														Accessed
-													</span>
-												</td>
-											</tr>
-
-											<tr>
-												<td>
-													<h5 class="font-14 my-1">PT Digital Solution</h5>
-													<span class="text-muted font-13">Software Developer</span>
-												</td>
-												<td>28 Oct 2026, 09:15</td>
-												<td>192.168.1.20</td>
-												<td>CV - September 2026</td>
-												<td>
-													<span class="badge bg-success-subtle text-success">
-														Accessed
-													</span>
-												</td>
-											</tr>
-										</tbody>
+										<tbody></tbody>
 									</table>
 								</div>
 							</div>
@@ -330,13 +754,12 @@ definePageMeta({
 								CV access indicates that the link was opened. It does not confirm
 								that the visitor was an HR representative or read the entire CV.
 							</div>
+
 						</div>
 					</div>
 				</div>
-			</div>
-			<!-- end page title -->
 
+			</div>
 		</div>
-		<!-- container -->
 	</div>
 </template>
