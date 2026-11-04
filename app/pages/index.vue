@@ -11,7 +11,7 @@ definePageMeta({
 })
 
 const config = useRuntimeConfig()
-const sessionValue = useCookie('session').value || localStorage.getItem('session')
+const sessionValue =  import.meta.client ? useCookie('session').value : ''
 
 const { fullDateTimeFormat } = useDateFormat()
 const { jobApplicationStatusToHtml } = useJobApplicationStatus()
