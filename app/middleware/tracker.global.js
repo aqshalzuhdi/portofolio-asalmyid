@@ -1,54 +1,53 @@
 export default defineNuxtRouteMiddleware((to, from) => {
     if (import.meta.server) return;
 
-    // 1. Ambil parameter dari URL tujuan atau sebelumnya
-    let identity = to.query.i || from.query.i;
+    const config = useRuntimeConfig();
+    
+    // 1. Ambil parameter identity dan amankan ke variabel
+    let identity = to.query.i || from.query.i || localStorage.getItem('job_identity') || '';
+    if (identity) localStorage.setItem('job_identity', identity);
 
-    // 2. Jika tidak ada di URL, coba ambil dari localStorage (data lama)
-    if (!identity) {
-        identity = localStorage.getItem('job_identity');
-    }
+    const pathName = (to.path === '/') ? '/index' : to.path;
 
-    if (identity) {
-        // 3. Simpan ke localStorage agar permanen tanpa batas waktu
-        localStorage.setItem('job_identity', identity);
-
-        // Eksekusi fungsi async di background agar TIDAK memblokir UI saat pindah halaman
-        (async () => {
-            // Ambil IP (cek cache lokal dulu agar tidak buang-buang request)
-            let ipAddress = localStorage.getItem('visitor_ip');
-            if (!ipAddress) {
-                try {
-                    const res = await fetch('https://api.ipify.org?format=json');
-                    const data = await res.json();
-                    ipAddress = data.ip;
-                    localStorage.setItem('visitor_ip', ipAddress);
-                } catch (e) {
-                    ipAddress = 'unknown_ip';
-                }
+    // 2. Bungkus SEMUA proses dalam SATU fungsi async
+    const processTracking = async () => {
+        // Ambil IP
+        let ipAddress = localStorage.getItem('visitor_ip');
+        if (!ipAddress) {
+            try {
+                const res = await fetch('https://api.ipify.org?format=json');
+                const data = await res.json();
+                ipAddress = data.ip;
+                localStorage.setItem('visitor_ip', ipAddress);
+            } catch (e) {
+                ipAddress = 'unknown_ip';
             }
+        }
 
-            const pathName = (to.path === '/') ? '/index' : to.path;
+        // Buat payload SETELAH ipAddress dipastikan nilainya ada
+        let payload = {
+            action: 'hr_view',
+            data: {
+                job_identity: identity,
+                activity_type: 'PAGE_VIEW',
+                path: pathName,
+                ip_address: ipAddress, // Sekarang variabel ini terbaca
+                user_agent: navigator.userAgent
+            }
+        };
 
-            const config = useRuntimeConfig();
-            const payload = {
-                action: 'hr_view',
-                data: {
-                    job_identity: identity,
-                    activity_type: 'PAGE_VIEW',
-                    path: pathName,
-                    ip_address: ipAddress,
-                    user_agent: navigator.userAgent
-                }
-            };
-
-            fetch(config.public.apiBase + "/job-application/activity", {
+        // 3. Kirim data
+        try {
+            await fetch(config.public.apiBase + "/job-application/activity", {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify(payload)
-            }).catch((err) => {
-                console.log(err)
             });
-        })();
-    }
+        } catch (err) {
+            console.log("Tracking error:", err);
+        }
+    };
+
+    // Jalankan fungsinya (fire and forget, tidak memblokir navigasi halaman)
+    processTracking();
 });
