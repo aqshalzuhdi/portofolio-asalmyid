@@ -15,7 +15,7 @@ export const useJobApplicationStatus = () => {
     ];
 
     const jobApplicationStatusToHtml = (id) => {
-        const status = jobApplicationStatusOptions.find(item => item.id === id);
+        const status = jobApplicationStatusOptions.find(item => item.id == id);
         if(!status) return `<span class="badge bg-danger rounded-pill">Status Not Available</span>`;
 
         return `<span class="badge ${status.color} rounded-pill">${status.text}</span>`
