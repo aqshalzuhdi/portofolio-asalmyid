@@ -110,7 +110,7 @@ const formatDate = (dateString) => {
                             {{ education.start_date }} - {{ education.end_date }}
                         </h4>
                         <span style="margin-bottom: 24px;">
-                            {{ education.major }} | GPA: {{ education.gpa }}
+                            {{ education.major }} {{ (education.gpa != '0') ? " | GPA: " + education.gpa : "" }}
                         </span>
                         <!-- <p class="timeline-text" style="margin-bottom: 24px;">
                             Duis aute irure dolor in reprehenderit in voluptate, quila voluptas mag odit aut fugit, sed
