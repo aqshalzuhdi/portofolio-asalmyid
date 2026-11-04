@@ -21,6 +21,10 @@ defineProps({
     show: {
         type: Boolean,
         default: true
+    },
+    modalSize: {
+        type: String,
+        default: ''
     }
 })
 
@@ -28,7 +32,7 @@ defineEmits(['submit'])
 </script>
 
 <template>
-    <div :id="modalId" class="modal fade" tabindex="-1" role="dialog" aria-hidden="true">
+    <div :id="modalId" class="modal fade" :class="modalSize" tabindex="-1" role="dialog" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
@@ -41,11 +45,7 @@ defineEmits(['submit'])
                 </div>
 
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Tutup</button>
-                    <button type="submit" :form="formId" class="btn btn-primary" :disabled="isLoading">
-                        <span v-if="isLoading" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
-                        {{ isLoading ? 'Loading...' : 'Simpan' }}
-                    </button>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
                 </div>
             </div>
         </div>
