@@ -3,3 +3,73 @@
         display: unset!important;
     }
 }
+
+/* Smooth rotation */
+.icon-loading {
+    display: inline-block;
+    animation: customRotate 1.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+}
+
+@keyframes customRotate {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Pulse animation */
+.icon-pulse {
+    display: inline-block;
+    animation: customPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes customPulse {
+    0%, 100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+
+    50% {
+        transform: scale(1.2);
+        opacity: 0.5;
+    }
+}
+
+/* Bounce animation */
+.icon-bounce {
+    display: inline-block;
+    animation: customBounce 0.8s ease infinite;
+}
+
+@keyframes customBounce {
+    0%, 100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-5px);
+    }
+}
+
+/* Shake animation */
+.icon-shake {
+    display: inline-block;
+    animation: customShake 0.5s ease-in-out infinite;
+}
+
+@keyframes customShake {
+    0%, 100% {
+        transform: rotate(0);
+    }
+
+    25% {
+        transform: rotate(-15deg);
+    }
+
+    75% {
+        transform: rotate(15deg);
+    }
+}

@@ -118,7 +118,7 @@ const getDashboardTotal = async () => {
 		dashboardTotal.value = response.data ?? response
 
 	} catch (error) {
-		if(config.public.appEnv != 'production') console.error('Gagal mengambil dashboard total:', error)
+		if (config.public.appEnv != 'production') console.error('Gagal mengambil dashboard total:', error)
 
 		totalError.value = error.message || 'Gagal memuat dashboard overview'
 	} finally {
@@ -201,7 +201,7 @@ const initLatestActivitiesTable = async () => {
 				return json.data || [];
 			},
 			error: function (xhr, error, code) {
-				if(config.public.appEnv != 'production') console.error(
+				if (config.public.appEnv != 'production') console.error(
 					'Failed load Latest Activities:',
 					error,
 					code,
@@ -364,7 +364,7 @@ const initRecentAccessTable = async () => {
 			},
 
 			error: function (xhr, error, code) {
-				if(config.public.appEnv != 'production') console.error(
+				if (config.public.appEnv != 'production') console.error(
 					'Gagal memuat Recent CV Access:',
 					error,
 					code,
@@ -480,87 +480,87 @@ const initRecentAccessTable = async () => {
 const ipLookupErrMsg = ref('')
 
 const formIpLookup = reactive({
-    ip_address: ''
+	ip_address: ''
 })
 
 const ipLookupResult = ref(null)
 
 const handleIpLookup = async () => {
-    const ip = formIpLookup.ip_address.trim()
+	const ip = formIpLookup.ip_address.trim()
 
-    if (!ip) {
-        ipLookupErrMsg.value = 'Please enter an IP address.'
-        return
-    }
+	if (!ip) {
+		ipLookupErrMsg.value = 'Please enter an IP address.'
+		return
+	}
 
-    isLoadingIpLookup.value = true
-    ipLookupErrMsg.value = ''
-    ipLookupResult.value = null
+	isLoadingIpLookup.value = true
+	ipLookupErrMsg.value = ''
+	ipLookupResult.value = null
 
-    try {
-        const response = await $fetch('https://ip-info.com/json', {
-            query: {
-                ip
-            },
-            timeout: 10000
-        })
+	try {
+		const response = await $fetch('https://ip-info.com/json', {
+			query: {
+				ip
+			},
+			timeout: 10000
+		})
 
-        ipLookupResult.value = response
+		ipLookupResult.value = response
 
-    } catch (error) {
-        if(config.public.appEnv != 'production')  console.error('IP Lookup Error:', error)
+	} catch (error) {
+		if (config.public.appEnv != 'production') console.error('IP Lookup Error:', error)
 
-        ipLookupErrMsg.value =
-            error.data?.error?.message ||
-            error.message ||
-            'Failed to lookup IP address.'
-    } finally {
-        isLoadingIpLookup.value = false
-    }
+		ipLookupErrMsg.value =
+			error.data?.error?.message ||
+			error.message ||
+			'Failed to lookup IP address.'
+	} finally {
+		isLoadingIpLookup.value = false
+	}
 }
 
 // Network Type berdasarkan user_type
 const networkTypeLabel = computed(() => {
-    const type = ipLookupResult.value?.user_type
+	const type = ipLookupResult.value?.user_type
 
-    const labels = {
-        hosting: 'Cloud / Hosting',
-        residential: 'Residential Network',
-        business: 'Business Network',
-        education: 'Education Network',
-        government: 'Government Network',
-        isp: 'ISP Network',
-        mobile: 'Mobile Network'
-    }
+	const labels = {
+		hosting: 'Cloud / Hosting',
+		residential: 'Residential Network',
+		business: 'Business Network',
+		education: 'Education Network',
+		government: 'Government Network',
+		isp: 'ISP Network',
+		mobile: 'Mobile Network'
+	}
 
-    return labels[type] || type || '-'
+	return labels[type] || type || '-'
 })
 
 // Local Time
 const localTime = computed(() => {
-    const timezone = ipLookupResult.value?.timezone
+	const timezone = ipLookupResult.value?.timezone
 
-    if (!timezone) return '-'
+	if (!timezone) return '-'
 
-    try {
-        return new Intl.DateTimeFormat('en-US', {
-            timeZone: timezone,
-            hour: 'numeric',
-            minute: '2-digit',
-            hour12: true
-        }).format(new Date())
-    } catch {
-        return '-'
-    }
+	try {
+		return new Intl.DateTimeFormat('en-US', {
+			timeZone: timezone,
+			hour: 'numeric',
+			minute: '2-digit',
+			hour12: true
+		}).format(new Date())
+	} catch {
+		return '-'
+	}
 })
 
 // ASN URL
 const asnUrl = computed(() => {
-    const asn = ipLookupResult.value?.asn
+	const asn = ipLookupResult.value?.asn
 
-    return asn
-        ? `https://ip-lookup.net/asn/${asn}`
-        : null
+	return asn
+		? `https://ip-lookup.net/asn/${asn}`
+		: null
 })
 
 // ======================================================
@@ -872,120 +872,129 @@ onBeforeUnmount(() => {
 			</div>
 		</div>
 
-		<Modal modalId="ipLookupModal" modalTitle="IP Address Lookup" formId="frmIpLookup"
-			modalSize="modal-lg"
-			:saveButton="false"
-			:isLoading="isLoadingIpLookup">
-			<form id="frmIpLookup" @submit.prevent="handleIpLookup">
+		<Modal modalId="ipLookupModal" modalTitle="IP Address Lookup" formId="frmIpLookup" modalSize="modal-lg"
+			:saveButton="false">
+			<form id="frmIpLookup">
 				<div class="modal-body">
-					<h5 class="fs-14 mb-3">IP Information</h5>
-					<div class="row">
-						<div class="col-md-6 mb-3">
-							<label class="form-label text-muted">IP Address</label>
-							<input :value="ipLookupResult?.ip || '-'" type="text" class="form-control" readonly />
-						</div>
-
-						<div class="col-md-6 mb-3">
-							<label class="form-label text-muted">Network Owner</label>
-							<input :value="ipLookupResult?.as_name || '-'" type="text" class="form-control" readonly />
-						</div>
-
-						<div class="col-md-6 mb-3">
-							<label class="form-label text-muted">Hostname</label>
-							<input :value="ipLookupResult?.hostname || '-'" type="text" class="form-control" readonly />
-						</div>
-
-						<div class="col-md-6 mb-3">
-							<label class="form-label text-muted">ISP</label>
-							<input :value="ipLookupResult?.isp || '-'" type="text" class="form-control" readonly />
-						</div>
-
-						<div class="col-md-6 mb-3">
-							<label class="form-label text-muted">Organization</label>
-							<input :value="ipLookupResult?.org || '-'" type="text" class="form-control" readonly />
-						</div>
+					<div class="d-flex justify-content-center align-items-center" v-if="isLoadingIpLookup">
+						<i class="uil uil-sync icon-loading fs-1 py-2"></i>
 					</div>
+					<div v-else>
+						<h5 class="fs-14 mb-3">IP Information</h5>
+						<div class="row">
+							<div class="col-md-6 mb-3">
+								<label class="form-label text-muted">IP Address</label>
+								<input :value="ipLookupResult?.ip || '-'" type="text" class="form-control" readonly />
+							</div>
 
-					<hr />
+							<div class="col-md-6 mb-3">
+								<label class="form-label text-muted">Network Owner</label>
+								<input :value="ipLookupResult?.as_name || '-'" type="text" class="form-control"
+									readonly />
+							</div>
 
-					<h5 class="fs-14 mb-3">Location Information</h5>
+							<div class="col-md-6 mb-3">
+								<label class="form-label text-muted">Hostname</label>
+								<input :value="ipLookupResult?.hostname || '-'" type="text" class="form-control"
+									readonly />
+							</div>
 
-					<div class="row">
-						<div class="col-md-6 mb-3">
-							<label class="form-label text-muted">Country</label>
-							<input :value="ipLookupResult?.country_name || '-'" type="text" class="form-control"
-								readonly />
+							<div class="col-md-6 mb-3">
+								<label class="form-label text-muted">ISP</label>
+								<input :value="ipLookupResult?.isp || '-'" type="text" class="form-control" readonly />
+							</div>
+
+							<div class="col-md-6 mb-3">
+								<label class="form-label text-muted">Organization</label>
+								<input :value="ipLookupResult?.org || '-'" type="text" class="form-control" readonly />
+							</div>
 						</div>
 
-						<div class="col-md-6 mb-3">
-							<label class="form-label text-muted">Country Code</label>
-							<input :value="ipLookupResult?.country || '-'" type="text" class="form-control" readonly />
+						<hr />
+
+						<h5 class="fs-14 mb-3">Location Information</h5>
+
+						<div class="row">
+							<div class="col-md-6 mb-3">
+								<label class="form-label text-muted">Country</label>
+								<input :value="ipLookupResult?.country_name || '-'" type="text" class="form-control"
+									readonly />
+							</div>
+
+							<div class="col-md-6 mb-3">
+								<label class="form-label text-muted">Country Code</label>
+								<input :value="ipLookupResult?.country || '-'" type="text" class="form-control"
+									readonly />
+							</div>
+
+							<div class="col-md-6 mb-3">
+								<label class="form-label text-muted">Region</label>
+								<input :value="ipLookupResult?.region || '-'" type="text" class="form-control"
+									readonly />
+							</div>
+
+							<div class="col-md-6 mb-3">
+								<label class="form-label text-muted">District</label>
+								<input :value="ipLookupResult?.district || '-'" type="text" class="form-control"
+									readonly />
+							</div>
+
+							<div class="col-md-6 mb-3">
+								<label class="form-label text-muted">City</label>
+								<input :value="ipLookupResult?.city || '-'" type="text" class="form-control" readonly />
+							</div>
+
+							<div class="col-md-6 mb-3">
+								<label class="form-label text-muted">ZIP Code</label>
+								<input :value="ipLookupResult?.postal || '-'" type="text" class="form-control"
+									readonly />
+							</div>
 						</div>
 
-						<div class="col-md-6 mb-3">
-							<label class="form-label text-muted">Region</label>
-							<input :value="ipLookupResult?.region || '-'" type="text" class="form-control" readonly />
-						</div>
+						<hr />
 
-						<div class="col-md-6 mb-3">
-							<label class="form-label text-muted">District</label>
-							<input :value="ipLookupResult?.district || '-'" type="text" class="form-control" readonly />
-						</div>
+						<h5 class="fs-14 mb-3">Network Information</h5>
 
-						<div class="col-md-6 mb-3">
-							<label class="form-label text-muted">City</label>
-							<input :value="ipLookupResult?.city || '-'" type="text" class="form-control" readonly />
-						</div>
+						<div class="row">
+							<div class="col-md-6 mb-3">
+								<label class="form-label text-muted">ASN</label>
+								<input :value="`${asnUrl}`" type="text" class="form-control" readonly />
+							</div>
 
-						<div class="col-md-6 mb-3">
-							<label class="form-label text-muted">ZIP Code</label>
-							<input :value="ipLookupResult?.postal || '-'" type="text" class="form-control" readonly />
-						</div>
-					</div>
+							<div class="col-md-6 mb-3">
+								<label class="form-label text-muted">Network Type</label>
+								<input :value="networkTypeLabel" type="text" class="form-control" readonly />
+							</div>
 
-					<hr />
+							<div class="col-md-6 mb-3">
+								<label class="form-label text-muted">User Type</label>
+								<input :value="ipLookupResult?.user_type || '-'" type="text" class="form-control"
+									readonly />
+							</div>
 
-					<h5 class="fs-14 mb-3">Network Information</h5>
+							<div class="col-md-6 mb-3">
+								<label class="form-label text-muted">Timezone</label>
+								<input :value="ipLookupResult?.timezone || '-'" type="text" class="form-control"
+									readonly />
+							</div>
 
-					<div class="row">
-						<div class="col-md-6 mb-3">
-							<label class="form-label text-muted">ASN</label>
-							<input :value="`${asnUrl}`" type="text" class="form-control"
-								readonly />
-						</div>
+							<div class="col-md-6 mb-3">
+								<label class="form-label text-muted">Latitude</label>
+								<input :value="ipLookupResult?.latitude ?? '-'" type="text" class="form-control"
+									readonly />
+							</div>
 
-						<div class="col-md-6 mb-3">
-							<label class="form-label text-muted">Network Type</label>
-							<input :value="networkTypeLabel" type="text" class="form-control"
-								readonly />
-						</div>
+							<div class="col-md-6 mb-3">
+								<label class="form-label text-muted">Longitude</label>
+								<input :value="ipLookupResult?.longitude ?? '-'" type="text" class="form-control"
+									readonly />
+							</div>
 
-						<div class="col-md-6 mb-3">
-							<label class="form-label text-muted">User Type</label>
-							<input :value="ipLookupResult?.user_type || '-'" type="text" class="form-control"
-								readonly />
-						</div>
-
-						<div class="col-md-6 mb-3">
-							<label class="form-label text-muted">Timezone</label>
-							<input :value="ipLookupResult?.timezone || '-'" type="text" class="form-control" readonly />
-						</div>
-
-						<div class="col-md-6 mb-3">
-							<label class="form-label text-muted">Latitude</label>
-							<input :value="ipLookupResult?.latitude ?? '-'" type="text" class="form-control" readonly />
-						</div>
-
-						<div class="col-md-6 mb-3">
-							<label class="form-label text-muted">Longitude</label>
-							<input :value="ipLookupResult?.longitude ?? '-'" type="text" class="form-control"
-								readonly />
-						</div>
-
-						<div class="col-md-6 mb-3">
-							<label class="form-label text-muted">Anycast</label>
-							<input :value="ipLookupResult?.is_anycast ? 'Yes' : 'No'" type="text" class="form-control"
-								readonly />
+							<div class="col-md-6 mb-3">
+								<label class="form-label text-muted">Anycast</label>
+								<input :value="ipLookupResult?.is_anycast ? 'Yes' : 'No'" type="text"
+									class="form-control" readonly />
+							</div>
 						</div>
 					</div>
 				</div>
