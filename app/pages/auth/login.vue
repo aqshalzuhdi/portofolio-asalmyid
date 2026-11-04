@@ -1,9 +1,7 @@
-<!-- pages/login.vue -->
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 
 const config = useRuntimeConfig()
-const router = useRouter()
 
 const username = ref('')
 const password = ref('')
@@ -11,39 +9,40 @@ const isLoading = ref(false)
 const errorMessage = ref('')
 
 definePageMeta({
-    // layout: 'blank' // Memanggil layout blank.vue yang baru dibuat
-    layout: false // Mematikan layout utama secara total
+    layout: false,
+    middleware: [
+        function (to, from) {
+            const sessionCookie = useCookie('session')
+            const accountCookie = useCookie('account')
+
+            if (sessionCookie.value && accountCookie.value) {
+                return navigateTo('/')
+            }
+        }
+    ]
 })
 
 const sessionCookie = useCookie('session', {
     maxAge: 60 * 60,
     path: '/',
-    sameSite: 'lax',
-    // secure: import.meta.env.PROD
+    sameSite: 'lax'
 })
 
 const accountCookie = useCookie('account', {
     maxAge: 60 * 60,
     path: '/',
-    sameSite: 'lax',
-    // secure: import.meta.env.PROD
+    sameSite: 'lax'
 })
 
 const handleLogin = async () => {
     isLoading.value = true
     errorMessage.value = ''
 
-    const isVerified = useState('session-verified', () => false);
+    const isVerified = useState('session-verified', () => false)
 
     try {
-        // Request POST ke API login backend
         const response = await $fetch(`${config.public.apiBase}/auth/login`, {
             method: 'POST',
-            // headers: {
-            //     'Accept': 'application/json',
-            //     'Content-Type': 'application/json'
-            // },
-            // credentials: 'include',
             body: {
                 username: username.value,
                 password: password.value
@@ -51,22 +50,20 @@ const handleLogin = async () => {
         })
 
         if (response && response.status) {
-            // Simpan session/token ke cookie Nuxt (misal bertahan 7 hari)
-            accountCookie.value = response.data || {};
-            sessionCookie.value = response.session || '';
+            accountCookie.value = response.data || {}
+            sessionCookie.value = response.session || ''
 
-            // Redirect ke halaman dashboard utama
-            // router.push('/') // fungsi ini mematikan sidebar saat di mode hp
-            // window.location.href = '/';
+            isVerified.value = true
 
-            isVerified.value = true;
-            window.location.assign('/'); // Full page redirect
-            // await router.replace('/');
+            window.location.assign('/')
         } else {
             errorMessage.value = response.message || 'Email atau password salah.'
         }
     } catch (error) {
-        console.error('Login error:', error)
+        if (config.public.appEnv != 'production') {
+            console.error('Login error:', error)
+        }
+        
         errorMessage.value = error.data?.message || 'Terjadi kesalahan koneksi ke server.'
     } finally {
         isLoading.value = false
