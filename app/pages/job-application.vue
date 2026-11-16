@@ -536,19 +536,19 @@ const jobApplicationSectionInitTable = async (jobApplicationId=0) => {
                 }
             },
             {
-                data: 'title',
-                name: 'title',
-                searchable: true,
-                orderable: false,
-                defaultContent: '-'
-            },
-            {
                 data: 'display_order',
                 name: 'display_order',
                 searchable: false,
                 orderable: true,
                 className: 'text-center',
                 defaultContent: '0'
+            },
+            {
+                data: 'title',
+                name: 'title',
+                searchable: true,
+                orderable: false,
+                defaultContent: '-'
             },
             {
                 data: 'visibility',
@@ -621,6 +621,18 @@ const jobApplicationSectionInitTable = async (jobApplicationId=0) => {
         `)
         .find('button')
         .on('click', function() {
+            const lastDisplayOrder = jobApplicationSectionDataTableInstance
+                .rows()
+                .data()
+                .toArray()
+                .reduce((max, item) =>
+                    !max || Number(item.display_order) > Number(max.display_order)
+                        ? item
+                        : max,
+                    null
+                )?.display_order ?? 0;
+
+            formSection.value.display_order = Number(lastDisplayOrder) + 1;
             jobApplicationSectionCreateBtn(jobApplicationId);
         });
 
@@ -832,6 +844,14 @@ const jobApplicationSectionItemInitTable = async (jobApplicationSectionId=0) => 
                 }
             },
             {
+                data: 'display_order',
+                name: 'display_order',
+                searchable: false,
+                orderable: true,
+                className: 'text-center',
+                defaultContent: '0'
+            },
+            {
                 data: 'item_type',
                 name: 'item_type',
                 searchable: true,
@@ -847,14 +867,6 @@ const jobApplicationSectionItemInitTable = async (jobApplicationSectionId=0) => 
                 searchable: true,
                 orderable: false,
                 defaultContent: '-'
-            },
-            {
-                data: 'display_order',
-                name: 'display_order',
-                searchable: false,
-                orderable: true,
-                className: 'text-center',
-                defaultContent: '0'
             },
             {
                 data: null,
@@ -900,6 +912,18 @@ const jobApplicationSectionItemInitTable = async (jobApplicationSectionId=0) => 
         `)
         .find('button')
         .on('click', function() {
+            const lastDisplayOrder = jobApplicationSectionItemDataTableInstance
+                .rows()
+                .data()
+                .toArray()
+                .reduce((max, item) =>
+                    !max || Number(item.display_order) > Number(max.display_order)
+                        ? item
+                        : max,
+                    null
+                )?.display_order ?? 0;
+
+            formSectionItem.value.display_order = Number(lastDisplayOrder) + 1;
             jobApplicationSectionItemCreateBtn(jobApplicationSectionId);
         });
 
@@ -1013,7 +1037,7 @@ const resetFormSection = () => {
     formSection.value.section_type = 'TEXT';
     formSection.value.title = '';
     formSection.value.visibility = 1;
-    formSection.value.display_order = 1;
+    // formSection.value.display_order = 1;
 }
 
 const resetFormSectionItem = () => {
@@ -1021,7 +1045,7 @@ const resetFormSectionItem = () => {
     // formSectionItem.value.job_application_section_id = 0;
     formSectionItem.value.item_type = 'PARAGRAPH';
     formSectionItem.value.content = '';
-    formSectionItem.value.display_order = 1;
+    // formSectionItem.value.display_order = 1;
 }
 
 const generateIdentity = () => {
@@ -1727,8 +1751,8 @@ const jobApplicationSectionItemHandleDelete = async (id) => {
                         <tr>
                             <th>#</th>
                             <th>Section Type</th>
-                            <th>Title</th>
                             <th>Display Order</th>
+                            <th>Title</th>
                             <th>Visibility</th>
                             <th>Action</th>
                         </tr>
@@ -1786,9 +1810,9 @@ const jobApplicationSectionItemHandleDelete = async (id) => {
                     <thead class="table-light">
                         <tr>
                             <th>#</th>
+                            <th>Display Order</th>
                             <th>Item Type</th>
                             <th>Content</th>
-                            <th>Display Order</th>
                             <th>Action</th>
                         </tr>
                     </thead>
