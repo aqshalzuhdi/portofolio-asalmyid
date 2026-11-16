@@ -30,14 +30,27 @@ const {
 });
 
 const formatDate = (dateString) => {
-  if (!dateString) return '';
-  const date = new Date(dateString);
-  return new Intl.DateTimeFormat('en-US', {
-    // day: 'numeric',
-    month: 'short',
-    year: 'numeric'
-  }).format(date);
-}
+    if (!dateString) return '';
+
+    const [month, year] = dateString.split('/').map(Number);
+
+    if (
+        !Number.isInteger(month) ||
+        !Number.isInteger(year) ||
+        month < 1 ||
+        month > 12 ||
+        year < 1
+    ) {
+        return '';
+    }
+
+    const date = new Date(year, month - 1);
+
+    return new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        year: 'numeric'
+    }).format(date);
+};
 </script>
 
 <template>
@@ -49,34 +62,34 @@ const formatDate = (dateString) => {
 
         <ApiState :pending="workExperiencePending" :error="workExperienceError" :data="workExperienceResponse"
             @retry="workExperienceRefresh">
-            <!-- <button @click="skillHighlightRefresh" style="color: #fff;" class="btn btn-sm btn-outline-primary mb-3">
-                Refresh Data
-            </button>
-
-            <div style="background-color: #222; color: #0f0; padding: 15px; border-radius: 5px; overflow-x: auto;">
-                <pre>{{ skillHighlightResponse }}</pre>
-            </div> -->
 
             <section class="timeline">
-
                 <div class="title-wrapper">
                     <div class="icon-box">
-                        <ion-icon name="book-outline"></ion-icon>
+                        <ion-icon name="briefcase-outline"></ion-icon>
                     </div>
 
                     <h3 class="h3">Experience</h3>
                 </div>
 
-                <ol v-for="workExperience in workExperienceResponse?.data" :key="workExperience.id" class="timeline-list">
-                    <li class="timeline-item">
-                        <h4 class="h4 timeline-item-title">
-                            {{ workExperience.company.name }} - {{ workExperience.location }} | 
-                            {{ formatDate(workExperience.start_date) }} - {{ formatDate(workExperience.end_date) }}
-                        </h4>
-                        <span>{{ workExperience.position }}</span>
-                        <p class="timeline-text" style="margin-bottom: 24px;">
-                            {{ workExperience.description }}
-                        </p>
+                <ol class="timeline-list">
+                    <li v-for="workExperience in workExperienceResponse?.data ?? []" :key="workExperience.id"
+                        class="timeline-item">
+                        <template v-if="workExperience.company?.name">
+                            <h4 class="h4 timeline-item-title">
+                                {{ workExperience.company?.name ?? 'Company not specified' }}
+                                - {{ workExperience.location }} |
+                                {{ formatDate(workExperience.start_date) }}
+                                -
+                                {{ formatDate(workExperience.end_date) }}
+                            </h4>
+
+                            <span>{{ workExperience.position }}</span>
+
+                            <p class="timeline-text" style="margin-bottom: 24px;">
+                                {{ workExperience.description }}
+                            </p>
+                        </template>
                     </li>
                 </ol>
             </section>
@@ -103,7 +116,7 @@ const formatDate = (dateString) => {
                     <h3 class="h3">Education</h3>
                 </div>
 
-                <ol v-for="education in educationResponse?.data" :key="education.id" class="timeline-list">
+                <ol v-for="education in educationResponse?.data ?? []" :key="education.id" class="timeline-list">
                     <li class="timeline-item">
                         <h4 class="h4 timeline-item-title">
                             {{ education.institution }} - {{ education.location }} |
