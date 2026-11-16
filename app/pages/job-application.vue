@@ -416,7 +416,7 @@ const initTable = async () => {
                 const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
                 modal.show()
 
-                jobApplicationSectionInitTable(jobApplicationId);
+                jobApplicationSectionInitTable();
 
                 sectionModalNavigation.value = true;
                 sectionItemModalNavigation.value = false;
@@ -432,7 +432,7 @@ const initTable = async () => {
         })
 }
 
-const jobApplicationSectionInitTable = async (jobApplicationId=0) => {
+const jobApplicationSectionInitTable = async () => {
     if ($.fn.DataTable.isDataTable(jobApplicationSectionTableRef.value)) {
         $(jobApplicationSectionTableRef.value).off('click', '.btn-section-item')
         $(jobApplicationSectionTableRef.value).off('click', '.btn-edit')
@@ -443,6 +443,7 @@ const jobApplicationSectionInitTable = async (jobApplicationId=0) => {
         $(jobApplicationSectionTableRef.value).find('tbody').empty();
     }
 
+    const jobApplicationId = formSection.value?.job_application_id ?? 0;
     const sessionValue = useCookie('session').value || ''
 
     // 2. Buat instance baru
@@ -633,7 +634,7 @@ const jobApplicationSectionInitTable = async (jobApplicationId=0) => {
                 )?.display_order ?? 0;
 
             formSection.value.display_order = Number(lastDisplayOrder) + 1;
-            jobApplicationSectionCreateBtn(jobApplicationId);
+            jobApplicationSectionCreateBtn();
         });
 
     $(jobApplicationSectionTableRef.value).on(
@@ -674,12 +675,11 @@ const jobApplicationSectionInitTable = async (jobApplicationId=0) => {
 
                 modalEl.addEventListener('hidden.bs.modal', function() {
                     if(sectionModalNavigation.value != true) return;
-                    jobApplicationSectionTableModalTitle.value = "Job Application Section";
 
-                    formSection.value.job_application_id = jobApplicationId;
+                    jobApplicationSectionTableModalTitle.value = "Job Application Section";
                     jobApplicationSectionTableModal.show();
 
-                    jobApplicationSectionInitTable(jobApplicationId);
+                    jobApplicationSectionInitTable();
 
                     sectionModalNavigation.value = false;
                     sectionItemModalNavigation.value = true;
@@ -702,6 +702,8 @@ const jobApplicationSectionInitTable = async (jobApplicationId=0) => {
 
                 formSectionItem.value.job_application_section_id = jobApplicationSectionId;
                 if (config.public.appEnv != 'production') console.log(formSectionItem.value)
+                
+                formSection.value.job_application_id = jobApplicationId;
 
                 formSection.value.section_type = rowData.section_type;
                 formSection.value.title = rowData.title;
@@ -713,7 +715,7 @@ const jobApplicationSectionInitTable = async (jobApplicationId=0) => {
                 const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
                 modal.show();
 
-                jobApplicationSectionItemInitTable(jobApplicationSectionId);
+                jobApplicationSectionItemInitTable();
 
                 const jobApplicationSectionTableModalEl = document.getElementById('jobApplicationSectionTableModal');
                 const jobApplicationSectionTableModal = window.bootstrap.Modal.getOrCreateInstance(
@@ -724,6 +726,11 @@ const jobApplicationSectionInitTable = async (jobApplicationId=0) => {
                     sectionModalNavigation.value = true;
                     sectionItemModalNavigation.value = false;
 
+                    if (jobApplicationSectionItemDataTableInstance) {
+                        jobApplicationSectionItemDataTableInstance.columns.adjust();
+                        jobApplicationSectionItemDataTableInstance.responsive.recalc();
+                    }
+
                     jobApplicationSectionTableModal.hide();
                 });
 
@@ -731,10 +738,9 @@ const jobApplicationSectionInitTable = async (jobApplicationId=0) => {
                     if(sectionModalNavigation.value != true) return;
 
                     jobApplicationSectionTableModalTitle.value = "Job Application Section";
-                    formSection.value.job_application_id = jobApplicationId;
                     jobApplicationSectionTableModal.show();
 
-                    jobApplicationSectionInitTable(jobApplicationId);
+                    jobApplicationSectionInitTable();
 
                     sectionModalNavigation.value = false;
                     sectionItemModalNavigation.value = true;
@@ -751,7 +757,7 @@ const jobApplicationSectionInitTable = async (jobApplicationId=0) => {
         })
 }
 
-const jobApplicationSectionItemInitTable = async (jobApplicationSectionId=0) => {
+const jobApplicationSectionItemInitTable = async () => {
     if ($.fn.DataTable.isDataTable(jobApplicationSectionItemTableRef.value)) {
         $(jobApplicationSectionItemTableRef.value).off('click', '.btn-edit')
         $(jobApplicationSectionItemTableRef.value).off('click', '.btn-delete')
@@ -761,6 +767,7 @@ const jobApplicationSectionItemInitTable = async (jobApplicationSectionId=0) => 
         $(jobApplicationSectionItemTableRef.value).find('tbody').empty();
     }
 
+    const jobApplicationSectionId = formSectionItem.value?.job_application_section_id ?? 0;
     const sessionValue = useCookie('session').value || ''
 
     // 2. Buat instance baru
@@ -924,7 +931,7 @@ const jobApplicationSectionItemInitTable = async (jobApplicationSectionId=0) => 
                 )?.display_order ?? 0;
 
             formSectionItem.value.display_order = Number(lastDisplayOrder) + 1;
-            jobApplicationSectionItemCreateBtn(jobApplicationSectionId);
+            jobApplicationSectionItemCreateBtn();
         });
 
     // Menangkap event klik pada tombol .btn-edit di dalam tabel
@@ -940,8 +947,8 @@ const jobApplicationSectionItemInitTable = async (jobApplicationSectionId=0) => 
                 resetFormSectionItem();
 
                 formSectionItem.value = { ...rowData }
-                formSectionItem.value.job_application_section_id = jobApplicationSectionId;
 
+                formSectionItem.value.job_application_section_id = jobApplicationSectionId;
                 if (config.public.appEnv != 'production') console.log(formSectionItem.value)
 
                 jobApplicationSectionItemFormModalAction.value = "update";
@@ -968,12 +975,9 @@ const jobApplicationSectionItemInitTable = async (jobApplicationSectionId=0) => 
                     if(sectionItemModalNavigation.value != true) return;
 
                     jobApplicationSectionItemTableModalTitle.value = "Job Application Section Item";
-
-                    resetFormSectionItem();
-                    formSectionItem.value.job_application_section_id = jobApplicationSectionId;
                     jobApplicationSectionItemTableModal.show();
 
-                    jobApplicationSectionItemInitTable(jobApplicationSectionId);
+                    jobApplicationSectionItemInitTable();
                     
                     sectionModalNavigation.value = true;
                     sectionItemModalNavigation.value = false;
@@ -1083,10 +1087,12 @@ const createBtn = () => {
     }
 }
 
-const jobApplicationSectionCreateBtn = (jobApplicationId=0) => {
+const jobApplicationSectionCreateBtn = () => {
     jobApplicationSectionFormModalAction.value = "create";
     jobApplicationSectionFormModalTitle.value = "Create Job Application Section";
     
+    const jobApplicationId = formSection.value.job_application_id;
+
     resetFormSection();
     formSection.value.job_application_id = jobApplicationId;
 
@@ -1113,11 +1119,9 @@ const jobApplicationSectionCreateBtn = (jobApplicationId=0) => {
                 if(sectionModalNavigation.value != true) return;
 
                 jobApplicationSectionTableModalTitle.value = "Job Application Section";
-
-                formSection.value.job_application_id = jobApplicationId;
                 jobApplicationSectionTableModal.show();
 
-                jobApplicationSectionInitTable(jobApplicationId);
+                jobApplicationSectionInitTable();
 
                 sectionModalNavigation.value = false;
                 sectionItemModalNavigation.value = false;
@@ -1130,14 +1134,17 @@ const jobApplicationSectionCreateBtn = (jobApplicationId=0) => {
     }
 }
 
-const jobApplicationSectionItemCreateBtn = (jobApplicationSectionId=0) => {
+const jobApplicationSectionItemCreateBtn = () => {
     jobApplicationSectionItemFormModalAction.value = "create";
     jobApplicationSectionItemFormModalTitle.value = "Create Job Application Section Item";
-
-    if(config.public.appEnv != 'production') console.log(jobApplicationSectionId);
     
+    const jobApplicationSectionId = formSectionItem.value?.job_application_section_id ?? 0;
+    if(config.public.appEnv != 'production') console.log('jobApplicationSectionId', jobApplicationSectionId);
+
     resetFormSectionItem();
+
     formSectionItem.value.job_application_section_id = jobApplicationSectionId;
+    if(config.public.appEnv != 'production') console.log('jobApplicationSectionId', jobApplicationSectionId);
 
     // Pastikan window.bootstrap ada sebelum menggunakannya
     if (typeof window !== 'undefined' && window.bootstrap) {
@@ -1162,12 +1169,9 @@ const jobApplicationSectionItemCreateBtn = (jobApplicationSectionId=0) => {
                 if(sectionItemModalNavigation.value != true) return;
 
                 jobApplicationSectionItemTableModalTitle.value = "Job Application Section Item";
-
-                resetFormSectionItem();
-                formSectionItem.value.job_application_section_id = jobApplicationSectionId;
                 jobApplicationSectionItemTableModal.show();
 
-                jobApplicationSectionItemInitTable(jobApplicationSectionId);
+                jobApplicationSectionItemInitTable();
                 
                 sectionModalNavigation.value = true;
                 sectionItemModalNavigation.value = false;
@@ -1228,7 +1232,10 @@ const handleFormSubmit = async () => {
 
             // 2. Reload data pada DataTable secara otomatis agar data terbaru muncul
             if (dataTableInstance) {
-                dataTableInstance.ajax.reload(null, false) // false menjaga posisi pagination tetap di halaman saat ini
+                dataTableInstance.ajax.reload(function () {
+                        dataTableInstance.columns.adjust();
+                        dataTableInstance.responsive.recalc();
+                    }, false) // false menjaga posisi pagination tetap di halaman saat ini
             }
 
             Swal.fire({
@@ -1287,7 +1294,10 @@ const jobApplicationSectionHandleFormSubmit = async () => {
 
             // 2. Reload data pada DataTable secara otomatis agar data terbaru muncul
             if (jobApplicationSectionDataTableInstance) {
-                jobApplicationSectionDataTableInstance.ajax.reload(null, false) // false menjaga posisi pagination tetap di halaman saat ini
+                jobApplicationSectionDataTableInstance.ajax.reload(function () {
+                        jobApplicationSectionDataTableInstance.columns.adjust();
+                        jobApplicationSectionDataTableInstance.responsive.recalc();
+                    }, false) // false menjaga posisi pagination tetap di halaman saat ini
             }
 
             Swal.fire({
@@ -1320,6 +1330,9 @@ const jobApplicationSectionItemHandleFormSubmit = async () => {
 
     const sessionValue = useCookie('session').value || ''
     const action = jobApplicationSectionItemFormModalAction.value;
+    
+    const jobApplicationSectionId = formSectionItem.value.job_application_section_id;
+    if(config.public.appEnv != 'production') console.log('jobApplicationSectionId', jobApplicationSectionId);
 
     try {
         const response = await $fetch(`${config.public.apiBase}/job-application/section/item`, {
@@ -1334,9 +1347,7 @@ const jobApplicationSectionItemHandleFormSubmit = async () => {
         if (response && response.status) {
             if(config.public.appEnv != 'production') console.log('Berhasil disimpan:', response)
 
-            const jobApplicationSectionId = formSectionItem.value.job_application_section_id;
             resetFormSectionItem();
-
             formSectionItem.value.job_application_section_id = jobApplicationSectionId;
 
             // Optional: Tutup modal secara otomatis via JS Bootstrap setelah sukses
@@ -1346,7 +1357,10 @@ const jobApplicationSectionItemHandleFormSubmit = async () => {
 
             // 2. Reload data pada DataTable secara otomatis agar data terbaru muncul
             if (jobApplicationSectionItemDataTableInstance) {
-                jobApplicationSectionItemDataTableInstance.ajax.reload(null, false) // false menjaga posisi pagination tetap di halaman saat ini
+                jobApplicationSectionItemDataTableInstance.ajax.reload(function () {
+                        jobApplicationSectionItemDataTableInstance.columns.adjust();
+                        jobApplicationSectionItemDataTableInstance.responsive.recalc();
+                    }, false) // false menjaga posisi pagination tetap di halaman saat ini
             }
 
             Swal.fire({
@@ -1401,7 +1415,10 @@ const activityHandleFormSubmit = async (showMsgBox = true) => {
 
             // 2. Reload data pada DataTable secara otomatis agar data terbaru muncul
             if (dataTableInstance && showMsgBox) {
-                dataTableInstance.ajax.reload(null, false) // false menjaga posisi pagination tetap di halaman saat ini
+                dataTableInstance.ajax.reload(function () {
+                        dataTableInstance.columns.adjust();
+                        dataTableInstance.responsive.recalc();
+                    }, false) // false menjaga posisi pagination tetap di halaman saat ini
             }
 
             if (showMsgBox) Swal.fire({
@@ -1477,7 +1494,10 @@ const handleDelete = async (id) => {
     if (result.isConfirmed) {
         // Reload DataTable agar baris yang dihapus hilang dari tabel
         if (dataTableInstance) {
-            dataTableInstance.ajax.reload(null, false)
+            dataTableInstance.ajax.reload(function () {
+                    dataTableInstance.columns.adjust();
+                    dataTableInstance.responsive.recalc();
+                }, false)
         }
 
         if (result.value.status) {
@@ -1543,7 +1563,10 @@ const jobApplicationSectionHandleDelete = async (id) => {
     if (result.isConfirmed) {
         // Reload DataTable agar baris yang dihapus hilang dari tabel
         if (jobApplicationSectionDataTableInstance) {
-            jobApplicationSectionDataTableInstance.ajax.reload(null, false)
+            jobApplicationSectionDataTableInstance.ajax.reload(function () {
+                    jobApplicationSectionDataTableInstance.columns.adjust();
+                    jobApplicationSectionDataTableInstance.responsive.recalc();
+                }, false)
         }
 
         if (result.value.status) {
@@ -1609,7 +1632,10 @@ const jobApplicationSectionItemHandleDelete = async (id) => {
     if (result.isConfirmed) {
         // Reload DataTable agar baris yang dihapus hilang dari tabel
         if (jobApplicationSectionItemDataTableInstance) {
-            jobApplicationSectionItemDataTableInstance.ajax.reload(null, false)
+            jobApplicationSectionItemDataTableInstance.ajax.reload(function () {
+                    jobApplicationSectionItemDataTableInstance.columns.adjust();
+                    jobApplicationSectionItemDataTableInstance.responsive.recalc();
+                }, false)
         }
 
         if (result.value.status) {
@@ -1743,7 +1769,7 @@ const jobApplicationSectionItemHandleDelete = async (id) => {
         </Modal>
 
         <Modal modalId="jobApplicationSectionTableModal" :modalTitle="jobApplicationSectionTableModalTitle"
-            modalSize="modal-lg" formId="tableJobApplicationSection"
+            modalSize="modal-xl" formId="tableJobApplicationSection"
             :isLoading="isLoading" :saveButton="false">
             <div class="modal-body">
                 <table ref="jobApplicationSectionTableRef" class="table table-centered dt-responsive nowrap w-100">
@@ -1793,7 +1819,7 @@ const jobApplicationSectionItemHandleDelete = async (id) => {
         </Modal>
 
         <Modal modalId="jobApplicationSectionItemTableModal" :modalTitle="jobApplicationSectionItemTableModalTitle"
-            modalSize="modal-lg" formId="tableJobApplicationSectionItem"
+            modalSize="modal-xl" formId="tableJobApplicationSectionItem"
             :isLoading="isLoading" :saveButton="false">
             <div class="modal-body">
                 <div class="row">
