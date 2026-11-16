@@ -1163,6 +1163,10 @@ const handleFormSubmit = async () => {
     const action = jobApplicationModalAction.value;
 
     try {
+        const companyIdSelected = form.value.company_id;
+        const companyOptionSelected = companyOptions.value.find(item => item.id == companyIdSelected);
+        const companyTextSelected = companyOptionSelected ? companyOptionSelected.text : '';
+
         const response = await $fetch(`${config.public.apiBase}/job-application`, {
             method: 'POST',
             body: {
@@ -1170,6 +1174,7 @@ const handleFormSubmit = async () => {
                 session: sessionValue,
                 data: {
                     ...form.value,
+                    company_name: companyTextSelected,
                     salary: salaryValue.value
                         ? Number(salaryValue.value)
                         : null
