@@ -17,9 +17,18 @@ const {
 } = useCurrencyFormat()
 const { jobApplicationStatusOptions, jobApplicationStatusToHtml } = useJobApplicationStatus()
 
+const { jobApplicationSectionTypeOptions, jobApplicationSectionItemTypeOptions } = useJobApplicationSectionTypeData();
+
+const isLoading = ref(false);
+
 const tableRef = ref(null)
 let dataTableInstance = null
-let dtInterval = null
+
+const jobApplicationSectionTableRef = ref(null)
+let jobApplicationSectionDataTableInstance = null
+
+const jobApplicationSectionItemTableRef = ref(null)
+let jobApplicationSectionItemDataTableInstance = null
 
 const companyOptions = ref([]);
 const companyLoadingOption = ref(true);
@@ -54,6 +63,16 @@ const jobApplicationModalAction = ref("create");
 const jobApplicationActivityModalTitle = ref("Create Job Application Activity");
 const jobApplicationActivityModalAction = ref("create");
 
+const jobApplicationSectionTableModalTitle = ref("Job Application Section");
+
+const jobApplicationSectionFormModalTitle = ref("Create Job Application Section");
+const jobApplicationSectionFormModalAction = ref("create");
+
+const jobApplicationSectionItemTableModalTitle = ref("Job Application Section Item");
+
+const jobApplicationSectionItemFormModalTitle = ref("Create Job Application Section Item")
+const jobApplicationSectionItemFormModalAction = ref("create");
+
 const form = ref({
     id: '',
     job_identity: '',
@@ -77,11 +96,32 @@ const formActivity = ref({
     status: 1,
 })
 
+const formSection = ref({
+    id: '',
+    job_application_id: 0,
+    section_type: '', //TEXT, HEADING, CALLOUT
+    title: '',
+    visibility: 1,
+    display_order: 1,
+});
+
+const formSectionItem = ref({
+    id: '',
+    job_application_section_id: 0,
+    item_type: '', //PARAGRAPH, UNORDERED_LIST, ORDERED_LIST, CHECKLIST, QUOTE, CALLOUT
+    content: '',
+    display_order: 1,
+});
+
+const sectionModalNavigation = ref(false);
+const sectionItemModalNavigation = ref(false);
+
 const initTable = async () => {
     await nextTick()
 
     // 1. Hancurkan instance lama dulu kalau ada, supaya gak numpuk/bug
     if ($.fn.DataTable.isDataTable(tableRef.value)) {
+        $(tableRef.value).off('click', '.btn-section')
         $(tableRef.value).off('click', '.btn-activity')
         $(tableRef.value).off('click', '.btn-history')
         $(tableRef.value).off('click', '.btn-edit')
@@ -257,7 +297,11 @@ const initTable = async () => {
                 className: 'text-center align-middle',
                 render: function (data, type, row) {
                     return `
-                        <button type="button" class="btn btn-sm btn-success btn-activity me-1"
+                        <button type="button" title="Job Application Description Section" class="btn btn-sm btn-secondary btn-section me-1"
+                            data-id="${row.id}">
+                            <i class="uil-layer-group"></i>
+                        </button>
+                        <button type="button" title="Job Application Status" class="btn btn-sm btn-success btn-activity me-1"
                             data-job-application-id="${row.id}"
                             data-job-application-activity-status-latest="${row.job_application_activities?.[0]?.status ?? 1}">
                             <i class="uil-history"></i>
@@ -289,7 +333,7 @@ const initTable = async () => {
             }
         },
         drawCallback: function () {
-            $('.dataTables_paginate > .pagination').addClass('pagination-rounded')
+            $(tableRef.value).find('.dataTables_paginate > .pagination').addClass('pagination-rounded')
         }
     })
 
@@ -334,7 +378,7 @@ const initTable = async () => {
             const rowData = dataTableInstance.rows().data().toArray().find(item => item.id == jobApplicationId)
 
             if (rowData) {
-                resetForm();
+                resetFormActivity();
 
                 formActivity.value.job_application_id = jobApplicationId;
                 formActivity.value.status = jobApplicationActivityStatusLatest ?? 1;
@@ -352,10 +396,573 @@ const initTable = async () => {
 
     $(tableRef.value).on(
         'click.dt-custom',
+        '.btn-section',
+        function () {
+            const jobApplicationId = $(this).data('id')
+            
+            // Ambil data baris tersebut dari instance DataTables
+            const rowData = dataTableInstance.rows().data().toArray().find(item => item.id == jobApplicationId)
+
+            if (rowData) {
+                resetFormSection();
+
+                formSection.value.job_application_id = jobApplicationId;
+                if (config.public.appEnv != 'production') console.log(formSection.value)
+
+                jobApplicationSectionTableModalTitle.value = "Job Application Section";
+
+                // Tampilkan Bootstrap Modal menggunakan JS API Bootstrap 5
+                const modalEl = document.getElementById('jobApplicationSectionTableModal')
+                const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
+                modal.show()
+
+                jobApplicationSectionInitTable(jobApplicationId);
+
+                sectionModalNavigation.value = true;
+                sectionItemModalNavigation.value = false;
+            }
+        })
+
+    $(tableRef.value).on(
+        'click.dt-custom',
         '.btn-delete',
         function () {
             const id = $(this).data('id')
             handleDelete(id)
+        })
+}
+
+const jobApplicationSectionInitTable = async (jobApplicationId=0) => {
+    if ($.fn.DataTable.isDataTable(jobApplicationSectionTableRef.value)) {
+        $(jobApplicationSectionTableRef.value).off('click', '.btn-section-item')
+        $(jobApplicationSectionTableRef.value).off('click', '.btn-edit')
+        $(jobApplicationSectionTableRef.value).off('click', '.btn-delete')
+
+        $(jobApplicationSectionTableRef.value).off('.dt-custom');
+        $(jobApplicationSectionTableRef.value).DataTable().destroy();
+        $(jobApplicationSectionTableRef.value).find('tbody').empty();
+    }
+
+    const sessionValue = useCookie('session').value || ''
+
+    // 2. Buat instance baru
+    jobApplicationSectionDataTableInstance = $(jobApplicationSectionTableRef.value).DataTable({
+        responsive: true,
+        pageLength: 10,
+        // destroy: true,
+        serverSide: true,
+        processing: true,
+
+        // 2. Tarik data langsung lewat AJAX DataTables (otomatis muncul loading saat fetch)
+        ajax: {
+            url: `${config.public.apiBase}/job-application/section`,
+            type: 'GET',
+            cache: true,
+            // headers: {
+            //     'Authorization': `Bearer ${localStorage.getItem('token')}` 
+            // },
+            data: function (d) {
+                const currentOrder = d.order?.[0];
+
+                let sort = '-id';
+
+                if (currentOrder) {
+                    const orderedColumn = d.columns[currentOrder.column];
+
+                    if (orderedColumn && orderedColumn.orderable !== false) {
+                        const columnName = orderedColumn.name || orderedColumn.data;
+
+                        if (typeof columnName === 'string' && columnName !== '') {
+                            sort = currentOrder.dir === 'asc'
+                                ? columnName
+                                : `-${columnName}`;
+                        }
+                    }
+                }
+
+                return {
+                    session: sessionValue,
+                    draw: d.draw,
+                    page: Math.floor(d.start / d.length) + 1,
+                    per_page: d.length,
+                    search: d.search.value,
+                    sort: sort,
+                    filter: {
+                        job_application_id: jobApplicationId,
+                    },
+                    columns: d.columns.map(column => ({
+                        data: column.data,
+                        name: column.name,
+                        searchable: column.searchable,
+                        orderable: column.orderable,
+                        search: {
+                            value: column.search.value
+                        }
+                    }))
+                };
+            },
+            dataSrc: function (json) {
+                // json.recordsTotal = json.meta?.total ?? 0;
+                // json.recordsFiltered = json.meta?.total ?? 0;
+
+                return json.data || [];
+            },
+            error: function (xhr, error, code) {
+                if (config.public.appEnv != 'production') {
+                    console.error('Gagal memuat DataTables AJAX:', error, code, xhr.responseText);
+                }
+            }
+        },
+
+        // 3. Petakan kolom sesuai key JSON API
+        columns: [
+            {
+                data: null,
+                searchable: false,
+                orderable: false,
+                className: 'text-center',
+                render: function (data, type, row, meta) {
+                    return meta.row + meta.settings._iDisplayStart + 1;
+                }
+            },
+            {
+                data: 'section_type',
+                name: 'section_type',
+                searchable: true,
+                orderable: true,
+                defaultContent: '-',
+                render: function (data, type, row) {
+                    return data;
+                }
+            },
+            {
+                data: 'title',
+                name: 'title',
+                searchable: true,
+                orderable: false,
+                defaultContent: '-'
+            },
+            {
+                data: 'display_order',
+                name: 'display_order',
+                searchable: false,
+                orderable: true,
+                className: 'text-center',
+                defaultContent: '0'
+            },
+            {
+                data: 'visibility',
+                name: 'visibility',
+                searchable: false,
+                orderable: true,
+                defaultContent: '-',
+                render: function(data, type, row) {
+                    let text = 'NOT_DEFINITION';
+                    let color = 'bg-danger';
+
+                    if(data == 1) {
+                        text = 'SHOW';
+                        color = 'bg-success';
+                    }else{
+                        text = 'HIDE';
+                        color = 'bg-secondary';
+                    }
+
+                    return `<span class="badge ${color} rounded-pill text-center">${text}</span>`;
+                },
+            },
+            {
+                data: null,
+                searchable: false,
+                orderable: false,
+                className: 'text-center align-middle',
+                render: function (data, type, row) {
+                    return `
+                        <button type="button" title="Job Application Description Section Item"
+                            class="btn btn-sm btn-info btn-section-item me-1"
+                            data-job-application-id="${row.job_application_id}"
+                            data-job-application-section-id="${row.id}">
+                            <i class="uil-list-ul"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-primary btn-edit me-1"
+                            data-id="${row.id}">
+                            <i class="mdi mdi-square-edit-outline"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-danger btn-delete"
+                            data-id="${row.id}">
+                            <i class="mdi mdi-trash-can-outline"></i>
+                        </button>
+                    `;
+                }
+            }
+        ],
+        dom:
+            "<'row pt-3'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6 d-flex justify-content-md-end align-items-center gap-2'f<'btn-action'>>>" +
+            "<'row'<'col-sm-12 table-responsive'tr>>" +
+            "<'row pb-3'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
+        language: {
+            paginate: {
+                previous: "<i class='mdi mdi-chevron-left'>",
+                next: "<i class='mdi mdi-chevron-right'>"
+            }
+        },
+        drawCallback: function () {
+            $(jobApplicationSectionTableRef.value).find('.dataTables_paginate > .pagination')
+                .addClass('pagination-rounded')
+        }
+    })
+
+    $(jobApplicationSectionDataTableInstance.table().container())
+        .find('.btn-action')
+        .html(`
+            <button type="button" class="btn btn-primary btn-sm">
+                <i class="uil uil-plus"></i>
+            </button>
+        `)
+        .find('button')
+        .on('click', function() {
+            jobApplicationSectionCreateBtn(jobApplicationId);
+        });
+
+    $(jobApplicationSectionTableRef.value).on(
+        'click.dt-custom',
+        '.btn-edit',
+        function () {
+            const id = $(this).data('id')
+            // Ambil data baris tersebut dari instance DataTables
+            const rowData = jobApplicationSectionDataTableInstance.rows().data().toArray().find(item => item.id == id)
+
+            if (rowData) {
+                resetFormSection();
+
+                formSection.value = { ...rowData }
+                formSection.value.job_application_id = jobApplicationId;
+
+                if (config.public.appEnv != 'production') console.log(formSection.value)
+
+                jobApplicationSectionFormModalAction.value = "update";
+                jobApplicationSectionFormModalTitle.value = "Edit Job Application Section";
+
+                // Tampilkan Bootstrap Modal menggunakan JS API Bootstrap 5
+                const modalEl = document.getElementById('jobApplicationSectionFormModal')
+                const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
+                modal.show()
+
+                const jobApplicationSectionTableModalEl = document.getElementById('jobApplicationSectionTableModal');
+                const jobApplicationSectionTableModal = window.bootstrap.Modal.getOrCreateInstance(
+                    jobApplicationSectionTableModalEl
+                );
+
+                modalEl.addEventListener('shown.bs.modal', function() {
+                    sectionModalNavigation.value = true;
+                    sectionItemModalNavigation.value = false;
+
+                    jobApplicationSectionTableModal.hide();
+                });
+
+                modalEl.addEventListener('hidden.bs.modal', function() {
+                    if(sectionModalNavigation.value != true) return;
+                    jobApplicationSectionTableModalTitle.value = "Job Application Section";
+
+                    formSection.value.job_application_id = jobApplicationId;
+                    jobApplicationSectionTableModal.show();
+
+                    jobApplicationSectionInitTable(jobApplicationId);
+
+                    sectionModalNavigation.value = false;
+                    sectionItemModalNavigation.value = true;
+                });
+            }
+        })
+
+    $(jobApplicationSectionTableRef.value).on(
+        'click.dt-custom',
+        '.btn-section-item',
+        function () {
+            const jobApplicationSectionId = $(this).data('job-application-section-id')
+            
+            // Ambil data baris tersebut dari instance DataTables
+            const rowData = jobApplicationSectionDataTableInstance.rows().data().toArray().find(item => item.id == jobApplicationSectionId)
+
+            if (rowData) {
+                resetFormSection();
+                resetFormSectionItem();
+
+                formSectionItem.value.job_application_section_id = jobApplicationSectionId;
+                if (config.public.appEnv != 'production') console.log(formSectionItem.value)
+
+                formSection.value.section_type = rowData.section_type;
+                formSection.value.title = rowData.title;
+
+                jobApplicationSectionItemTableModalTitle.value = "Job Application Section Item";
+
+                // Tampilkan Bootstrap Modal menggunakan JS API Bootstrap 5
+                const modalEl = document.getElementById('jobApplicationSectionItemTableModal')
+                const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
+                modal.show();
+
+                jobApplicationSectionItemInitTable(jobApplicationSectionId);
+
+                const jobApplicationSectionTableModalEl = document.getElementById('jobApplicationSectionTableModal');
+                const jobApplicationSectionTableModal = window.bootstrap.Modal.getOrCreateInstance(
+                    jobApplicationSectionTableModalEl
+                );
+
+                modalEl.addEventListener('shown.bs.modal', function() {
+                    sectionModalNavigation.value = true;
+                    sectionItemModalNavigation.value = false;
+
+                    jobApplicationSectionTableModal.hide();
+                });
+
+                modalEl.addEventListener('hidden.bs.modal', function() {
+                    if(sectionModalNavigation.value != true) return;
+
+                    jobApplicationSectionTableModalTitle.value = "Job Application Section";
+                    formSection.value.job_application_id = jobApplicationId;
+                    jobApplicationSectionTableModal.show();
+
+                    jobApplicationSectionInitTable(jobApplicationId);
+
+                    sectionModalNavigation.value = false;
+                    sectionItemModalNavigation.value = true;
+                });
+            }
+        })
+
+    $(jobApplicationSectionTableRef.value).on(
+        'click.dt-custom',
+        '.btn-delete',
+        function () {
+            const id = $(this).data('id')
+            jobApplicationSectionHandleDelete(id)
+        })
+}
+
+const jobApplicationSectionItemInitTable = async (jobApplicationSectionId=0) => {
+    if ($.fn.DataTable.isDataTable(jobApplicationSectionItemTableRef.value)) {
+        $(jobApplicationSectionItemTableRef.value).off('click', '.btn-edit')
+        $(jobApplicationSectionItemTableRef.value).off('click', '.btn-delete')
+
+        $(jobApplicationSectionItemTableRef.value).off('.dt-custom');
+        $(jobApplicationSectionItemTableRef.value).DataTable().destroy();
+        $(jobApplicationSectionItemTableRef.value).find('tbody').empty();
+    }
+
+    const sessionValue = useCookie('session').value || ''
+
+    // 2. Buat instance baru
+    jobApplicationSectionItemDataTableInstance = $(jobApplicationSectionItemTableRef.value).DataTable({
+        responsive: true,
+        pageLength: 10,
+        // destroy: true,
+        serverSide: true,
+        processing: true,
+
+        // 2. Tarik data langsung lewat AJAX DataTables (otomatis muncul loading saat fetch)
+        ajax: {
+            url: `${config.public.apiBase}/job-application/section/item`,
+            type: 'GET',
+            cache: true,
+            // headers: {
+            //     'Authorization': `Bearer ${localStorage.getItem('token')}` 
+            // },
+            data: function (d) {
+                const currentOrder = d.order?.[0];
+
+                let sort = '-id';
+
+                if (currentOrder) {
+                    const orderedColumn = d.columns[currentOrder.column];
+
+                    if (orderedColumn && orderedColumn.orderable !== false) {
+                        const columnName = orderedColumn.name || orderedColumn.data;
+
+                        if (typeof columnName === 'string' && columnName !== '') {
+                            sort = currentOrder.dir === 'asc'
+                                ? columnName
+                                : `-${columnName}`;
+                        }
+                    }
+                }
+
+                return {
+                    session: sessionValue,
+                    draw: d.draw,
+                    page: Math.floor(d.start / d.length) + 1,
+                    per_page: d.length,
+                    search: d.search.value,
+                    sort: sort,
+                    filter: {
+                        job_application_section_id: jobApplicationSectionId,
+                    },
+                    columns: d.columns.map(column => ({
+                        data: column.data,
+                        name: column.name,
+                        searchable: column.searchable,
+                        orderable: column.orderable,
+                        search: {
+                            value: column.search.value
+                        }
+                    }))
+                };
+            },
+            dataSrc: function (json) {
+                // json.recordsTotal = json.meta?.total ?? 0;
+                // json.recordsFiltered = json.meta?.total ?? 0;
+
+                return json.data || [];
+            },
+            error: function (xhr, error, code) {
+                if (config.public.appEnv != 'production') {
+                    console.error('Gagal memuat DataTables AJAX:', error, code, xhr.responseText);
+                }
+            }
+        },
+
+        // 3. Petakan kolom sesuai key JSON API
+        columns: [
+            {
+                data: null,
+                searchable: false,
+                orderable: false,
+                className: 'text-center',
+                render: function (data, type, row, meta) {
+                    return meta.row + meta.settings._iDisplayStart + 1;
+                }
+            },
+            {
+                data: 'item_type',
+                name: 'item_type',
+                searchable: true,
+                orderable: true,
+                defaultContent: '-',
+                render: function (data, type, row) {
+                    return data;
+                }
+            },
+            {
+                data: 'content',
+                name: 'content',
+                searchable: true,
+                orderable: false,
+                defaultContent: '-'
+            },
+            {
+                data: 'display_order',
+                name: 'display_order',
+                searchable: false,
+                orderable: true,
+                className: 'text-center',
+                defaultContent: '0'
+            },
+            {
+                data: null,
+                searchable: false,
+                orderable: false,
+                className: 'text-center align-middle',
+                render: function (data, type, row) {
+                    return `
+                        <button type="button" class="btn btn-sm btn-primary btn-edit me-1"
+                            data-id="${row.id}">
+                            <i class="mdi mdi-square-edit-outline"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-danger btn-delete"
+                            data-id="${row.id}">
+                            <i class="mdi mdi-trash-can-outline"></i>
+                        </button>
+                    `;
+                }
+            }
+        ],
+        dom:
+            "<'row pt-3'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6 d-flex justify-content-md-end align-items-center gap-2'f<'btn-action'>>>" +
+            "<'row'<'col-sm-12 table-responsive'tr>>" +
+            "<'row pb-3'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
+        language: {
+            paginate: {
+                previous: "<i class='mdi mdi-chevron-left'>",
+                next: "<i class='mdi mdi-chevron-right'>"
+            }
+        },
+        drawCallback: function () {
+            $(jobApplicationSectionItemTableRef.value).find('.dataTables_paginate > .pagination')
+                .addClass('pagination-rounded')
+        }
+    })
+
+    $(jobApplicationSectionItemDataTableInstance.table().container())
+        .find('.btn-action')
+        .html(`
+            <button type="button" class="btn btn-primary btn-sm">
+                <i class="uil uil-plus"></i>
+            </button>
+        `)
+        .find('button')
+        .on('click', function() {
+            jobApplicationSectionItemCreateBtn(jobApplicationSectionId);
+        });
+
+    // Menangkap event klik pada tombol .btn-edit di dalam tabel
+    $(jobApplicationSectionItemTableRef.value).on(
+        'click.dt-custom',
+        '.btn-edit',
+        function () {
+            const id = $(this).data('id')
+            // Ambil data baris tersebut dari instance DataTables
+            const rowData = jobApplicationSectionItemDataTableInstance.rows().data().toArray().find(item => item.id == id)
+
+            if (rowData) {
+                resetFormSectionItem();
+
+                formSectionItem.value = { ...rowData }
+                formSectionItem.value.job_application_section_id = jobApplicationSectionId;
+
+                if (config.public.appEnv != 'production') console.log(formSectionItem.value)
+
+                jobApplicationSectionItemFormModalAction.value = "update";
+                jobApplicationSectionItemFormModalTitle.value = "Edit Job Application Section Item";
+
+                // Tampilkan Bootstrap Modal menggunakan JS API Bootstrap 5
+                const modalEl = document.getElementById('jobApplicationSectionItemFormModal')
+                const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
+                modal.show()
+
+                const jobApplicationSectionItemTableModalEl = document.getElementById('jobApplicationSectionItemTableModal');
+                const jobApplicationSectionItemTableModal = window.bootstrap.Modal.getOrCreateInstance(
+                    jobApplicationSectionItemTableModalEl
+                );
+
+                modalEl.addEventListener('shown.bs.modal', function() {
+                    sectionModalNavigation.value = false;
+                    sectionItemModalNavigation.value = true;
+
+                    jobApplicationSectionItemTableModal.hide();
+                });
+
+                modalEl.addEventListener('hidden.bs.modal', function() {
+                    if(sectionItemModalNavigation.value != true) return;
+
+                    jobApplicationSectionItemTableModalTitle.value = "Job Application Section Item";
+
+                    resetFormSectionItem();
+                    formSectionItem.value.job_application_section_id = jobApplicationSectionId;
+                    jobApplicationSectionItemTableModal.show();
+
+                    jobApplicationSectionItemInitTable(jobApplicationSectionId);
+                    
+                    sectionModalNavigation.value = true;
+                    sectionItemModalNavigation.value = false;
+                });
+            }
+        })
+
+    $(jobApplicationSectionItemTableRef.value).on(
+        'click.dt-custom',
+        '.btn-delete',
+        function () {
+            const id = $(this).data('id')
+            jobApplicationSectionItemHandleDelete(id);
         })
 }
 
@@ -364,7 +971,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-    // if (dtInterval) clearInterval(dtInterval)
     if (dataTableInstance) {
         if (tableRef.value) {
             $(tableRef.value).off('.dt-custom')
@@ -389,14 +995,33 @@ const resetForm = () => {
     form.value.salary = '';
     form.value.notes = '';
 
+    salarySetValue(0);
+}
+
+const resetFormActivity = () => {
     formActivity.value.id = '';
     formActivity.value.job_application_id = 0;
     formActivity.value.activity_type = 'JOB_UPDATED';
     formActivity.value.notes = '';
     formActivity.value.activity_date = new Date();
     formActivity.value.status = 1;
+}
 
-    salarySetValue(0);
+const resetFormSection = () => {
+    formSection.value.id = '';
+    // formSection.value.job_application_id = 0;
+    formSection.value.section_type = 'TEXT';
+    formSection.value.title = '';
+    formSection.value.visibility = 1;
+    formSection.value.display_order = 1;
+}
+
+const resetFormSectionItem = () => {
+    formSectionItem.value.id = '';
+    // formSectionItem.value.job_application_section_id = 0;
+    formSectionItem.value.item_type = 'PARAGRAPH';
+    formSectionItem.value.content = '';
+    formSectionItem.value.display_order = 1;
 }
 
 const generateIdentity = () => {
@@ -434,17 +1059,108 @@ const createBtn = () => {
     }
 }
 
-const isLoading = ref(false);
+const jobApplicationSectionCreateBtn = (jobApplicationId=0) => {
+    jobApplicationSectionFormModalAction.value = "create";
+    jobApplicationSectionFormModalTitle.value = "Create Job Application Section";
+    
+    resetFormSection();
+    formSection.value.job_application_id = jobApplicationId;
+
+    // Pastikan window.bootstrap ada sebelum menggunakannya
+    if (typeof window !== 'undefined' && window.bootstrap) {
+        const modalEl = document.getElementById('jobApplicationSectionFormModal')
+        if (modalEl) {
+            const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
+            modal.show()
+
+            const jobApplicationSectionTableModalEl = document.getElementById('jobApplicationSectionTableModal');
+            const jobApplicationSectionTableModal = window.bootstrap.Modal.getOrCreateInstance(
+                jobApplicationSectionTableModalEl
+            );
+            
+            modalEl.addEventListener('shown.bs.modal', function() {
+                sectionModalNavigation.value = true;
+                sectionItemModalNavigation.value = false;
+
+                jobApplicationSectionTableModal.hide();
+            });
+
+            modalEl.addEventListener('hidden.bs.modal', function() {
+                if(sectionModalNavigation.value != true) return;
+
+                jobApplicationSectionTableModalTitle.value = "Job Application Section";
+
+                formSection.value.job_application_id = jobApplicationId;
+                jobApplicationSectionTableModal.show();
+
+                jobApplicationSectionInitTable(jobApplicationId);
+
+                sectionModalNavigation.value = false;
+                sectionItemModalNavigation.value = false;
+            });
+        } else {
+            console.error('Elemen modal tidak ditemukan di DOM.')
+        }
+    } else {
+        console.error('Bootstrap JS belum ter-load.')
+    }
+}
+
+const jobApplicationSectionItemCreateBtn = (jobApplicationSectionId=0) => {
+    jobApplicationSectionItemFormModalAction.value = "create";
+    jobApplicationSectionItemFormModalTitle.value = "Create Job Application Section Item";
+
+    if(config.public.appEnv != 'production') console.log(jobApplicationSectionId);
+    
+    resetFormSectionItem();
+    formSectionItem.value.job_application_section_id = jobApplicationSectionId;
+
+    // Pastikan window.bootstrap ada sebelum menggunakannya
+    if (typeof window !== 'undefined' && window.bootstrap) {
+        const modalEl = document.getElementById('jobApplicationSectionItemFormModal')
+        if (modalEl) {
+            const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
+            modal.show()
+
+            const jobApplicationSectionItemTableModalEl = document.getElementById('jobApplicationSectionItemTableModal');
+            const jobApplicationSectionItemTableModal = window.bootstrap.Modal.getOrCreateInstance(
+                jobApplicationSectionItemTableModalEl
+            );
+            
+            modalEl.addEventListener('shown.bs.modal', function() {
+                sectionModalNavigation.value = false;
+                sectionItemModalNavigation.value = true;
+
+                jobApplicationSectionItemTableModal.hide();
+            });
+
+            modalEl.addEventListener('hidden.bs.modal', function() {
+                if(sectionItemModalNavigation.value != true) return;
+
+                jobApplicationSectionItemTableModalTitle.value = "Job Application Section Item";
+
+                resetFormSectionItem();
+                formSectionItem.value.job_application_section_id = jobApplicationSectionId;
+                jobApplicationSectionItemTableModal.show();
+
+                jobApplicationSectionItemInitTable(jobApplicationSectionId);
+                
+                sectionModalNavigation.value = true;
+                sectionItemModalNavigation.value = false;
+            });
+        } else {
+            console.error('Elemen modal tidak ditemukan di DOM.')
+        }
+    } else {
+        console.error('Bootstrap JS belum ter-load.')
+    }
+}
 
 const handleFormSubmit = async () => {
     isLoading.value = true
 
     const sessionValue = useCookie('session').value || ''
     const action = jobApplicationModalAction.value;
-
-    const companyIdSelected = form.value.company_id;
-    const companyOptionSelected = companyOptions.value.find(item => item.id == companyIdSelected);
-    const companyTextSelected = companyOptionSelected ? companyOptionSelected.text : '';
 
     try {
         const response = await $fetch(`${config.public.apiBase}/job-application`, {
@@ -454,7 +1170,6 @@ const handleFormSubmit = async () => {
                 session: sessionValue,
                 data: {
                     ...form.value,
-                    company_name: companyTextSelected,
                     salary: salaryValue.value
                         ? Number(salaryValue.value)
                         : null
@@ -463,9 +1178,9 @@ const handleFormSubmit = async () => {
         })
 
         if (response && response.status) {
-            console.log('Berhasil disimpan:', response)
+            if(config.public.appEnv != 'production') console.log('Berhasil disimpan:', response)
 
-            resetForm();
+            resetFormActivity();
 
             if (response.data?.id && action == 'create') {
                 formActivity.value.job_application_id = response.data.id;
@@ -512,6 +1227,124 @@ const handleFormSubmit = async () => {
     }
 }
 
+const jobApplicationSectionHandleFormSubmit = async () => {
+    isLoading.value = true
+
+    const sessionValue = useCookie('session').value || ''
+    const action = jobApplicationSectionFormModalAction.value;
+
+    try {
+        const response = await $fetch(`${config.public.apiBase}/job-application/section`, {
+            method: 'POST',
+            body: {
+                action: action,
+                session: sessionValue,
+                data: formSection.value,
+            }
+        })
+
+        if (response && response.status) {
+            if(config.public.appEnv != 'production') console.log('Berhasil disimpan:', response)
+
+            const jobApplicationId = formSection.value.job_application_id;
+            resetFormSection();
+
+            formSection.value.job_application_id = jobApplicationId;
+
+            // Optional: Tutup modal secara otomatis via JS Bootstrap setelah sukses
+            const modalEl = document.getElementById('jobApplicationSectionFormModal')
+            const modalInstance = window.bootstrap.Modal.getInstance(modalEl)
+            if (modalInstance) modalInstance.hide()
+
+            // 2. Reload data pada DataTable secara otomatis agar data terbaru muncul
+            if (jobApplicationSectionDataTableInstance) {
+                jobApplicationSectionDataTableInstance.ajax.reload(null, false) // false menjaga posisi pagination tetap di halaman saat ini
+            }
+
+            Swal.fire({
+                icon: 'success',
+                title: 'Berhasil!',
+                text: 'Data saved successfully.',
+                timer: 2000,
+                showConfirmButton: false
+            })
+        } else {
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: response.message || 'Failed to fetch or execute the request.'
+            })
+        }
+    } catch (error) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Gagal',
+            text: error.data?.message || error.message || 'Error while process data.'
+        })
+    } finally {
+        isLoading.value = false
+    }
+}
+
+const jobApplicationSectionItemHandleFormSubmit = async () => {
+    isLoading.value = true
+
+    const sessionValue = useCookie('session').value || ''
+    const action = jobApplicationSectionItemFormModalAction.value;
+
+    try {
+        const response = await $fetch(`${config.public.apiBase}/job-application/section/item`, {
+            method: 'POST',
+            body: {
+                action: action,
+                session: sessionValue,
+                data: formSectionItem.value,
+            }
+        })
+
+        if (response && response.status) {
+            if(config.public.appEnv != 'production') console.log('Berhasil disimpan:', response)
+
+            const jobApplicationSectionId = formSectionItem.value.job_application_section_id;
+            resetFormSectionItem();
+
+            formSectionItem.value.job_application_section_id = jobApplicationSectionId;
+
+            // Optional: Tutup modal secara otomatis via JS Bootstrap setelah sukses
+            const modalEl = document.getElementById('jobApplicationSectionItemFormModal')
+            const modalInstance = window.bootstrap.Modal.getInstance(modalEl)
+            if (modalInstance) modalInstance.hide()
+
+            // 2. Reload data pada DataTable secara otomatis agar data terbaru muncul
+            if (jobApplicationSectionItemDataTableInstance) {
+                jobApplicationSectionItemDataTableInstance.ajax.reload(null, false) // false menjaga posisi pagination tetap di halaman saat ini
+            }
+
+            Swal.fire({
+                icon: 'success',
+                title: 'Berhasil!',
+                text: 'Data saved successfully.',
+                timer: 2000,
+                showConfirmButton: false
+            })
+        } else {
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: response.message || 'Failed to fetch or execute the request.'
+            })
+        }
+    } catch (error) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Gagal',
+            text: error.data?.message || error.message || 'Error while process data.'
+        })
+    } finally {
+        isLoading.value = false
+    }
+}
+
 const activityHandleFormSubmit = async (showMsgBox = true) => {
     isLoading.value = true
 
@@ -530,7 +1363,7 @@ const activityHandleFormSubmit = async (showMsgBox = true) => {
         if (response && response.status) {
             console.log('Berhasil disimpan:', response)
 
-            resetForm();
+            resetFormActivity();
 
             // Optional: Tutup modal secara otomatis via JS Bootstrap setelah sukses
             const modalEl = document.getElementById('jobApplicationActivityModal')
@@ -616,6 +1449,138 @@ const handleDelete = async (id) => {
         // Reload DataTable agar baris yang dihapus hilang dari tabel
         if (dataTableInstance) {
             dataTableInstance.ajax.reload(null, false)
+        }
+
+        if (result.value.status) {
+            Swal.fire({
+                icon: 'success',
+                title: 'Terhapus!',
+                text: 'Data berhasil dihapus.',
+                timer: 2000,
+                showConfirmButton: false
+            })
+        } else {
+            Swal.fire('Gagal!', result.value.message || 'Gagal menghapus data.', 'error')
+        }
+
+    }
+}
+
+const jobApplicationSectionHandleDelete = async (id) => {
+    const result = await Swal.fire({
+        title: 'Apakah kamu yakin?',
+        text: "Data ini akan dihapus permanen!",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Ya, Hapus!',
+        cancelButtonText: 'Batal',
+        // 1. Aktifkan loader saat tombol konfirmasi ditekan
+        showLoaderOnConfirm: true,
+        // 2. Jalankan fungsi async di dalam preConfirm
+        preConfirm: async () => {
+            try {
+                const sessionValue = useCookie('session').value || ''
+
+                const payload = {
+                    action: 'delete',
+                    session: sessionValue,
+                    id: id
+                }
+
+                const response = await $fetch(`${config.public.apiBase}/job-application/section`, {
+                    method: 'POST',
+                    body: payload
+                })
+
+                if (!response || !response.status) {
+                    // Lempar pesan error jika status API false/gagal
+                    // throw new Error(response?.message || 'Gagal menghapus data.')
+                    // throw Swal.fire('Gagal!', response.message || 'Gagal menghapus data.', 'error')
+                }
+
+                return response
+            } catch (error) {
+                // Tampilkan pesan error jika request gagal / koneksi putus
+                Swal.showValidationMessage(`Request gagal: ${error.message}`)
+            }
+        },
+        // Mencegah modal tertutup otomatis jika klik di luar
+        allowOutsideClick: () => !Swal.isLoading()
+    })
+
+    // Jika proses preConfirm berhasil tanpa error
+    if (result.isConfirmed) {
+        // Reload DataTable agar baris yang dihapus hilang dari tabel
+        if (jobApplicationSectionDataTableInstance) {
+            jobApplicationSectionDataTableInstance.ajax.reload(null, false)
+        }
+
+        if (result.value.status) {
+            Swal.fire({
+                icon: 'success',
+                title: 'Terhapus!',
+                text: 'Data berhasil dihapus.',
+                timer: 2000,
+                showConfirmButton: false
+            })
+        } else {
+            Swal.fire('Gagal!', result.value.message || 'Gagal menghapus data.', 'error')
+        }
+
+    }
+}
+
+const jobApplicationSectionItemHandleDelete = async (id) => {
+    const result = await Swal.fire({
+        title: 'Apakah kamu yakin?',
+        text: "Data ini akan dihapus permanen!",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Ya, Hapus!',
+        cancelButtonText: 'Batal',
+        // 1. Aktifkan loader saat tombol konfirmasi ditekan
+        showLoaderOnConfirm: true,
+        // 2. Jalankan fungsi async di dalam preConfirm
+        preConfirm: async () => {
+            try {
+                const sessionValue = useCookie('session').value || ''
+
+                const payload = {
+                    action: 'delete',
+                    session: sessionValue,
+                    id: id
+                }
+
+                const response = await $fetch(`${config.public.apiBase}/job-application/section/item`, {
+                    method: 'POST',
+                    body: payload
+                })
+
+                if (!response || !response.status) {
+                    // Lempar pesan error jika status API false/gagal
+                    // throw new Error(response?.message || 'Gagal menghapus data.')
+                    // throw Swal.fire('Gagal!', response.message || 'Gagal menghapus data.', 'error')
+                }
+
+                return response
+            } catch (error) {
+                // Tampilkan pesan error jika request gagal / koneksi putus
+                Swal.showValidationMessage(`Request gagal: ${error.message}`)
+            }
+        },
+        // Mencegah modal tertutup otomatis jika klik di luar
+        allowOutsideClick: () => !Swal.isLoading()
+    })
+
+    // Jika proses preConfirm berhasil tanpa error
+    if (result.isConfirmed) {
+        // Reload DataTable agar baris yang dihapus hilang dari tabel
+        if (jobApplicationSectionItemDataTableInstance) {
+            jobApplicationSectionItemDataTableInstance.ajax.reload(null, false)
         }
 
         if (result.value.status) {
@@ -743,6 +1708,118 @@ const handleDelete = async (id) => {
                     <div class="mb-3">
                         <label class="form-label">Note</label>
                         <input v-model="formActivity.notes" type="text" class="form-control" />
+                    </div>
+                </div>
+            </form>
+        </Modal>
+
+        <Modal modalId="jobApplicationSectionTableModal" :modalTitle="jobApplicationSectionTableModalTitle"
+            modalSize="modal-lg" formId="tableJobApplicationSection"
+            :isLoading="isLoading" :saveButton="false">
+            <div class="modal-body">
+                <table ref="jobApplicationSectionTableRef" class="table table-centered dt-responsive nowrap w-100">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Section Type</th>
+                            <th>Title</th>
+                            <th>Display Order</th>
+                            <th>Visibility</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </Modal>
+
+        <Modal modalId="jobApplicationSectionFormModal" :modalTitle="jobApplicationSectionFormModalTitle"
+            formId="frmJobApplicationSection" :isLoading="isLoading">
+            <form id="frmJobApplicationSection" @submit.prevent="jobApplicationSectionHandleFormSubmit">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Section Type</label>
+                        <Select2 v-model="formSection.section_type"
+                            :options="jobApplicationSectionTypeOptions"
+                            placeholder="Select section type"
+                            dropdownParent="#jobApplicationSectionFormModal" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Title</label>
+                        <input v-model="formSection.title" type="text" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Display Order</label>
+                        <input v-model="formSection.display_order" type="number" class="form-control" />
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check form-switch mb-3">
+                            <input v-model="formSection.visibility" class="form-check-input" type="checkbox"
+                                id="visibilitySwitch" :true-value="1" :false-value="0">
+                            <label class="form-check-label" for="visibilitySwitch">Visibility</label>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </Modal>
+
+        <Modal modalId="jobApplicationSectionItemTableModal" :modalTitle="jobApplicationSectionItemTableModalTitle"
+            modalSize="modal-lg" formId="tableJobApplicationSectionItem"
+            :isLoading="isLoading" :saveButton="false">
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <label class="form-label">Section</label>
+                        <input v-model="formSection.title" type="text" class="form-control" readonly disabled/>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Section Type</label>
+                        <input v-model="formSection.section_type" type="text" class="form-control" readonly disabled/>
+                    </div>
+                </div>
+                <table ref="jobApplicationSectionItemTableRef" class="table table-centered dt-responsive nowrap w-100">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Item Type</th>
+                            <th>Content</th>
+                            <th>Display Order</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </Modal>
+
+        <Modal modalId="jobApplicationSectionItemFormModal" :modalTitle="jobApplicationSectionItemFormModalTitle"
+            formId="frmJobApplicationSectionItem" :isLoading="isLoading">
+            <form id="frmJobApplicationSectionItem" @submit.prevent="jobApplicationSectionItemHandleFormSubmit">
+                <div class="modal-body">
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Section</label>
+                            <input v-model="formSection.title" type="text" class="form-control" readonly disabled/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Section Type</label>
+                            <input v-model="formSection.section_type" type="text" class="form-control" readonly disabled/>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Item Type</label>
+                        <Select2 v-model="formSectionItem.item_type"
+                            :options="jobApplicationSectionItemTypeOptions"
+                            placeholder="Select item type"
+                            dropdownParent="#jobApplicationSectionItemFormModal" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Content</label>
+                        <textarea v-model="formSectionItem.content" type="text" rows="3" cols="3" class="form-control" placeholder="Content" required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Display Order</label>
+                        <input v-model="formSectionItem.display_order" type="number" class="form-control" />
                     </div>
                 </div>
             </form>
