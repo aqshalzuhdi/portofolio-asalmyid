@@ -1,12 +1,25 @@
 export const useDateFormat = () => {
     const monthYearFormat = (date, locale = 'id-ID') => {
-        if (!date) return '-';
+        if (!date) return '';
 
-        return new Intl.DateTimeFormat(locale, {
-            month: 'numeric',
-            year: 'numeric',
-            timeZone: 'Asia/Jakarta',
-        }).format(new Date(date));
+        const [month, year] = date.split('/').map(Number);
+
+        if (
+            !Number.isInteger(month) ||
+            !Number.isInteger(year) ||
+            month < 1 ||
+            month > 12 ||
+            year < 1
+        ) {
+            return '';
+        }
+
+        const formatted = new Date(year, month - 1);
+
+        return new Intl.DateTimeFormat('en-US', {
+            month: 'short',
+            year: 'numeric'
+        }).format(formatted);
     }
 
     const fullDateTimeFormat = (date, locale = 'id-ID') => {
@@ -15,7 +28,7 @@ export const useDateFormat = () => {
         const parsedDate = new Date(date);
 
         if (isNaN(parsedDate.getTime())) {
-            if(config.public.appEnv != 'production') console.log('Invalid date:', date)
+            if (config.public.appEnv != 'production') console.log('Invalid date:', date)
             return '-';
         }
 
