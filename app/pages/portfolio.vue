@@ -7,7 +7,7 @@
 
         <section class="projects">
 
-            <ul class="filter-list">
+            <!-- <ul class="filter-list">
 
                 <li class="filter-item">
                     <button class="active" data-filter-btn>All</button>
@@ -59,7 +59,7 @@
 
                 </ul>
 
-            </div>
+            </div> -->
 
             <ul class="project-list">
 
