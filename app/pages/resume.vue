@@ -73,8 +73,8 @@ const formatDate = (dateString) => {
                 </div>
 
                 <ol class="timeline-list">
-                    <li v-for="workExperience in workExperienceResponse?.data ?? []" :key="workExperience.id"
-                        class="timeline-item">
+                    <li v-for="workExperience in workExperienceResponse?.data ?? []"
+                        :key="workExperience.id" class="timeline-item">
                         <template v-if="workExperience.company?.name">
                             <h4 class="h4 timeline-item-title">
                                 {{ workExperience.company?.name ?? 'Company not specified' }}
@@ -86,9 +86,22 @@ const formatDate = (dateString) => {
 
                             <span>{{ workExperience.position }}</span>
 
-                            <p class="timeline-text" style="margin-bottom: 24px;">
-                                {{ workExperience.description }}
-                            </p>
+                            <div class="timeline-text" style="margin-top: 18px; margin-bottom: 24px;">
+                                <!-- {{ workExperience.description }} -->
+                                <ol v-if="workExperience?.work_experience_details?.length" class="timeline-list">
+                                    <template 
+                                        v-for="workExperienceDetail in [...workExperience.work_experience_details]
+                                            .sort((a, b) => a.display_order - b.display_order)"
+                                        :key="workExperienceDetail.id">
+                                    
+                                        <li v-if="workExperienceDetail?.visibility == 1" class="timeline-item">
+                                            <p class="timeline-text">
+                                                {{ workExperienceDetail.content }}
+                                            </p>
+                                        </li>
+                                    </template>
+                                </ol>
+                            </div>
                         </template>
                     </li>
                 </ol>

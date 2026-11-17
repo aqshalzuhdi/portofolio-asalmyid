@@ -882,6 +882,7 @@ main {
 
 .timeline {
     margin-bottom: 30px;
+    text-align: justify;
 }
 
 .timeline .title-wrapper {
