@@ -22,9 +22,7 @@ class _HomePageState extends State<HomePage> {
 
     _scrollController = ScrollController();
 
-    // Dengarkan saat layar di-scroll
     _scrollController.addListener(() {
-      // Jika di-scroll ke bawah lebih dari 60 piksel, ubah status
       if (_scrollController.offset > 60 && !_isScrolled) {
         setState(() => _isScrolled = true);
       } else if (_scrollController.offset <= 60 && _isScrolled) {
@@ -241,7 +239,7 @@ class _HomePageState extends State<HomePage> {
                 color: kPrimaryColor,
                 fontWeight: regular,
               ),
-              maxLines: 1, // Tambahkan ini juga agar aman dari layar sempit
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 6),
@@ -558,12 +556,12 @@ class _JobApplicationOverviewWidget extends StatelessWidget {
               ),
               GridView(
                 shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(), // Wajib agar tidak error saat digabung dengan CustomScrollView
+                physics: const NeverScrollableScrollPhysics(),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2, // Mengubah menjadi 2 kolom
-                  crossAxisSpacing: 16, // Jarak horizontal antar card
-                  mainAxisSpacing: 16, // Jarak vertikal antar card
-                  childAspectRatio: 1.2, // Mengatur rasio tinggi/lebar card. Sesuaikan (misal 1.0 atau 0.8) jika card terlalu tinggi/pendek
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 16,
+                  mainAxisSpacing: 16,
+                  childAspectRatio: 1.2,
                 ),
                 children: [
                   _OverviewCard(
@@ -797,11 +795,11 @@ class _LatestActivityWidget extends StatelessWidget {
                   scrollDirection: Axis.horizontal,
                   clipBehavior: Clip.none,
                   // padding: const EdgeInsets.symmetric(horizontal: 24),
-                  // physics: const NeverScrollableScrollPhysics(), // Wajib agar tidak error saat digabung dengan CustomScrollView
+                  // physics: const NeverScrollableScrollPhysics(),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 1, // Mengubah menjadi 2 kolom
-                    mainAxisSpacing: 16, // Jarak vertikal antar card
-                    childAspectRatio: 0.5, // Mengatur rasio tinggi/lebar card. Sesuaikan (misal 1.0 atau 0.8) jika card terlalu tinggi/pendek
+                    crossAxisCount: 1,
+                    mainAxisSpacing: 16,
+                    childAspectRatio: 0.5,
                   ),
                   children: (state is DashboardLatestActivitySuccess)
                       ? state.data
