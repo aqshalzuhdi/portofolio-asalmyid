@@ -1,0 +1,25 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:get/route_manager.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/cubit/auth_login_cubit.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/cubit/dashboard_latest_activity_cubit.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/cubit/dashboard_overview_cubit.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/cubit/job_application_cubit.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/shared/shared.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/ui/widgets/widget.dart';
+import 'package:shimmer/shimmer.dart';
+
+part 'initial_page.dart';
+part 'home_page.dart';
+part 'job_application_page.dart';
+part 'main_page.dart';
+part 'analytics_page.dart';
+part 'profile_page.dart';
+part 'job_application_activity_page.dart';
+part 'login_page.dart';
+part 'experience_page.dart';
+part 'company_page.dart';
+part 'skill_page.dart';
+part 'education_page.dart';
+part 'user_page.dart';

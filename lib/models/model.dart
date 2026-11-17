@@ -1,0 +1,10 @@
+import 'package:equatable/equatable.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/shared/shared.dart';
+
+part 'api_return_value_model.dart';
+part 'user_model.dart';
+part 'dashboard_overview_model.dart';
+part 'dashboard_latest_activity_model.dart';
+part 'job_application_model.dart';
+part 'company_model.dart';
+part 'job_application_activity_model.dart';
