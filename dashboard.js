@@ -124,19 +124,21 @@ function dashboardTimeAgo(value) {
 
   var days = Math.floor(hours / 24);
 
-  if (days < 30) {
+  if (days < 2) {
     return days + " days ago";
   }
 
-  var months = Math.floor(days / 30);
+  return dateFormat(date, 'D, j F Y H:i:s');
 
-  if (months < 12) {
-    return months + " months ago";
-  }
+  // var months = Math.floor(days / 30);
 
-  var years = Math.floor(months / 12);
+  // if (months < 12) {
+  //   return months + " months ago";
+  // }
 
-  return years + " years ago";
+  // var years = Math.floor(months / 12);
+
+  // return years + " years ago";
 }
 
 function dashboardGetPaginationMeta(result) {
