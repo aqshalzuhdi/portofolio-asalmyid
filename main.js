@@ -29,12 +29,14 @@ function doGet(e) {
     }
   }
 
-  var flt = {};
-  var page = e.parameter.page || 1;
-  var perPage = e.parameter.per_page || 10;
-  var sort = e.parameter.sort || null;
+  var params = sanitizeClientPayload(e.parameter);
 
-  for (var key in e.parameter) {
+  var flt = {};
+  var page = params.page || 1;
+  var perPage = params.per_page || 10;
+  var sort = params.sort || null;
+
+  for (var key in params) {
     // Cek pola 1: filter[kolom][operator] atau filter[kolom][value]
     var matchNested = key.match(/^filter\[([^\]]+)\]\[([^\]]+)\]$/);
 
@@ -47,12 +49,12 @@ function doGet(e) {
 
       if (!flt[field]) flt[field] = {};
 
-      flt[field][prop] = e.parameter[key];
+      flt[field][prop] = params[key];
     } else if (matchSingle) {
       var field = matchSingle[1];
-      flt[field] = e.parameter[key];
+      flt[field] = params[key];
     } else if (!key.startsWith('filter')) {
-      flt[key] = e.parameter[key];
+      flt[key] = params[key];
     }
   }
 
@@ -64,10 +66,10 @@ function doGet(e) {
       return handleResponse(getDashboardOverview());
 
     case 'dashboard_latest_activities':
-      return handleResponse(getDashboardLatestActivities(e.parameter, flt));
+      return handleResponse(getDashboardLatestActivities(params, flt));
 
     case 'dashboard_recent_cv_access':
-      return handleResponse(getDashboardRecentCvAccess(e.parameter, flt));
+      return handleResponse(getDashboardRecentCvAccess(params, flt));
   }
 
   let result = read(SHEET_NAME, flt, page, perPage, sort);
@@ -82,22 +84,48 @@ function doPost(e) {
 
     var SHEET_NAME = e.parameter.route;
 
-    var payload = JSON.parse(e.postData.contents);
+    // var payload = JSON.parse(e.postData.contents);
+    var rawPayload = {};
+    if (e.postData && e.postData.contents) {
+      try {
+        rawPayload = JSON.parse(e.postData.contents);
+      } catch (parseErr) {
+        rawPayload = e.parameter || {};
+      }
+    } else {
+      rawPayload = e.parameter || {};
+    }
+
+    var payload = sanitizeClientPayload(rawPayload);
     var action = payload.action || '';
 
     if (SHEET_NAME == 'login') {
       if (payload.username == undefined) return handleResponse({ status: false, message: 'Username is required' });
       if (payload.password == undefined) return handleResponse({ status: false, message: 'Password is required' });
 
-      let result = read("users", { username: payload.username, password: payload.password });
+      var username = String(payload.username).trim();
+      var password = payload.password;
 
-      if (result.status &&  result.data && result.data.length >= 1) {
+      let result = read("users", { username: username, with_password: true });
+      if (result.status && result.data && result.data.length >= 1) {
         let data = result.data[0];
         delete data.session;
 
-        const session = generateSessionKey();
-        update("users", { data: { id: data.id, session: session } });
-        return handleResponse({ status: true, session: session, data: data });
+        if (Hash.check(password, data.password)) {
+          let updatePayload = {};
+          if (Hash.needsRehash(data.password)) {
+            updatePayload.password = Hash.make(password);
+          }
+
+          const session = generateSessionKey();
+
+          updatePayload.id = data.id;
+          updatePayload.session = session;
+          update("users", { data: updatePayload });
+
+          delete data.password;
+          return handleResponse({ status: true, session: session, data: data });
+        }
       }
 
       return handleResponse({ status: false, message: 'Unathorized' });
@@ -172,6 +200,40 @@ function doPost(e) {
 
       if (SHEET_NAME == 'verify_session') {
         return handleResponse(auth);
+      }
+    }
+
+    if (SHEET_NAME === 'users' && action != 'delete') {
+      if (payload.data?.username) {
+        var username = String(payload.data.username).trim();
+        payload.data.username = username;
+
+        var user = read(SHEET_NAME, { username: username, with_trashed: true });
+        if (user.status && user.data && user.data.length >= 1) {
+          var data = user.data[0];
+
+          const isCreateConflict = (action === 'create');
+          const isUpdateConflict = (action === 'update' && String(data.id) !== String(payload.data?.id));
+
+          if (isCreateConflict || isUpdateConflict) {
+            return handleResponse({
+              status: false,
+              message: 'Username is already taken.'
+            });
+          }
+        }
+      }
+
+      if(action == 'create') {
+        //delete exsisting generated session
+        delete payload.data.session;
+      }
+
+      var rawPassword = payload.data.password;
+      if (rawPassword !== undefined && rawPassword !== null && String(rawPassword).trim() !== '') {
+        payload.data.password = Hash.make(String(rawPassword));
+      } else {
+        delete payload.data.password;
       }
     }
 

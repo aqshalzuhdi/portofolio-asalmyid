@@ -56,7 +56,7 @@ function create(sheet_name, payload) {
           var rRow = relRows[r];
 
           if (rRow[relIdIdx].toString() === fkValue.toString()) {
-            if (relDeletedIdx !== -1 && rRow[relDeletedIdx] !== "") {
+            if (!withTrashed && relDeletedIdx !== -1 && rRow[relDeletedIdx] !== "") {
               break;
             }
             isFkFound = true;
@@ -134,6 +134,11 @@ function read(sheet_name, flt = null, page = 1, per_page = null, sort = null) {
 
   var filters = flt ? Object.assign({}, flt) : {};
   var groupBy = filters.group_by || null;
+  var withPassword = filters.with_password === true || String(filters.with_password) === "true";
+  var withTrashed = filters.with_trashed === true || String(filters.with_trashed) === "true";
+  var onlyTrashed = filters.only_trashed === true || String(filters.only_trashed) === "true";
+
+  var includeDeleted = withTrashed || onlyTrashed;
 
   var normalizedColumns = [];
   var normalizedOrder = [];
@@ -322,7 +327,7 @@ function read(sheet_name, flt = null, page = 1, per_page = null, sort = null) {
     "action", "sheet", "route", "page", "per_page", "sort",
     "session", "draw", "start", "length", "search",
     "search[value]", "search[regex]", "columns", "order",
-    "group_by"
+    "group_by", "with_password", "with_trashed", "only_trashed"
   ];
 
   for (var s = 0; s < systemKeys.length; s++) {
@@ -493,12 +498,12 @@ function read(sheet_name, flt = null, page = 1, per_page = null, sort = null) {
     var lookupMap = {};
     for (var r = 1; r < relRows.length; r++) {
       var rRow = relRows[r];
-      if (relDeletedIdx !== -1 && rRow[relDeletedIdx] !== "") continue;
+      if (!includeDeleted && relDeletedIdx !== -1 && rRow[relDeletedIdx] !== "") continue;
 
       var rObj = {};
       for (var rh = 0; rh < relHeaders.length; rh++) {
         var rKey = relHeaders[rh];
-        if (rKey === 'password' || rKey === 'deleted_at') continue;
+        if (rKey === 'password' || (rKey === 'deleted_at' && !includeDeleted)) continue;
         rObj[rKey] = rRow[rh];
       }
 
@@ -603,6 +608,7 @@ function read(sheet_name, flt = null, page = 1, per_page = null, sort = null) {
         var cRow = childRows[cr];
 
         if (
+          !includeDeleted &&
           deletedIndex !== -1 &&
           cRow[deletedIndex] !== "" &&
           cRow[deletedIndex] !== null &&
@@ -628,7 +634,7 @@ function read(sheet_name, flt = null, page = 1, per_page = null, sort = null) {
         for (var ch = 0; ch < childHeaders.length; ch++) {
           var cKey = childHeaders[ch];
 
-          if (cKey === "password" || cKey === "deleted_at") {
+          if (cKey === "password" || (cKey === "deleted_at" && !includeDeleted)) {
             continue;
           }
 
@@ -714,7 +720,7 @@ function read(sheet_name, flt = null, page = 1, per_page = null, sort = null) {
 
         var childSingular = getSingularSheetName(childSheetName);
         var childFk = childSingular + "_id";
-        
+
         var belongsToParent = false;
 
         for (var r = 0; r < records.length; r++) {
@@ -779,7 +785,16 @@ function read(sheet_name, flt = null, page = 1, per_page = null, sort = null) {
 
   for (var i = 1; i < rows.length; i++) {
     var row = rows[i];
-    if (deletedAtIndex !== -1 && row[deletedAtIndex] !== "") {
+
+    var isDeleted = deletedAtIndex !== -1 &&
+      row[deletedAtIndex] !== "" &&
+      row[deletedAtIndex] !== null &&
+      row[deletedAtIndex] !== undefined;
+
+    // BLOK INI YANG DIUBAH
+    if (onlyTrashed) {
+      if (!isDeleted) continue;
+    } else if (!withTrashed && isDeleted) {
       continue;
     }
 
@@ -935,7 +950,11 @@ function read(sheet_name, flt = null, page = 1, per_page = null, sort = null) {
     for (var j = 0; j < headers.length; j++) {
       var key = headers[j];
 
-      if (key === 'password' || key === 'deleted_at') {
+      if (key === 'password' && !withPassword) {
+        continue;
+      }
+
+      if (key === 'deleted_at' && !includeDeleted) {
         continue;
       }
 
@@ -1224,7 +1243,7 @@ function update(sheet_name, payload) {
           var rRow = relRows[r];
 
           if (rRow[relIdIdx].toString() === fkValue.toString()) {
-            if (relDeletedIdx !== -1 && rRow[relDeletedIdx] !== "") {
+            if (!withTrashed && relDeletedIdx !== -1 && rRow[relDeletedIdx] !== "") {
               break;
             }
             isFkFound = true;

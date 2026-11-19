@@ -1,3 +1,46 @@
+/**
+ * Menghapus parameter internal server agar tidak bisa di-bypass dari request HTTP client
+ */
+function sanitizeClientPayload(rawPayload) {
+  if (!rawPayload || typeof rawPayload !== "object") {
+    return {};
+  }
+
+  // Nama key dalam huruf kecil untuk pengecekan case-insensitive
+  const restrictedKeys = [
+    "with_password",
+    "withpassword",
+    "filter[with_password]"
+  ];
+
+  function deepClean(obj) {
+    if (Array.isArray(obj)) {
+      return obj.map(deepClean);
+    }
+
+    if (obj && typeof obj === "object") {
+      const cleanObj = {};
+
+      Object.keys(obj).forEach(function (key) {
+        const lowerKey = String(key).toLowerCase().trim();
+
+        // Hapus jika cocok dengan daftar terlarang (misal: with_password, WITH_PASSWORD, filter[with_password])
+        if (restrictedKeys.includes(lowerKey)) {
+          return;
+        }
+
+        cleanObj[key] = deepClean(obj[key]);
+      });
+
+      return cleanObj;
+    }
+
+    return obj;
+  }
+
+  return deepClean(rawPayload);
+}
+
 function handleResponse(responseObject) {
   return ContentService.createTextOutput(JSON.stringify(responseObject))
     .setMimeType(ContentService.MimeType.JSON);
