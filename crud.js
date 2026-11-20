@@ -56,7 +56,7 @@ function create(sheet_name, payload) {
           var rRow = relRows[r];
 
           if (rRow[relIdIdx].toString() === fkValue.toString()) {
-            if (!withTrashed && relDeletedIdx !== -1 && rRow[relDeletedIdx] !== "") {
+            if (relDeletedIdx !== -1 && rRow[relDeletedIdx] !== "") {
               break;
             }
             isFkFound = true;
