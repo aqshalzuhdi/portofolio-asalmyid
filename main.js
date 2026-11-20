@@ -128,7 +128,7 @@ function doPost(e) {
         }
       }
 
-      return handleResponse({ status: false, message: 'Unathorized' });
+      return handleResponse({ status: false, message: 'Unauthorized' });
     }
     if (action == 'hr_view') {
       if (payload.data === undefined) {
