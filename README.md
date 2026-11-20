@@ -209,6 +209,7 @@ Contoh nama variable:
 
 ``` env
 NUXT_PUBLIC_API_BASE=https://api.example.com
+NUXT_PUBLIC_APP_ENV=development
 ```
 
 Sesuaikan nama variable dengan yang benar-benar dibaca oleh aplikasi.
