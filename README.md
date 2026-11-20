@@ -165,13 +165,13 @@ Langkah membuat project Pages dari GitHub:
 Untuk konfigurasi Nuxt pada panduan Cloudflare Pages, gunakan pengaturan
 berikut sebagai titik awal:
 
-  Pengaturan               Nilai
-  ------------------------ ----------------------
-  Project name             Nama project Anda
-  Production branch        `main`
-  Framework preset         Nuxt (jika tersedia)
-  Build command            `npm run build`
-  Build output directory   `dist`
+| Pengaturan | Nilai |
+|---|---|
+| Project name | Nama project Anda |
+| Production branch | `main` |
+| Framework preset | Nuxt |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
 
 **Periksa output build project Anda.** Struktur output dapat berbeda
 berdasarkan versi Nuxt, konfigurasi Nitro, dan adapter/deployment target
@@ -313,43 +313,15 @@ perubahan pada production branch.
 
 ## 11. Troubleshooting
 
-  -----------------------------------------------------------------------
-  Kendala                             Pemeriksaan / solusi
-  ----------------------------------- -----------------------------------
-  Domain masih berstatus Pending      Pastikan nameserver registrar sama
-                                      persis dengan yang diberikan
-                                      Cloudflare. Tunggu propagasi dan
-                                      periksa status zone.
-
-  Domain tidak dapat diakses          Pastikan custom domain sudah
-                                      ditambahkan melalui menu Pages \>
-                                      Custom domains dan DNS record
-                                      mengarah ke project yang benar.
-
-  Error 522 setelah membuat CNAME     Pastikan hostname sudah didaftarkan
-                                      melalui menu Custom domains Pages,
-                                      bukan hanya membuat CNAME manual.
-
-  Build gagal                         Buka deployment log. Periksa versi
-                                      Node.js, lockfile, dependency,
-                                      script `build`, dan konfigurasi
-                                      output directory.
-
-  Halaman `pages.dev` berfungsi       Periksa status custom domain, DNS
-  tetapi custom domain gagal          record, nameserver, dan proses
-                                      penerbitan sertifikat SSL/TLS.
-
-  Environment variable tidak terbaca  Pastikan variable dibuat pada
-                                      environment yang tepat
-                                      (Production/Preview), nama variable
-                                      sesuai kode, lalu lakukan redeploy.
-
-  Aplikasi berjalan lokal tetapi      Periksa kompatibilitas
-  gagal saat deploy                   dependency/API dengan runtime
-                                      Cloudflare dan konfigurasi
-                                      deployment Nuxt/Nitro yang
-                                      digunakan.
-  -----------------------------------------------------------------------
+| Kendala | Pemeriksaan / solusi |
+|---|---|
+| Domain masih berstatus Pending | Pastikan nameserver registrar sama persis dengan yang diberikan Cloudflare. Tunggu propagasi dan periksa status zone. |
+| Domain tidak dapat diakses | Pastikan custom domain sudah ditambahkan melalui menu Pages > Custom domains dan DNS record mengarah ke project yang benar. |
+| Error 522 setelah membuat CNAME | Pastikan hostname sudah didaftarkan melalui menu Custom domains Pages, bukan hanya membuat CNAME manual. |
+| Build gagal | Buka deployment log. Periksa versi Node.js, lockfile, dependency, script `build`, dan konfigurasi output directory. |
+| Halaman `pages.dev` berfungsi tetapi custom domain gagal | Periksa status custom domain, DNS record, nameserver, dan proses penerbitan sertifikat SSL/TLS. |
+| Environment variable tidak terbaca | Pastikan variable dibuat pada environment yang tepat (Production/Preview), nama variable sesuai kode, lalu lakukan redeploy. |
+| Aplikasi berjalan lokal tetapi gagal saat deploy | Periksa kompatibilitas dependency/API dengan runtime Cloudflare dan konfigurasi deployment Nuxt/Nitro yang digunakan. |
 
 ## 12. Checklist akhir
 
