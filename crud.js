@@ -1243,7 +1243,7 @@ function update(sheet_name, payload) {
           var rRow = relRows[r];
 
           if (rRow[relIdIdx].toString() === fkValue.toString()) {
-            if (!withTrashed && relDeletedIdx !== -1 && rRow[relDeletedIdx] !== "") {
+            if (relDeletedIdx !== -1 && rRow[relDeletedIdx] !== "") {
               break;
             }
             isFkFound = true;
@@ -1308,8 +1308,10 @@ function destroy(sheet_name, id) {
 
   for (var i = 1; i < rows.length; i++) {
     if (rows[i][idIndex] == id) {
-      if (deletedAtIndex !== -1 && rows[i][deletedAtIndex] !== "") return { status: false, message: "Data not available or deleted." }
-
+      if (deletedAtIndex !== -1 && rows[i][deletedAtIndex] !== "") {
+        return { status: false, message: "Data not available or deleted." }
+      }
+      
       var deletedAtIndex = headers.indexOf('deleted_at');
       if (deletedAtIndex !== -1) {
         getSheet.getRange(i + 1, deletedAtIndex + 1).setValue(new Date());
