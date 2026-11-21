@@ -175,7 +175,7 @@ var DashboardController = {
       var latestItem = itemsArray.length > 0 ? itemsArray[0] : {};
       return {
         job_identity: activity.group_key,
-        job_application: activity.job_application || {},
+        job_application: latestItem.job_application || activity.job_application || {},
         activity_date: latestItem.activity_date !== undefined ? latestItem.activity_date : null,
         status: latestItem.status !== undefined ? latestItem.status : null,
         items: itemsArray
