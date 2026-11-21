@@ -5,7 +5,7 @@ var WorkExperienceController = (function () {
             if (!_instance) {
                 _instance = BaseController.init({
                     sheet: "work_experiences",
-                    with: [],
+                    with: ["company", "work_experience_details"],
 
                     // Optional lifecycle hooks (beforeStore, afterStore, beforeUpdate, afterUpdate, beforeDestroy, afterDestroy):
                     // beforeStore: function (ctx) {
