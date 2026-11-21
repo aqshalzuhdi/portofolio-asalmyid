@@ -33,14 +33,17 @@ var JobApplicationActivityController = (function () {
                             with: "none"
                         });
 
-                        if (!jobApplication.status || jobApplication.data?.length == 0) return {status: false, message: `Job Application #${String(jobIdentity).toUpperCase()} not available!`};
+                        if (!jobApplication.status) {
+                            return {status: false, message: `Job Application #${String(jobIdentity).toUpperCase()} not available!`};
+                        }
 
-                        var jobApplicationId = (jobApplication.data[0] && jobApplication.data[0].id) ? jobApplication.data[0].id : "";
+                        var jobApplicationId = (jobApplication.data[0] && jobApplication.data[0]?.id) ? jobApplication.data[0]?.id : "";
                         if (!jobApplicationId) {
                             jobIdentity = "Y7V5";
                             jobApplication = read("job_applications", { job_identity: jobIdentity, with: "none" });
-                            if (!jobApplication.status) return jobApplication;
-                            jobApplicationId = (jobApplication.data[0] && jobApplication.data[0].id) ? jobApplication.data[0].id : "";
+
+                            if (!jobApplication.status || jobApplication.data?.length == 0) return jobApplication;
+                            jobApplicationId = (jobApplication.data[0] && jobApplication.data[0]?.id) ? jobApplication.data[0].id : "";
                         }
 
                         var jobApplicationActivity = read("job_application_activities", {
@@ -51,7 +54,7 @@ var JobApplicationActivityController = (function () {
                         });
 
                         var lastCreatedAt = (jobApplicationActivity.data && jobApplicationActivity.data[0])
-                            ? jobApplicationActivity.data[0].created_at
+                            ? jobApplicationActivity.data[0]?.created_at
                             : null;
 
                         if (jobApplicationActivity.status && jobApplicationActivity.data && lastCreatedAt) {
@@ -67,6 +70,7 @@ var JobApplicationActivityController = (function () {
                             }
                         }
 
+                        payload.data.job_identity = jobIdentity;
                         payload.data.job_application_id = jobApplicationId;
                         payload.data.activity_type = data.activity_type || "PAGE_VISITED";
                         payload.data.activity_date = new Date();
