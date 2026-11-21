@@ -1,2 +1,8 @@
+node_modules/
 .clasp.json
-.clasprc.json
+creds.json
+local/storage/*.json
+!local/storage/.gitkeep
+.DS_Store
+
+_legacy/
