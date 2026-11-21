@@ -308,8 +308,6 @@ const initTable = async () => {
 
                 workExperienceModalAction.value = "update";
                 workExperienceModalTitle.value = "Edit Work Experience";
-                form.value.start_date = monthYearFormat(form.value.start_date);
-                form.value.end_date = monthYearFormat(form.value.end_date);
 
                 fetchCompanies();
 
