@@ -1,44 +1,220 @@
 /**
- * Menghapus parameter internal server agar tidak bisa di-bypass dari request HTTP client
+ * ============================================================================
+ * GLOBAL REUSABLE HELPERS (Framework Utility Library)
+ * ============================================================================
+ */
+
+/**
+ * 1. Security & Payload Sanitizer
+ */
+var Sanitizer = {
+  RESTRICTED_KEYS: {
+    "with_password": true,
+    "withpassword": true,
+    "filter[with_password]": true,
+    "with": true
+  },
+
+  cleanClientPayload: function (rawPayload) {
+    if (!rawPayload || typeof rawPayload !== "object") {
+      return {};
+    }
+
+    var self = this;
+
+    function deepClean(node) {
+      if (Array.isArray(node)) {
+        return node.map(deepClean);
+      }
+
+      if (node && typeof node === "object") {
+        var cleanObj = {};
+        Object.keys(node).forEach(function (key) {
+          var lowerKey = String(key).toLowerCase().trim();
+          if (self.RESTRICTED_KEYS[lowerKey] || /^with\[/.test(lowerKey)) {
+            return;
+          }
+          cleanObj[key] = deepClean(node[key]);
+        });
+        return cleanObj;
+      }
+
+      return node;
+    }
+
+    return deepClean(rawPayload);
+  }
+};
+
+/**
+ * 2. Date & Time Helper
+ */
+var DateHelper = {
+  DAYS: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+  DAYS_SHORT: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+  MONTHS: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+  MONTHS_SHORT: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+
+  toDate: function (value) {
+    if (!value) return null;
+    var date = value instanceof Date ? value : new Date(value);
+    return isNaN(date.getTime()) ? null : date;
+  },
+
+  parseTimestamp: function (value) {
+    if (!value) return null;
+    if (value instanceof Date && !isNaN(value.getTime())) {
+      return value.getTime();
+    }
+
+    var str = String(value).trim();
+
+    // Format M/YYYY atau MM/YYYY
+    var monthYearMatch = str.match(/^(\d{1,2})\/(\d{4})$/);
+    if (monthYearMatch) {
+      var month = Number(monthYearMatch[1]);
+      var year = Number(monthYearMatch[2]);
+      if (month < 1 || month > 12) return null;
+      return new Date(year, month - 1, 1).getTime();
+    }
+
+    var timestamp = Date.parse(str);
+    return isNaN(timestamp) ? null : timestamp;
+  },
+
+  format: function (date, formatStr) {
+    var d = this.toDate(date);
+    if (!d) return "";
+
+    var self = this;
+    var pad = function (num, size) {
+      return String(num).padStart(size || 2, "0");
+    };
+
+    var tokens = {
+      d: function () { return pad(d.getDate()); },
+      j: function () { return String(d.getDate()); },
+      l: function () { return self.DAYS[d.getDay()]; },
+      D: function () { return self.DAYS_SHORT[d.getDay()]; },
+      w: function () { return String(d.getDay()); },
+      N: function () { return String(d.getDay() === 0 ? 7 : d.getDay()); },
+
+      m: function () { return pad(d.getMonth() + 1); },
+      n: function () { return String(d.getMonth() + 1); },
+      F: function () { return self.MONTHS[d.getMonth()]; },
+      M: function () { return self.MONTHS_SHORT[d.getMonth()]; },
+
+      Y: function () { return String(d.getFullYear()); },
+      y: function () { return String(d.getFullYear()).slice(-2); },
+
+      a: function () { return d.getHours() >= 12 ? "pm" : "am"; },
+      A: function () { return d.getHours() >= 12 ? "PM" : "AM"; },
+      g: function () { return String(d.getHours() % 12 || 12); },
+      h: function () { return pad(d.getHours() % 12 || 12); },
+      G: function () { return String(d.getHours()); },
+      H: function () { return pad(d.getHours()); },
+      i: function () { return pad(d.getMinutes()); },
+      s: function () { return pad(d.getSeconds()); },
+
+      O: function () {
+        var offset = d.getTimezoneOffset();
+        var sign = offset > 0 ? "-" : "+";
+        var abs = Math.abs(offset);
+        return sign + pad(Math.floor(abs / 60)) + pad(abs % 60);
+      },
+      P: function () {
+        var offset = d.getTimezoneOffset();
+        var sign = offset > 0 ? "-" : "+";
+        var abs = Math.abs(offset);
+        return sign + pad(Math.floor(abs / 60)) + ":" + pad(abs % 60);
+      }
+    };
+
+    return formatStr.replace(/[a-zA-Z]/g, function (char) {
+      return tokens[char] ? tokens[char]() : char;
+    });
+  },
+
+  timeAgo: function (value) {
+    var date = this.toDate(value);
+    if (!date) return null;
+
+    var seconds = Math.floor((new Date().getTime() - date.getTime()) / 1000);
+    if (seconds < 60) return "Just now";
+
+    var minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return minutes + " minutes ago";
+
+    var hours = Math.floor(minutes / 60);
+    if (hours < 24) return hours + " hours ago";
+
+    var days = Math.floor(hours / 24);
+    if (days < 2) return days + " days ago";
+
+    return this.format(date, "D, j F Y H:i:s");
+  }
+};
+
+/**
+ * 3. Pagination Helper
+ */
+var PaginationHelper = {
+  parsePage: function (params) {
+    var page = parseInt(params && params.page, 10);
+    return isNaN(page) || page < 1 ? 1 : page;
+  },
+
+  parsePerPage: function (params, defaultLimit, maxLimit) {
+    var fallback = defaultLimit || 10;
+    var ceiling = maxLimit || 100;
+    var limit = parseInt(params && params.per_page, 10);
+
+    if (isNaN(limit) || limit < 1) return fallback;
+    return Math.min(limit, ceiling);
+  },
+
+  buildMeta: function (result, defaultPerPage) {
+    var meta = (result && result.meta) || {};
+    var page = Number(meta.current_page || 1);
+    var perPage = Number(meta.per_page || defaultPerPage || 10);
+    var total = Number(meta.total || 0);
+    var lastPage = Number(meta.last_page || 1);
+
+    return {
+      current_page: page,
+      last_page: lastPage,
+      per_page: perPage,
+      total: total,
+      from: total === 0 ? null : ((page - 1) * perPage) + 1,
+      to: total === 0 ? null : Math.min(page * perPage, total),
+      has_more_pages: page < lastPage
+    };
+  }
+};
+
+/**
+ * 4. Search & String Helper
+ */
+var SearchHelper = {
+  normalize: function (value) {
+    if (value === null || value === undefined) return "";
+    return String(value).toLowerCase().trim();
+  },
+
+  isMatch: function (cellValue, keyword) {
+    if (keyword === null || keyword === undefined || keyword === "") return true;
+    if (cellValue === null || cellValue === undefined) return false;
+    return String(cellValue).toLowerCase().indexOf(String(keyword).toLowerCase()) !== -1;
+  }
+};
+
+/**
+ * ============================================================================
+ * BACKWARD-COMPATIBLE GLOBAL WRAPPERS
+ * ============================================================================
  */
 function sanitizeClientPayload(rawPayload) {
-  if (!rawPayload || typeof rawPayload !== "object") {
-    return {};
-  }
-
-  // Nama key dalam huruf kecil untuk pengecekan case-insensitive
-  const restrictedKeys = [
-    "with_password",
-    "withpassword",
-    "filter[with_password]"
-  ];
-
-  function deepClean(obj) {
-    if (Array.isArray(obj)) {
-      return obj.map(deepClean);
-    }
-
-    if (obj && typeof obj === "object") {
-      const cleanObj = {};
-
-      Object.keys(obj).forEach(function (key) {
-        const lowerKey = String(key).toLowerCase().trim();
-
-        // Hapus jika cocok dengan daftar terlarang (misal: with_password, WITH_PASSWORD, filter[with_password])
-        if (restrictedKeys.includes(lowerKey)) {
-          return;
-        }
-
-        cleanObj[key] = deepClean(obj[key]);
-      });
-
-      return cleanObj;
-    }
-
-    return obj;
-  }
-
-  return deepClean(rawPayload);
+  return Sanitizer.cleanClientPayload(rawPayload);
 }
 
 function handleResponse(responseObject) {
@@ -47,125 +223,33 @@ function handleResponse(responseObject) {
 }
 
 function generateSessionKey() {
-  // Output contoh: "4a2b9c7d1e3f4g5h6i7j8k9l0m1n2o3p"
-  return Utilities.getUuid().replace(/-/g, '');
+  return Utilities.getUuid().replace(/-/g, "");
 }
 
 function parseDateValue(value) {
-  if (!value) return null;
-
-  var str = String(value).trim();
-
-  // Format M/YYYY atau MM/YYYY
-  var monthYearMatch = str.match(/^(\d{1,2})\/(\d{4})$/);
-
-  if (monthYearMatch) {
-    var month = Number(monthYearMatch[1]);
-    var year = Number(monthYearMatch[2]);
-
-    if (month < 1 || month > 12) return null;
-
-    return new Date(year, month - 1, 1).getTime();
-  }
-
-  // Format YYYY-MM-DD atau YYYY-MM-DD HH:mm:ss
-  // Termasuk ISO datetime
-  var timestamp = Date.parse(str);
-
-  if (!isNaN(timestamp)) {
-    return timestamp;
-  }
-
-  return null;
+  return DateHelper.parseTimestamp(value);
 }
 
-/**
- * Memformat objek Date.
- * 
- * @param {Date} date - Objek Date yang akan diformat.
- * @param {String} formatStr - String format (contoh: 'Y-m-d H:i:s', 'F j, Y').
- * @returns {String} String tanggal yang sudah diformat.
- */
 function dateFormat(date, formatStr) {
-  if (!(date instanceof Date) || isNaN(date.getTime())) {
-    return "";
-  }
+  return DateHelper.format(date, formatStr);
+}
 
-  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  const daysShort = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-  // Fungsi pembantu untuk menambahkan angka 0 di depan (padding)
-  const pad = (num, size = 2) => num.toString().padStart(size, '0');
-
-  const formatMap = {
-    // --- Hari ---
-    'd': () => pad(date.getDate()),                     // Hari (01 - 31)
-    'j': () => date.getDate().toString(),               // Hari tanpa awalan nol (1 - 31)
-    'l': () => days[date.getDay()],                     // Nama hari lengkap
-    'D': () => daysShort[date.getDay()],                // Nama hari singkat (3 huruf)
-    'w': () => date.getDay().toString(),                // Angka hari dalam seminggu (0 untuk Minggu, 6 untuk Sabtu)
-    'N': () => (date.getDay() === 0 ? 7 : date.getDay()).toString(), // Angka hari ISO (1 untuk Senin, 7 untuk Minggu)
-
-    // --- Bulan ---
-    'm': () => pad(date.getMonth() + 1),                // Bulan dengan awalan nol (01 - 12)
-    'n': () => (date.getMonth() + 1).toString(),        // Bulan tanpa awalan nol (1 - 12)
-    'F': () => months[date.getMonth()],                 // Nama bulan lengkap
-    'M': () => monthsShort[date.getMonth()],            // Nama bulan singkat (3 huruf)
-
-    // --- Tahun ---
-    'Y': () => date.getFullYear().toString(),           // Tahun lengkap (4 digit)
-    'y': () => date.getFullYear().toString().slice(-2), // Tahun singkat (2 digit terakhir)
-
-    // --- Waktu ---
-    'a': () => date.getHours() >= 12 ? 'pm' : 'am',     // am atau pm
-    'A': () => date.getHours() >= 12 ? 'PM' : 'AM',     // AM atau PM
-    'g': () => {                                        // Jam, format 12 jam tanpa awalan nol (1 - 12)
-      let h = date.getHours() % 12;
-      return (h === 0 ? 12 : h).toString();
-    },
-    'h': () => {                                        // Jam, format 12 jam dengan awalan nol (01 - 12)
-      let h = date.getHours() % 12;
-      return pad(h === 0 ? 12 : h);
-    },
-    'G': () => date.getHours().toString(),              // Jam, format 24 jam tanpa awalan nol (0 - 23)
-    'H': () => pad(date.getHours()),                    // Jam, format 24 jam dengan awalan nol (00 - 23)
-    'i': () => pad(date.getMinutes()),                  // Menit dengan awalan nol (00 - 59)
-    's': () => pad(date.getSeconds()),                  // Detik dengan awalan nol (00 - 59)
-
-    // --- Lainnya ---
-    'O': () => {                                        // Selisih timezone terhadap Greenwich (GMT) tanpa titik dua (contoh: +0200)
-      const offset = date.getTimezoneOffset();
-      const sign = offset > 0 ? '-' : '+';
-      const absOffset = Math.abs(offset);
-      return sign + pad(Math.floor(absOffset / 60)) + pad(absOffset % 60);
-    },
-    'P': () => {                                        // Selisih timezone dengan titik dua (contoh: +02:00)
-      const offset = date.getTimezoneOffset();
-      const sign = offset > 0 ? '-' : '+';
-      const absOffset = Math.abs(offset);
-      return sign + pad(Math.floor(absOffset / 60)) + ':' + pad(absOffset % 60);
-    }
-  };
-
-  return formatStr.replace(/[a-zA-Z]/g, (char) => {
-    return formatMap[char] ? formatMap[char]() : char;
-  });
+function timeAgo(value) {
+  return DateHelper.timeAgo(value);
 }
 
 function normalizeSearchValue(value) {
-  if (value === null || value === undefined) return "";
+  return SearchHelper.normalize(value);
+}
 
-  return String(value)
-    .toLowerCase()
-    .trim();
+function isSearchMatch(cellValue, keyword) {
+  return SearchHelper.isMatch(cellValue, keyword);
 }
 
 function getRelationValue(belongsToConfigs, row, relationPath) {
-  var parts = relationPath.split('.');
+  var parts = relationPath.split(".");
   var relName = parts[0];
-  
+
   var bConfig = null;
   for (var i = 0; i < belongsToConfigs.length; i++) {
     if (belongsToConfigs[i].propName === relName) {
@@ -174,26 +258,17 @@ function getRelationValue(belongsToConfigs, row, relationPath) {
     }
   }
   if (!bConfig) return null;
-  
+
   var fkValue = row[bConfig.colIndex];
-  var fkStr = (fkValue !== null && fkValue !== undefined) ? fkValue.toString() : "";
+  var fkStr = (fkValue !== null && fkValue !== undefined) ? String(fkValue) : "";
   var relObj = bConfig.lookupMap[fkStr];
-  
   if (!relObj) return null;
-  
+
   var currentVal = relObj;
   for (var p = 1; p < parts.length; p++) {
     if (currentVal === null || currentVal === undefined) return null;
     currentVal = currentVal[parts[p]];
   }
-  
-  return currentVal;
-}
 
-// Helper untuk mencocokkan string (mencegah error pada row kosong)
-function isSearchMatch(cellValue, keyword) {
-  if (keyword === null || keyword === undefined || keyword === "") return true;
-  if (cellValue === null || cellValue === undefined) return false;
-  
-  return String(cellValue).toLowerCase().indexOf(String(keyword).toLowerCase()) !== -1;
+  return currentVal;
 }

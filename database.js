@@ -1,10 +1,24 @@
-// const SHEET_ID = CONFIG.SHEET_ID;
+/**
+ * ============================================================================
+ * DATABASE CONNECTION & RAW SHEET READER
+ * ============================================================================
+ */
+var _SPREADSHEET_INSTANCE = null;
 
 function sheet() {
-  return SpreadsheetApp.openById(CONFIG.SHEET_ID);
+  if (!_SPREADSHEET_INSTANCE) {
+    _SPREADSHEET_INSTANCE = SpreadsheetApp.openById(CONFIG.SHEET_ID);
+  }
+  return _SPREADSHEET_INSTANCE;
 }
 
 function sheetRows(name) {
-  var getSheet = sheet().getSheetByName(name);
-  return getSheet.getDataRange().getValues();
+  var targetSheet = sheet().getSheetByName(name);
+  if (!targetSheet) return [];
+
+  var lastRow = targetSheet.getLastRow();
+  var lastCol = targetSheet.getLastColumn();
+  if (lastRow === 0 || lastCol === 0) return [];
+
+  return targetSheet.getRange(1, 1, lastRow, lastCol).getValues();
 }
