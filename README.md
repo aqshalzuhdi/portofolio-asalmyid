@@ -1,6 +1,3 @@
-Berikut versi raw `README.md` yang sudah menggabungkan konfigurasi project `backend-gas` dengan alur CLI `Asal-GAS` menggunakan pembungkus 4-backtick agar tidak terpotong oleh parser Markdown:
-
-```markdown
 # Backend GAS — Asal.My.ID Portfolio
 
 Backend REST API berbasis **Google Apps Script (GAS)** menggunakan **Asal-GAS Headless MVC Framework** dengan Google Sheets sebagai *relational-style datastore* dan Google Docs/Drive untuk otomatisasi pembuatan CV PDF.
@@ -221,5 +218,3 @@ _legacy/
 - [Google Apps Script `clasp` Guide](https://developers.google.com/apps-script/guides/clasp)
 - [Google Apps Script Properties Service](https://developers.google.com/apps-script/guides/properties)
 - [Google Apps Script Web Apps](https://developers.google.com/apps-script/guides/web)
-
-```
