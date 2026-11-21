@@ -19,12 +19,12 @@ Backend REST API berbasis **Google Apps Script (GAS)** menggunakan **Asal-GAS He
 Clone khusus branch `backend-gas` dan install dependency lokal:
 
 ```bash
-git clone -b backend-gas --single-branch [https://github.com/aqshalzuhdi/portofolio-asalmyid.git](https://github.com/aqshalzuhdi/portofolio-asalmyid.git) backend-gas
+git clone -b backend-gas --single-branch https://github.com/aqshalzuhdi/portofolio-asalmyid.git backend-gas
 cd backend-gas
 npm install
 ```
 
-Untuk menarik pembaruan terbaru dari branch `backend-gas`:
+Untuk mendapatkan pembaruan terbaru dari branch `backend-gas`:
 
 ```bash
 git switch backend-gas
@@ -206,7 +206,6 @@ node_modules/
 .clasp.json
 .clasprc.json
 creds.json
-local/storage/*.json
 _legacy/
 ```
 
