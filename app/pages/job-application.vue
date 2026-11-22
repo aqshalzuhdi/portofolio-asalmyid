@@ -1222,7 +1222,7 @@ const handleFormSubmit = async () => {
                 formActivity.value.activity_type = 'JOB_CREATED';
                 formActivity.value.status = 1;
 
-                activityHandleFormSubmit(false);
+                // activityHandleFormSubmit(false);
             }
 
             // Optional: Tutup modal secara otomatis via JS Bootstrap setelah sukses
