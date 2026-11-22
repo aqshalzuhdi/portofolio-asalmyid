@@ -1,6 +1,7 @@
 node_modules/
 .clasp.json
 creds.json
+local/storage/*.json
 !local/storage/.gitkeep
 .DS_Store
 
