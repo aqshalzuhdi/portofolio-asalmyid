@@ -20,3 +20,8 @@ var DevTools = {
 function testAuth() {
     DevTools.testAuthHashFlow("admin", "password123");
 }
+
+function authorizeDriveAndDocs() {
+    DriveApp.getStorageUsed();
+    Logger.log("Drive & Docs authorized");
+}
