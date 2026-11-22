@@ -12,15 +12,19 @@ var JobApplicationController = (function () {
                         "job_application_activities"
                     ],
 
-                    store: function (ctx) {
-                        var result = this.superStore(ctx);
-                        if (!result || !result.status) return result;
+                    beforeStore: function (ctx) {
+                        return this._validate(ctx, "create");
+                    },
 
+                    beforeUpdate: function (ctx) {
+                        return this._validate(ctx, "update");
+                    },
+
+                    store: function (ctx) {
                         var payload = ctx.payload || {};
                         var inputData = (payload.data && typeof payload.data === "object") ? payload.data : payload;
-                        var insertedData = (result.data && typeof result.data === "object") ? result.data : {};
 
-                        var jobIdentity = inputData.job_identity || insertedData.job_identity || "";
+                        var jobIdentity = inputData.job_identity || "";
                         var companyName = inputData.company_name || "";
 
                         var generateCVPdf = CvGeneratorService.generate(jobIdentity, companyName);
@@ -35,16 +39,74 @@ var JobApplicationController = (function () {
                             return { status: false, message: "Generate CV PDF Error: output pdf URL is not exists!" };
                         }
 
-                        var cvURL = generateCVPdf.output;
+                        ctx.payload.data.cv_url = generateCVPdf.output;
+                        var result = this.superStore(ctx);
+                        if (!result || !result.status) return result;
+
+                        var insertedData = (result.data && typeof result.data === "object") ? result.data : {};
                         var insertedId = insertedData.id !== undefined ? insertedData.id : "0";
-                        var execUpdate = update("job_applications", {
-                            data: { id: insertedId, cv_url: cvURL }
+                        
+                        var jobApplicationActivity = create("job_application_activities", {
+                            data: {
+                              job_application_id: insertedId,
+                              activity_type: "JOB_CREATED",
+                              notes: "First activity",
+                              activity_date: new Date(),
+                              status: 1,
+                            }
                         });
 
-                        if (!execUpdate || !execUpdate.status) return execUpdate;
+                        if (!jobApplicationActivity || !jobApplicationActivity.status) return jobApplicationActivity;
 
-                        result.data.cv_url = cvURL;
                         return result;
+                    },
+
+                    _validate: function (ctx, mode) {
+                        var payload = ctx.payload || {};
+                        var data = payload.data;
+
+                        if (!data || typeof data !== "object") {
+                            return { status: false, message: "Payload data is required." };
+                        }
+
+                        var rules = mode === "create"
+                            ? {
+                                job_identity: "nullable|string",
+                                company_id: "required|integer|exists:companies,id",
+                                position: "required|string",
+                                job_type: "required|string",
+                                location: "required|string",
+                                source: "required|string",
+                                apply_in: "required|string",
+                                applied_at: "required",
+                                salary: "nullable|numeric",
+                                notes: "nullable|string",
+                            }
+                            : {
+                                id: "required|exists:job_applications,id",
+                                job_identity: "nullable|string",
+                                company_id: "required|integer|exists:companies,id",
+                                position: "required|string",
+                                job_type: "required|string",
+                                location: "required|string",
+                                source: "required|string",
+                                apply_in: "required|string",
+                                applied_at: "required",
+                                salary: "nullable|numeric",
+                                notes: "nullable|string",
+                            };
+
+                        var validation = Validator.make(data, rules);
+                        if (validation.fails()) {
+                            return {
+                                status: false,
+                                code: 422,
+                                message: validation.firstError(),
+                                errors: validation.errors()
+                            };
+                        }
+
+                        return { status: true };
                     }
                 });
             }
