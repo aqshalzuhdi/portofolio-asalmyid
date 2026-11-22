@@ -10,8 +10,33 @@ var CvGeneratorService = {
 
     generate: function (identityGenerate, companyName) {
         try {
-            var templateFile = DriveApp.getFileById(CONFIG.DOC_CV_ID);
-            var targetFolder = DriveApp.getFolderById(CONFIG.DRIVE_FOLDER_ID);
+            if (typeof DriveApp === "undefined" || typeof DocumentApp === "undefined") {
+                return {
+                    status: false,
+                    message: "DriveApp/DocumentApp is only available in Google Apps Script runtime."
+                };
+            }
+
+            var props = PropertiesService.getScriptProperties();
+            var docCvId = String(CONFIG.DOC_CV_ID || props.getProperty("DOC_CV_ID") || "").trim();
+            var driveFolderId = String(CONFIG.DRIVE_FOLDER_ID || props.getProperty("DRIVE_FOLDER_ID") || "").trim();
+            var baseURL = String(CONFIG.BASE_URL || props.getProperty("BASE_URL") || "").trim();
+
+            if (!docCvId) {
+                return { status: false, message: "Script Property 'DOC_CV_ID' is missing or empty." };
+            }
+            if (!driveFolderId) {
+                return { status: false, message: "Script Property 'DRIVE_FOLDER_ID' is missing or empty." };
+            }
+            if (!baseURL) {
+                return { status: false, message: "Script Property 'BASE_URL' is missing or empty." };
+            }
+            if (!identityGenerate) {
+                return { status: false, message: "job_identity is required to generate CV PDF." };
+            }
+
+            var templateFile = DriveApp.getFileById(docCvId);
+            var targetFolder = DriveApp.getFolderById(driveFolderId);
             var baseURL = CONFIG.BASE_URL;
 
             var tempFile = templateFile.makeCopy("CV_" + identityGenerate, targetFolder);
