@@ -5,10 +5,12 @@ const os = require("os");
 const vm = require("vm");
 const http = require("http");
 const https = require("https");
+const crypto = require("crypto");
 const readline = require("readline");
 const { execSync, spawnSync, spawn } = require("child_process");
 const { bootGasRuntime } = require("./local/runtime/GasLoader");
 const { DB_FILE } = require("./local/runtime/GasMocks");
+const { loadLocalEnv } = require("./local/runtime/EnvLoader");
 
 const [, , command, ...rawArgs] = process.argv;
 const flags = rawArgs.filter((a) => a.startsWith("-"));
@@ -24,13 +26,17 @@ const DEFAULT_FILE_PUSH_ORDER = [
     "src/config/config.js",
     "src/core/database.js",
     "src/core/foglobal.js",
+    "src/core/Core_View.js",
+    "src/core/Core_Views_Compiled.js",
     "src/core/hash.js",
+    "src/core/Csrf.js",
     "src/core/crud.js",
     "src/core/Core_Router.js",
     "src/core/Database_Migration.js",
     "src/core/Database_Seeder.js",
     "src/core/Controller_Base.js",
-    "src/middleware/middleware.js"
+    "src/middleware/middleware.js",
+    "src/core/env_sync.js"
 ];
 
 function toPascalCase(str) {
@@ -70,6 +76,26 @@ function getFlagValue(flagName) {
     const prefix = `${flagName}=`;
     const inline = rawArgs.find((a) => a.startsWith(prefix));
     return inline ? inline.slice(prefix.length) : null;
+}
+
+function resolveControllerMode(defaultMode = "--web") {
+    const aliases = {
+        "--web": "--web",
+        "--plain": "--web",
+        "--api": "--api",
+        "--resource": "--api",
+        "-r": "--api",
+        "--hybrid": "--hybrid"
+    };
+
+    for (const f of flags) {
+        const key = f.toLowerCase();
+        if (aliases[key]) {
+            return aliases[key];
+        }
+    }
+
+    return defaultMode;
 }
 
 function runClaspCommand(claspCmd) {
@@ -135,6 +161,9 @@ function initGasProject(titleInput) {
     if (fs.existsSync(CLASP_FILE)) {
         const currentCfg = JSON.parse(fs.readFileSync(CLASP_FILE, "utf8"));
         currentCfg.rootDir = "./src";
+        currentCfg.scriptExtensions = [".js", ".gs"];
+        currentCfg.htmlExtensions = [".html"];
+        currentCfg.jsonExtensions = [".json"];
         currentCfg.filePushOrder = DEFAULT_FILE_PUSH_ORDER;
         currentCfg.skipSubdirectories = false;
         writeClaspConfig(currentCfg);
@@ -725,10 +754,12 @@ async function setupRemoteCredentials(cfg, forceReauth = false) {
         }
 
         console.log("📦 Syncing manifest scopes to Google Apps Script...");
+        compileViews();
         runClaspCommand("push -f");
         syncApiExecutableDeployment(cfg);
         console.log("✅ clasp authenticated with ./creds.json.");
     } else if (manifestUpdated) {
+        compileViews();
         runClaspCommand("push -f");
         syncApiExecutableDeployment(cfg);
     }
@@ -1002,16 +1033,147 @@ function printManualSetupReminder(webAppUrl) {
     console.log("========================================================\n");
 }
 
-function pushAndSyncGas() {
+function generateAppKey() {
+    return "base64:" + crypto.randomBytes(32).toString("base64");
+}
+
+function readEnvAppKey(envPath) {
+    if (!fs.existsSync(envPath)) return "";
+    const content = fs.readFileSync(envPath, "utf8");
+    const match = content.match(/^\s*APP_KEY\s*=\s*(.*)\s*$/m);
+    if (!match) return "";
+    return match[1].trim().replace(/^["']|["']$/g, "");
+}
+
+function upsertEnvKey(envPath, key, value) {
+    let lines = fs.existsSync(envPath)
+        ? fs.readFileSync(envPath, "utf8").split(/\r?\n/)
+        : [];
+
+    const pattern = new RegExp(`^\\s*${key}\\s*=`);
+    let replaced = false;
+    lines = lines.map((line) => {
+        if (pattern.test(line)) {
+            replaced = true;
+            return `${key}="${value}"`;
+        }
+        return line;
+    });
+
+    if (!replaced) {
+        if (lines.length && lines[lines.length - 1] !== "") {
+            lines.push("");
+        }
+        lines.push(`${key}="${value}"`);
+    }
+
+    fs.writeFileSync(envPath, lines.join("\n").replace(/\n*$/, "\n"), "utf8");
+}
+
+function buildEnvPayload(appKey) {
+    const localEnv = loadLocalEnv(path.join(ROOT_DIR, ".env"));
+    if (appKey && !localEnv.APP_KEY) {
+        return Object.assign({}, localEnv, { APP_KEY: appKey });
+    }
+    return localEnv;
+}
+
+async function ensureAppKeyOnFirstDeploy(cfg, remoteInfo = null) {
+    const envPath = path.join(ROOT_DIR, ".env");
+    const localEnv = loadLocalEnv(envPath);
+
+    const existingKey =
+        String(remoteInfo?.APP_KEY || "").trim() ||
+        String(cfg.appKey || "").trim() ||
+        String(localEnv.APP_KEY || "").trim() ||
+        readEnvAppKey(envPath);
+
+    // Sudah terdaftar: langsung lewati tanpa prompt maupun overwrite
+    if (existingKey) {
+        if (!cfg.appKey) {
+            cfg.appKey = existingKey;
+            writeClaspConfig(cfg);
+        }
+        if (!localEnv.APP_KEY && !readEnvAppKey(envPath)) {
+            upsertEnvKey(envPath, "APP_KEY", existingKey);
+        }
+        return existingKey;
+    }
+
+    if (!process.stdin.isTTY || !process.stdout.isTTY) {
+        return "";
+    }
+
+    console.log("\n🔐 APP_KEY is not registered yet (used for CSRF token encryption/signing).");
+    const answer = await askQuestion("Generate a new APP_KEY and assign it to Script Properties now? [Y/n]: ");
+    const normalized = answer.toLowerCase();
+
+    if (normalized === "n" || normalized === "no") {
+        console.log("⏭️  Skipped APP_KEY generation.");
+        return "";
+    }
+
+    const newKey = generateAppKey();
+    upsertEnvKey(envPath, "APP_KEY", newKey);
+    cfg.appKey = newKey;
+    writeClaspConfig(cfg);
+    console.log("✅ Generated APP_KEY, saved to .env, and queued for Script Properties.");
+    return newKey;
+}
+
+async function generateAppKeyCommand() {
+    const hasClasp = fs.existsSync(CLASP_FILE);
+    const cfg = hasClasp ? readClaspConfig() : {};
+    const isForce = flags.includes("-f") || flags.includes("--force");
+    const envPath = path.join(ROOT_DIR, ".env");
+    const existing = String(cfg.appKey || "").trim() || readEnvAppKey(envPath);
+
+    if (existing && !isForce) {
+        console.log("ℹ️  APP_KEY is already configured. Pass --force to generate and overwrite with a new key.");
+        return;
+    }
+
+    const newKey = generateAppKey();
+    upsertEnvKey(envPath, "APP_KEY", newKey);
+
+    if (hasClasp) {
+        cfg.appKey = newKey;
+        writeClaspConfig(cfg);
+    }
+
+    console.log(`✅ Generated APP_KEY: ${newKey}`);
+    console.log("📄 Saved to .env" + (hasClasp ? " and .clasp.json." : "."));
+
+    if (hasClasp) {
+        const syncRes = tryClaspRun("setupWorkspace", {
+            env: buildEnvPayload(newKey),
+            migrate: false,
+            seed: false,
+            webAppUrl: cfg.webAppUrl || ""
+        });
+        if (syncRes && !syncRes.__gasException && syncRes.status) {
+            console.log("☁️  Synced APP_KEY to GAS Script Properties.");
+        } else {
+            console.log("👉 Run 'gas push' or 'gas deploy' to sync APP_KEY to GAS Script Properties.");
+        }
+    }
+}
+
+async function pushAndSyncGas() {
     const cfg = readClaspConfig();
     const forceFlag = flags.includes("-f") || flags.includes("--force") ? " -f" : "";
     const shouldSeed = flags.includes("--seed");
     const showSetup = flags.includes("--setup");
 
+    const appKey = await ensureAppKeyOnFirstDeploy(cfg, null);
+    const envWithKey = buildEnvPayload(appKey);
+
+    compileViews();
     runClaspCommand(`push${forceFlag}`);
     syncApiExecutableDeployment(cfg);
 
     const remoteRes = tryClaspRun("setupWorkspace", {
+        env: envWithKey,
         migrate: true,
         seed: shouldSeed,
         webAppUrl: cfg.webAppUrl || ""
@@ -1049,7 +1211,11 @@ async function deployGasWebApp(description) {
         if (!ready) process.exit(1);
     }
 
+    const appKey = await ensureAppKeyOnFirstDeploy(cfg, null);
+    const envWithKey = buildEnvPayload(appKey);
+
     console.log("📦 Pushing latest code to Google Apps Script...");
+    compileViews();
     runClaspCommand("push -f");
 
     const existing = resolveWebAppDeployment(cfg);
@@ -1087,7 +1253,12 @@ async function deployGasWebApp(description) {
 
     const bootRes = tryClaspRun(
         "setupWorkspace",
-        { webAppUrl, migrate: shouldMigrate, seed: shouldSeed },
+        {
+            webAppUrl,
+            env: envWithKey,
+            migrate: shouldMigrate,
+            seed: shouldSeed
+        },
         shouldMigrate || shouldSeed
     );
 
@@ -1217,37 +1388,77 @@ function createMigration(rawName) {
     writeSrcFile(`database/migrations/${filename}`, body);
 }
 
-function createController(rawName, ctrlFlags = []) {
-    const className = toPascalCase(rawName);
-    const baseEntity = className.replace(/Controller$/, "") || className;
-    const tableName = pluralizeSnake(toSnakeCase(baseEntity));
-    const isPlain = ctrlFlags.includes("-p") || ctrlFlags.includes("--plain");
+function createController(rawName, modeFlag) {
+    const className = toPascalCase(rawName).endsWith("Controller")
+        ? toPascalCase(rawName)
+        : `${toPascalCase(rawName)}Controller`;
 
-    const content = isPlain
-        ? `var ${className} = {
-    index: function (ctx) {
-        return { status: true, data: [] };
+    const baseName = className.replace(/Controller$/, "");
+    const snakeBase = toSnakeCase(baseName);
+    const sheetName = pluralizeSnake(snakeBase);
+    const viewName = snakeBase;
+    const mode = String(modeFlag || "--web").toLowerCase();
+
+    let innerBody = "";
+
+    if (mode === "--api" || mode === "--resource" || mode === "-r") {
+        innerBody = `                    sheet: "${sheetName}",
+                    with: [],
+
+                    // Lifecycle hooks: beforeStore, afterStore, beforeUpdate, afterUpdate, beforeDestroy, afterDestroy
+                    // beforeStore: function (ctx) {
+                    //     return { status: true };
+                    // },
+
+                    // Override resource methods: index, store, update, destroy, restore, forceDelete
+                    // index: function (ctx) {
+                    //     return this.superIndex(ctx);
+                    // }`;
+    } else if (mode === "--hybrid") {
+        innerBody = `                    sheet: "${sheetName}",
+                    with: [],
+
+                    index: function (ctx) {
+                        var res = this.superIndex(ctx);
+                        if (ctx.wantsJson()) return res;
+
+                        return view("${viewName}.index", {
+                            items: res.data || [],
+                            meta: res.meta || null
+                        });
+                    },
+
+                    show: function (ctx) {
+                        var id = ctx.routeParams.id || ctx.params.id;
+                        var res = read(this.sheet, { id: id }, 1, 1);
+                        var item = (res.data && res.data[0]) ? res.data[0] : null;
+
+                        if (!item) {
+                            return failResponse("${baseName} not found.", 404);
+                        }
+
+                        return this.respond(ctx, "${viewName}.show", { item: item });
+                    }`;
+    } else {
+        innerBody = `                    index: function (ctx) {
+                        return view("${viewName}", {
+                            title: "${baseName}"
+                        });
+                    }
+
+                    // Example: otomatis merender view di Web dan JSON di API
+                    // show: function (ctx) {
+                    //     return this.respond(ctx, "${viewName}.show", { id: ctx.routeParams.id });
+                    // }`;
     }
-};
-`
-        : `var ${className} = (function () {
+
+    const content = `var ${className} = (function () {
     var _instance;
     return new Proxy({}, {
         get: function (_, prop) {
             if (!_instance) {
                 _instance = BaseController.init({
-                    sheet: "${tableName}",
-                    with: [],
-
-                    // Optional lifecycle hooks (beforeStore, afterStore, beforeUpdate, afterUpdate, beforeDestroy, afterDestroy):
-                    // beforeStore: function (ctx) {
-                    //     return { status: true };
-                    // },
-                    //
-                    // Or override resource methods (index, store, update, destroy, restore, forceDelete):
-                    // store: function (ctx) {
-                    //     return this.superStore(ctx);
-                    // }
+${innerBody}
                 });
             }
             var val = _instance[prop];
@@ -1258,12 +1469,6 @@ function createController(rawName, ctrlFlags = []) {
 `;
 
     writeSrcFile(`app/Controllers/${className}.js`, content);
-
-    if (isPlain) {
-        console.log(`👉 Register in src/routes/api.js -> Route.get("${toSnakeCase(baseEntity)}", "${className}@index");`);
-    } else {
-        console.log(`👉 Register in src/routes/api.js -> Route.resource("${tableName}", "${className}");`);
-    }
 }
 
 function createSeeder(rawName) {
@@ -1287,6 +1492,61 @@ function createSeeder(rawName) {
 });
 `;
     writeSrcFile(`database/seeders/${entity}Seeder.js`, content);
+}
+
+function createView(rawName) {
+    const cleanRel = String(rawName || "")
+        .trim()
+        .replace(/^\/+|\/+$/g, "")
+        .replace(/\.gas\.js$/i, "")
+        .replace(/\./g, "/");
+
+    const viewTitle = toPascalCase(cleanRel.split("/").pop());
+    const content = `@extends('layouts.app')
+
+@section('title', '${viewTitle}')
+
+@section('content')
+    <h1>${viewTitle}</h1>
+@endsection
+`;
+    writeSrcFile(`resources/views/${cleanRel}.gas.js`, content);
+}
+
+function compileViews() {
+    const viewsRoot = path.join(SRC_DIR, "resources", "views");
+    const outFile = path.join(SRC_DIR, "core", "Core_Views_Compiled.js");
+    const lines = [
+        "// AUTO-GENERATED BY `gas push` / `gas view:compile` — DO NOT EDIT MANUALLY",
+        "(function () {"
+    ];
+    let compiledCount = 0;
+
+    if (fs.existsSync(viewsRoot)) {
+        function walk(dir) {
+            const entries = fs.readdirSync(dir, { withFileTypes: true })
+                .sort((a, b) => a.name.localeCompare(b.name));
+
+            for (const entry of entries) {
+                const fullPath = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                    walk(fullPath);
+                } else if (entry.isFile() && /\.gas\.js$/i.test(entry.name)) {
+                    const rel = path.relative(viewsRoot, fullPath).replace(/\\/g, "/");
+                    const viewName = rel.replace(/\.gas\.js$/i, "").replace(/\//g, ".");
+                    const html = fs.readFileSync(fullPath, "utf8");
+                    lines.push(`    View.register(${JSON.stringify(viewName)}, ${JSON.stringify(html)});`);
+                    compiledCount++;
+                }
+            }
+        }
+        walk(viewsRoot);
+    }
+
+    lines.push("})();");
+    lines.push("");
+    fs.writeFileSync(outFile, lines.join("\n"), "utf8");
+    console.log(`✅ Compiled ${compiledCount} view(s) -> src/core/Core_Views_Compiled.js`);
 }
 
 function listRoutes() {
@@ -1366,29 +1626,107 @@ function listRoutes() {
     console.log(`\nTotal routes: ${routes.length}\n`);
 }
 
+function listAllFilesInGitTree(ref) {
+    const res = spawnSync("git", ["ls-tree", "-r", "--name-only", ref], {
+        cwd: ROOT_DIR,
+        encoding: "utf8"
+    });
+    if (res.status !== 0) return [];
+    return String(res.stdout || "")
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+}
+
+function listLocalFilesRecursive(relDir) {
+    const absDir = path.join(ROOT_DIR, relDir);
+    if (!fs.existsSync(absDir) || !fs.statSync(absDir).isDirectory()) return [];
+    const results = [];
+
+    function walk(dir) {
+        const entries = fs.readdirSync(dir, { withFileTypes: true });
+        for (const entry of entries) {
+            const fullPath = path.join(dir, entry.name);
+            if (entry.isDirectory()) {
+                walk(fullPath);
+            } else if (entry.isFile()) {
+                results.push(path.relative(ROOT_DIR, fullPath).replace(/\\/g, "/"));
+            }
+        }
+    }
+
+    walk(absDir);
+    return results;
+}
+
+function checkoutFilesFromRef(ref, fileList) {
+    const chunkSize = 50;
+    for (let i = 0; i < fileList.length; i += chunkSize) {
+        const batch = fileList.slice(i, i + chunkSize);
+        const res = spawnSync("git", ["checkout", ref, "--", ...batch], {
+            cwd: ROOT_DIR,
+            stdio: "inherit"
+        });
+        if (res.status !== 0) {
+            process.exit(res.status || 1);
+        }
+    }
+}
+
+function syncClaspPushOrderAfterUpdate() {
+    if (!fs.existsSync(CLASP_FILE)) return;
+    try {
+        const cfg = JSON.parse(fs.readFileSync(CLASP_FILE, "utf8"));
+        const existingOrder = Array.isArray(cfg.filePushOrder) ? cfg.filePushOrder : [];
+        const mergedOrder = Array.from(new Set([...DEFAULT_FILE_PUSH_ORDER, ...existingOrder]));
+
+        if (JSON.stringify(existingOrder) !== JSON.stringify(mergedOrder)) {
+            cfg.filePushOrder = mergedOrder;
+            writeClaspConfig(cfg);
+            console.log("🔄 Synced 'filePushOrder' in .clasp.json.");
+        }
+    } catch (_) { }
+}
+
 function updateFrameworkFromRemote() {
     const remoteName = getFlagValue("--remote") || "framework";
     const branch = getFlagValue("--branch") || "main";
     const repoUrl = getFlagValue("--repo") || "https://github.com/aqshalzuhdi/asal-gas.git";
     const dryRun = flags.includes("--dry-run");
+    const isReexec = flags.includes("--reexec");
 
-    const protectedPaths = [
-        "src/routes/api.js",
-        "src/app/Controllers",
-        "src/database/migrations",
-        "src/database/seeders",
+    // Folder & file milik project user (tidak pernah ditimpa jika sudah ada)
+    const userOwnedPrefixes = [
+        "src/app/",
+        "src/routes/",
+        "src/resources/",
+        "src/database/",
+        "local/storage/",
+        ".github/",
+        ".vscode/"
+    ];
+
+    const userOwnedFiles = new Set([
+        ".env",
         ".clasp.json",
         "creds.json",
         ".clasprc.json",
-        "local/storage/db.json"
-    ];
+        "README.md",
+        "package-lock.json"
+    ]);
 
-    const frameworkTargets = [
-        "gas",
+    // Direktori murni milik framework (file usang di dalamnya otomatis dibersihkan)
+    const managedFrameworkDirs = [
         "src/core",
         "src/middleware",
-        "src/config/config.js"
+        "src/tools",
+        "local/runtime",
+        "docs"
     ];
+
+    const generatedCoreFiles = new Set([
+        "src/core/Core_Views_Compiled.js"
+    ]);
 
     const remotesRaw = execSync("git remote", { cwd: ROOT_DIR, encoding: "utf8" });
     const remotes = remotesRaw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
@@ -1396,48 +1734,93 @@ function updateFrameworkFromRemote() {
     if (!remotes.includes(remoteName)) {
         console.log(`➕ Adding remote '${remoteName}' -> ${repoUrl}`);
         execSync(`git remote add ${remoteName} ${repoUrl}`, { cwd: ROOT_DIR, stdio: "inherit" });
+    } else if (getFlagValue("--repo")) {
+        execSync(`git remote set-url ${remoteName} ${repoUrl}`, { cwd: ROOT_DIR, stdio: "inherit" });
     }
 
-    console.log(`🔄 Fetching latest changes from ${remoteName}/${branch}...`);
-    execSync(`git fetch ${remoteName} ${branch}`, { cwd: ROOT_DIR, stdio: "inherit" });
+    if (!isReexec) {
+        console.log(`🔄 Fetching latest changes from ${remoteName}/${branch}...`);
+        execSync(`git fetch --tags ${remoteName} ${branch}`, { cwd: ROOT_DIR, stdio: "inherit" });
+    }
 
     const sourceRef = `${remoteName}/${branch}`;
-    const existingTargets = frameworkTargets.filter((target) => {
-        const check = spawnSync("git", ["cat-file", "-e", `${sourceRef}:${target}`], {
-            cwd: ROOT_DIR,
-            stdio: "ignore"
-        });
-        return check.status === 0;
-    });
+    const allRemoteFiles = listAllFilesInGitTree(sourceRef);
 
-    if (existingTargets.length === 0) {
-        console.error(`❌ No framework files found at ${sourceRef}.`);
+    if (allRemoteFiles.length === 0) {
+        console.error(`❌ No files found at ${sourceRef}.`);
         process.exit(1);
     }
 
-    console.log("🛡️  Protected project files (untouched):");
-    protectedPaths.forEach((p) => console.log(`   - ${p}`));
+    const isProtectedPath = (relPath) => {
+        if (userOwnedFiles.has(relPath)) return true;
+        return userOwnedPrefixes.some((prefix) => relPath.startsWith(prefix));
+    };
 
-    console.log("📦 Updating framework files:");
-    existingTargets.forEach((t) => console.log(`   - ${t}`));
+    const filesToSync = allRemoteFiles.filter((relPath) => !isProtectedPath(relPath));
+
+    if (!isReexec) {
+        console.log("🛡️  Protected project paths (untouched):");
+        [...userOwnedPrefixes, ...Array.from(userOwnedFiles)].forEach((p) => console.log(`   - ${p}`));
+        console.log(`📦 Discovered ${filesToSync.length} framework file(s) from ${sourceRef}.`);
+    }
 
     if (dryRun) {
+        filesToSync.forEach((f) => console.log(`   - ${f}`));
         console.log("\nℹ️  Dry run selesai. Tidak ada file yang diubah.");
         return;
     }
 
-    for (const target of existingTargets) {
-        execSync(`git checkout ${sourceRef} -- "${target}"`, { cwd: ROOT_DIR, stdio: "inherit" });
-    }
-
-    // Pastikan file khusus project tidak ikut terbawa bila ada di dalam folder target
-    for (const prot of protectedPaths) {
-        if (fs.existsSync(path.join(ROOT_DIR, prot))) {
-            spawnSync("git", ["checkout", "--", prot], { cwd: ROOT_DIR, stdio: "ignore" });
+    // 1. Update CLI + local/runtime terlebih dahulu lalu re-exec agar versi terbaru yang mengeksekusi sisa proses
+    if (!isReexec) {
+        const bootstrapFiles = filesToSync.filter(
+            (f) => f === "gas" || f === "gas.cmd" || f.startsWith("local/runtime/")
+        );
+        if (bootstrapFiles.length > 0) {
+            checkoutFilesFromRef(sourceRef, bootstrapFiles);
+            const forwardedArgs = rawArgs.filter((a) => a !== "--reexec");
+            const reexecRes = spawnSync(
+                process.execPath,
+                [__filename, "framework:update", "--reexec", ...forwardedArgs],
+                { cwd: ROOT_DIR, stdio: "inherit" }
+            );
+            process.exit(reexecRes.status || 0);
         }
     }
 
-    console.log("\n✅ Framework files updated. Review 'git status' & 'git diff', then commit changes.");
+    // 2. Bersihkan file usang di direktori framework yang sudah dihapus di versi terbaru
+    const remoteFileSet = new Set(allRemoteFiles);
+    for (const dirTarget of managedFrameworkDirs) {
+        const localFiles = listLocalFilesRecursive(dirTarget);
+        for (const localFile of localFiles) {
+            if (generatedCoreFiles.has(localFile)) continue;
+            if (!remoteFileSet.has(localFile)) {
+                fs.rmSync(path.join(ROOT_DIR, localFile), { force: true });
+                console.log(`🗑️  Removed obsolete file: ${localFile}`);
+            }
+        }
+    }
+
+    // 3. Tarik semua file framework (termasuk file/folder baru apapun di versi mendatang)
+    checkoutFilesFromRef(sourceRef, filesToSync);
+
+    // 4. Scaffold file wajib baru jika project berasal dari v1.0.0 dan belum memilikinya
+    const webRouteFile = path.join(SRC_DIR, "routes", "web.js");
+    if (!fs.existsSync(webRouteFile)) {
+        writeSrcFile(
+            "routes/web.js",
+            `function registerWebRoutes() {\n    Route.get("/", "HomeController@index");\n}\n`
+        );
+    }
+
+    // 5. Sinkronkan filePushOrder di .clasp.json, manifest scopes, dan compile views
+    syncClaspPushOrderAfterUpdate();
+    if (ensureManifestScopes()) {
+        console.log("🔄 Updated OAuth scopes & executionApi in src/appsscript.json.");
+    }
+    compileViews();
+
+    console.log("\n✅ Framework files updated to latest version.");
+    console.log("👉 Run 'npm install' (if package.json changed), review 'git status' & 'git diff', then commit.");
 }
 
 (async function main() {
@@ -1459,9 +1842,13 @@ function updateFrameworkFromRemote() {
             break;
         }
 
+        case "key:generate":
+            await generateAppKeyCommand();
+            break;
+
         case "push":
         case "clasp:push":
-            pushAndSyncGas();
+            await pushAndSyncGas();
             break;
 
         case "pull":
@@ -1485,14 +1872,15 @@ function updateFrameworkFromRemote() {
 
         case "make:module": {
             if (!arg1) {
-                console.error("Usage: gas make:module Project [-r|--plain]");
+                console.error("Usage: gas make:module Project [--api|--hybrid|--web]");
                 process.exit(1);
             }
             const entity = toPascalCase(arg1).replace(/(Controller|Seeder)$/, "");
             const tablePascal = toPascalCase(pluralizeSnake(toSnakeCase(entity)));
+            const modeFlag = resolveControllerMode("--api");
             createMigration(`Create${tablePascal}Table`);
             createSeeder(entity);
-            createController(`${entity}Controller`, flags);
+            createController(`${entity}Controller`, modeFlag);
             break;
         }
 
@@ -1504,13 +1892,15 @@ function updateFrameworkFromRemote() {
             createMigration(arg1);
             break;
 
-        case "make:controller":
+        case "make:controller": {
             if (!arg1) {
-                console.error("Usage: gas make:controller CompanyController [-r|--plain]");
+                console.error("Usage: gas make:controller HomeController [--web|--api|--hybrid]");
                 process.exit(1);
             }
-            createController(arg1, flags);
+            const modeFlag = resolveControllerMode("--web");
+            createController(arg1, modeFlag);
             break;
+        }
 
         case "make:seeder":
             if (!arg1) {
@@ -1518,6 +1908,18 @@ function updateFrameworkFromRemote() {
                 process.exit(1);
             }
             createSeeder(arg1);
+            break;
+
+        case "make:view":
+            if (!arg1) {
+                console.error("Usage: gas make:view home  (or users/create)");
+                process.exit(1);
+            }
+            createView(arg1);
+            break;
+
+        case "view:compile":
+            compileViews();
             break;
 
         case "db:reindex": {
@@ -1593,7 +1995,12 @@ function updateFrameworkFromRemote() {
 
             const res = tryClaspRun(
                 "setupWorkspace",
-                { migrate: true, seed: shouldSeed, webAppUrl: cfg.webAppUrl || "" },
+                {
+                    env: loadLocalEnv(path.join(ROOT_DIR, ".env")),
+                    migrate: true,
+                    seed: shouldSeed,
+                    webAppUrl: cfg.webAppUrl || ""
+                },
                 true
             );
 
@@ -1676,17 +2083,20 @@ Asal-GAS CLI:
   gas init [Title] [--id <ScriptId>] [-f]                  # Create a new GAS project (or link ID) & setup .clasp.json
   gas login                                                # Authenticate Google account via clasp
   gas creds [-f|--force]                                   # Setup creds.json & authenticate clasp for remote execution
-  gas push [-f|--force] [--seed] [--setup]                 # Push src/ to GAS + private OAuth sync (MYSELF)
+  gas key:generate [-f|--force]                            # Generate APP_KEY in .env/.clasp.json & sync to Script Properties
+  gas push [-f|--force] [--seed] [--setup]                 # Compile views, prompt APP_KEY (first run), push & sync GAS
   gas pull                                                 # Pull remote source code from GAS into src/
   gas status                                               # Check local vs remote file status
   gas open                                                 # Open project in Google Apps Script Web Editor
-  gas deploy [Description] [--migrate] [--seed] [--setup]  # Push, deploy Web App & optionally run remote migrate/seed
-  gas framework:update [--dry-run] [--remote <name>]       # Sync core & CLI files from asal-gas without touching project files
+  gas deploy [Description] [--migrate] [--seed] [--setup]  # Compile views, prompt APP_KEY (first run), push & deploy Web App
+  gas framework:update [--dry-run] [--remote <name>]       # Sync core, runtime & CLI files without touching project files
 
-  gas make:module <Entity> [-r|--plain]                    # Generate Migration + Seeder + Controller
+  gas make:module <Entity> [--api|--hybrid|--web]          # Generate Migration + Seeder + Controller
   gas make:migration <Name>                                # Create migration in src/database/migrations/
-  gas make:controller <Name> [-r|--plain]                  # Create controller in src/app/Controllers/<Name>.js
+  gas make:controller <Name> [--web|--api|--hybrid]        # Create Web, API Resource, or Hybrid controller
   gas make:seeder <Name>                                   # Create seeder in src/database/seeders/
+  gas make:view <Name>                                     # Create Blade-lite .gas.js view in src/resources/views/
+  gas view:compile                                         # Compile src/resources/views/**/*.gas.js for GAS push
 
   gas migrate [--seed] [--no-count]                        # Run pending migrations locally
   gas migrate:fresh [--seed] [--no-count]                  # Reset local db.json & re-run all migrations
@@ -1700,7 +2110,7 @@ Asal-GAS CLI:
   gas db:seed:remote [Seeder] [--no-count]                 # Run DatabaseSeeder (or specific seeder) on remote GAS
   gas db:reindex                                           # Rebuild local schema metadata and row indexes
 
-  gas route:list [Filter] [--method <HTTP>]                # List registered API routes and middlewares
+  gas route:list [Filter] [--method <HTTP>]                # List registered Web & API routes and middlewares
 `);
     }
 })();

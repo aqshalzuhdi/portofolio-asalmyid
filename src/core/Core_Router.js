@@ -1,19 +1,92 @@
 var Route = (function () {
     var _routes = {};
+    var _namedRoutes = {};
     var _middlewareStack = [];
+    var _prefixStack = [];
     var _booted = false;
+
+    var _currentRouteLayer = null;
+
+    function getAppMode() {
+        if (typeof CONFIG !== "undefined") {
+            if (CONFIG.APP_MODE) return String(CONFIG.APP_MODE).trim().toLowerCase();
+            if (typeof CONFIG.getOptional === "function") {
+                return String(CONFIG.getOptional("APP_MODE", "web") || "web").trim().toLowerCase();
+            }
+        }
+        return "web";
+    }
+
+    function getApiPrefix() {
+        if (typeof CONFIG !== "undefined") {
+            if (CONFIG.API_PREFIX !== undefined) {
+                return String(CONFIG.API_PREFIX || "").trim().replace(/^\/+|\/+$/g, "");
+            }
+            if (typeof CONFIG.getOptional === "function") {
+                var raw = String(CONFIG.getOptional("API_PREFIX", "api") || "").trim().replace(/^\/+|\/+$/g, "");
+                var lower = raw.toLowerCase();
+                if (lower === "true" || lower === "1") return "api";
+                return (lower === "none" || lower === "false" || lower === "0" || raw === "-") ? "" : raw;
+            }
+        }
+        return "api";
+    }
+
+    function runApiLayer(fn) {
+        if (typeof fn !== "function") return;
+        var apiPrefix = getApiPrefix();
+        _currentRouteLayer = "api";
+        try {
+            if (apiPrefix) {
+                Route.prefix(apiPrefix, fn);
+            } else {
+                fn();
+            }
+        } finally {
+            _currentRouteLayer = null;
+        }
+    }
 
     function boot() {
         if (_booted) return;
         _booted = true;
-        if (typeof registerRoutes === "function") {
-            registerRoutes();
+
+        if (getAppMode() === "web" && typeof registerWebRoutes === "function") {
+            _currentRouteLayer = "web";
+            try {
+                registerWebRoutes();
+            } finally {
+                _currentRouteLayer = null;
+            }
         }
+
+        runApiLayer(typeof registerApiRoutes === "function" ? registerApiRoutes : null);
+        runApiLayer(typeof registerRoutes === "function" ? registerRoutes : null);
     }
 
     function normalizeRoutePath(rawPath) {
         if (rawPath === undefined || rawPath === null) return "";
         return String(rawPath).trim().replace(/^\/+|\/+$/g, "");
+    }
+
+    function currentPrefix() {
+        var parts = [];
+        for (var i = 0; i < _prefixStack.length; i++) {
+            var seg = normalizeRoutePath(_prefixStack[i]);
+            if (seg) parts.push(seg);
+        }
+        return parts.join("/");
+    }
+
+    function applyPrefix(routeName) {
+        var clean = normalizeRoutePath(routeName);
+        var prefix = currentPrefix();
+        if (!prefix) return clean;
+        if (!clean) return prefix;
+        if (clean === prefix || clean.indexOf(prefix + "/") === 0) {
+            return clean;
+        }
+        return prefix + "/" + clean;
     }
 
     function currentMiddlewares() {
@@ -69,82 +142,121 @@ var Route = (function () {
         return null;
     }
 
+    function buildFluentBuilder(entryRefs) {
+        return {
+            name: function (routeAlias) {
+                var alias = String(routeAlias || "").trim();
+                if (alias && entryRefs.length > 0) {
+                    _namedRoutes[alias] = entryRefs[0].path;
+                    for (var i = 0; i < entryRefs.length; i++) {
+                        entryRefs[i].entry.name = alias;
+                    }
+                }
+                return this;
+            },
+            middleware: function (mwNames) {
+                var list = Array.isArray(mwNames) ? mwNames : [mwNames];
+                for (var i = 0; i < entryRefs.length; i++) {
+                    var target = entryRefs[i].entry;
+                    for (var j = 0; j < list.length; j++) {
+                        if (target.middlewares.indexOf(list[j]) === -1) {
+                            target.middlewares.push(list[j]);
+                        }
+                    }
+                }
+                return this;
+            }
+        };
+    }
+
     function register(methods, routeName, handlerSpec, options) {
-        var cleanRoute = normalizeRoutePath(routeName);
+        var cleanRoute = applyPrefix(routeName);
+        var appMode = getAppMode();
+        var opts = Object.assign({}, options || {});
+
+        if ((_currentRouteLayer === "web" || opts.web === true) && appMode !== "web") {
+            return buildFluentBuilder([]);
+        }
+
         if (!_routes[cleanRoute]) {
             _routes[cleanRoute] = [];
         }
 
-        var opts = options || {};
+        var apiPrefix = getApiPrefix();
+        if (
+            _currentRouteLayer === "api" ||
+            appMode !== "web" ||
+            (apiPrefix && (cleanRoute === apiPrefix || cleanRoute.indexOf(apiPrefix + "/") === 0))
+        ) {
+            opts._isApi = true;
+        } else if (_currentRouteLayer === "web" || opts.web === true) {
+            opts._isWeb = true;
+        }
+
         var normalizedMethods = [];
         for (var i = 0; i < methods.length; i++) {
             normalizedMethods.push(String(methods[i]).toUpperCase());
         }
 
-        _routes[cleanRoute].push({
-            methods: normalizedMethods,
-            action: opts.action || null,
-            middlewares: currentMiddlewares(),
-            handlerSpec: handlerSpec,
-            options: opts
+        var hasMutatingMethod = normalizedMethods.some(function (m) {
+            return m !== "GET" && m !== "HEAD" && m !== "OPTIONS";
         });
 
-        return Route;
+        var routeMiddlewares = currentMiddlewares();
+        if (opts._isWeb && hasMutatingMethod && !opts.withoutCsrf && routeMiddlewares.indexOf("csrf") === -1) {
+            routeMiddlewares.unshift("csrf");
+        }
+
+        var entryObj = {
+            methods: normalizedMethods,
+            action: opts.action || null,
+            name: opts.name || null,
+            middlewares: routeMiddlewares,
+            handlerSpec: handlerSpec,
+            options: opts
+        };
+
+        if (opts.name) {
+            _namedRoutes[String(opts.name).trim()] = cleanRoute;
+        }
+
+        _routes[cleanRoute].push(entryObj);
+        return buildFluentBuilder([{ path: cleanRoute, entry: entryObj }]);
     }
 
-    function matchDynamicRoute(normalizedRoute) {
-        if (!normalizedRoute) return null;
+    function resolveApiIndexEntries(normalizedRoute) {
+        var apiPrefix = getApiPrefix();
+        var isIndexRequest = (
+            normalizedRoute === "" ||
+            normalizedRoute === "index" ||
+            (apiPrefix !== "" && (normalizedRoute === apiPrefix || normalizedRoute === apiPrefix + "/index"))
+        );
 
-        var incomingParts = normalizedRoute.split("/");
-        var routeKeys = Object.keys(_routes);
-        var bestMatch = null;
-        var bestStaticScore = -1;
+        if (!isIndexRequest) {
+            return null;
+        }
 
-        for (var i = 0; i < routeKeys.length; i++) {
-            var pattern = routeKeys[i];
-            if (pattern.indexOf(":") === -1 && pattern.indexOf("{") === -1) {
-                continue;
+        var candidates = [];
+        if (normalizedRoute === "index" || (apiPrefix !== "" && normalizedRoute === apiPrefix + "/index")) {
+            if (apiPrefix !== "") {
+                candidates.push(apiPrefix + "/index", apiPrefix);
             }
-
-            var patternParts = pattern.split("/");
-            if (patternParts.length !== incomingParts.length) {
-                continue;
+            candidates.push("index", "");
+        } else {
+            if (apiPrefix !== "") {
+                candidates.push(apiPrefix, apiPrefix + "/index");
             }
+            candidates.push("", "index");
+        }
 
-            var extractedParams = {};
-            var isMatch = true;
-            var staticScore = 0;
-
-            for (var s = 0; s < patternParts.length; s++) {
-                var pSeg = patternParts[s];
-                var iSeg = incomingParts[s];
-
-                if (pSeg.charAt(0) === ":" && pSeg.length > 1) {
-                    extractedParams[pSeg.substring(1)] = iSeg;
-                } else if (
-                    pSeg.charAt(0) === "{" &&
-                    pSeg.charAt(pSeg.length - 1) === "}" &&
-                    pSeg.length > 2
-                ) {
-                    extractedParams[pSeg.substring(1, pSeg.length - 1)] = iSeg;
-                } else if (pSeg === iSeg) {
-                    staticScore++;
-                } else {
-                    isMatch = false;
-                    break;
-                }
-            }
-
-            if (isMatch && staticScore > bestStaticScore) {
-                bestStaticScore = staticScore;
-                bestMatch = {
-                    entries: _routes[pattern] || [],
-                    routeParams: extractedParams
-                };
+        for (var i = 0; i < candidates.length; i++) {
+            var key = candidates[i];
+            if (_routes[key] && _routes[key].length > 0) {
+                return _routes[key];
             }
         }
 
-        return bestMatch;
+        return null;
     }
 
     function resolveResourceAbilities(opts) {
@@ -186,6 +298,16 @@ var Route = (function () {
     }
 
     return {
+        prefix: function (prefixStr, callback) {
+            _prefixStack.push(prefixStr);
+            try {
+                callback();
+            } finally {
+                _prefixStack.pop();
+            }
+            return Route;
+        },
+
         middleware: function (middlewareNames, callback) {
             var list = Array.isArray(middlewareNames) ? middlewareNames : [middlewareNames];
             _middlewareStack.push(list);
@@ -193,6 +315,23 @@ var Route = (function () {
                 callback();
             } finally {
                 _middlewareStack.pop();
+            }
+            return Route;
+        },
+
+        group: function (options, callback) {
+            var opts = options || {};
+            var hasPrefix = opts.prefix !== undefined && opts.prefix !== null && String(opts.prefix).trim() !== "";
+            var hasMw = opts.middleware !== undefined && opts.middleware !== null;
+
+            if (hasPrefix) _prefixStack.push(opts.prefix);
+            if (hasMw) _middlewareStack.push(Array.isArray(opts.middleware) ? opts.middleware : [opts.middleware]);
+
+            try {
+                callback();
+            } finally {
+                if (hasMw) _middlewareStack.pop();
+                if (hasPrefix) _prefixStack.pop();
             }
             return Route;
         },
@@ -221,9 +360,16 @@ var Route = (function () {
             return register(methods, routeName, handlerSpec, options);
         },
 
+        view: function (routeName, viewName, viewData, options) {
+            var opts = Object.assign({}, options || {}, { web: true });
+            return register(["GET"], routeName, function () {
+                return view(viewName, viewData || {});
+            }, opts);
+        },
+
         resource: function (routeName, controller, options) {
             var ctrl = controller;
-            var opts = options || {};
+            var opts = Object.assign({}, options || {}, { _isResource: true, _isApi: true });
 
             if (
                 ctrl &&
@@ -231,7 +377,7 @@ var Route = (function () {
                 typeof ctrl.index !== "function" &&
                 typeof ctrl.store !== "function"
             ) {
-                opts = ctrl;
+                opts = Object.assign({}, ctrl, { _isResource: true, _isApi: true });
                 ctrl = null;
             }
 
@@ -300,24 +446,73 @@ var Route = (function () {
             return Route;
         },
 
+        resolveName: function (name) {
+            boot();
+            return _namedRoutes[String(name || "").trim()] || null;
+        },
+
         resolve: function (routeName, method, action) {
             boot();
 
             var normalizedRoute = normalizeRoutePath(routeName);
             var routeParams = {};
-            var entries = _routes[normalizedRoute] || (normalizedRoute === "" ? _routes["/"] : null);
+            var entries = null;
+
+            if (getAppMode() !== "web") {
+                entries = resolveApiIndexEntries(normalizedRoute);
+            }
 
             if (!entries) {
-                var dynamicMatch = matchDynamicRoute(normalizedRoute);
-                if (dynamicMatch) {
-                    entries = dynamicMatch.entries;
-                    routeParams = dynamicMatch.routeParams;
+                entries = _routes[normalizedRoute] || (normalizedRoute === "" ? _routes["/"] : null);
+            }
+
+            if (!entries && normalizedRoute !== "") {
+                var actualSegs = normalizedRoute.split("/");
+                var patternKeys = Object.keys(_routes);
+
+                for (var pk = 0; pk < patternKeys.length; pk++) {
+                    var patternKey = patternKeys[pk];
+                    if (patternKey.indexOf(":") === -1) continue;
+
+                    var patternSegs = patternKey.split("/");
+                    if (patternSegs.length !== actualSegs.length) continue;
+
+                    var extracted = {};
+                    var isSegMatch = true;
+
+                    for (var s = 0; s < patternSegs.length; s++) {
+                        var pSeg = patternSegs[s];
+                        var aSeg = actualSegs[s];
+
+                        if (pSeg.charAt(0) === ":") {
+                            var paramName = pSeg.slice(1);
+                            try {
+                                extracted[paramName] = decodeURIComponent(aSeg);
+                            } catch (_) {
+                                extracted[paramName] = aSeg;
+                            }
+                        } else if (pSeg !== aSeg) {
+                            isSegMatch = false;
+                            break;
+                        }
+                    }
+
+                    if (isSegMatch) {
+                        entries = _routes[patternKey];
+                        routeParams = extracted;
+                        break;
+                    }
                 }
             }
 
             entries = Array.isArray(entries) ? entries : [];
 
+            if (entries.length === 0) {
+                return { statusCode: 404, message: "404 Not Found: /" + normalizedRoute };
+            }
+
             var validEntries = [];
+            var brokenSpecs = [];
             for (var v = 0; v < entries.length; v++) {
                 var resolvedFn = resolveHandler(entries[v].handlerSpec);
                 if (resolvedFn) {
@@ -329,11 +524,21 @@ var Route = (function () {
                         routeParams: routeParams,
                         handler: resolvedFn
                     });
+                } else {
+                    brokenSpecs.push(
+                        typeof entries[v].handlerSpec === "string"
+                            ? entries[v].handlerSpec
+                            : JSON.stringify(entries[v].handlerSpec)
+                    );
                 }
             }
 
             if (validEntries.length === 0) {
-                return { statusCode: 404, message: "404 Not Found" };
+                var handlerErr = new Error(
+                    "Route handler could not be resolved for '/" + normalizedRoute + "': " + brokenSpecs.join(", ")
+                );
+                handlerErr.statusCode = 500;
+                throw handlerErr;
             }
 
             var allowedMethodsMap = {};
@@ -387,7 +592,12 @@ var Route = (function () {
                 };
             }
 
-            return { statusCode: 200, route: matchedEntry };
+            return {
+                statusCode: 200,
+                route: Object.assign({}, matchedEntry, {
+                    routeParams: routeParams
+                })
+            };
         },
 
         list: function () {
@@ -444,6 +654,78 @@ var Route = (function () {
         }
     };
 })();
+
+function url(rawPath, queryParams) {
+    var cleanPath = String(rawPath || "").trim().replace(/^\/+|\/+$/g, "");
+    var baseUrl = "";
+
+    try {
+        if (typeof CONFIG !== "undefined" && CONFIG.BASE_URL) {
+            baseUrl = String(CONFIG.BASE_URL).replace(/\/+$/g, "");
+        }
+    } catch (_) { }
+
+    var paramsList = [];
+    if (queryParams && typeof queryParams === "object") {
+        Object.keys(queryParams).forEach(function (k) {
+            if (queryParams[k] !== undefined && queryParams[k] !== null) {
+                paramsList.push(encodeURIComponent(k) + "=" + encodeURIComponent(String(queryParams[k])));
+            }
+        });
+    }
+
+    var isGasExec = /\/(exec|dev)$/i.test(baseUrl);
+    if (isGasExec) {
+        if (cleanPath !== "") {
+            paramsList.unshift("route=" + encodeURIComponent(cleanPath));
+        }
+        return baseUrl + (paramsList.length > 0 ? "?" + paramsList.join("&") : "");
+    }
+
+    var pathPart = cleanPath === "" ? "/" : "/" + cleanPath;
+    return baseUrl + pathPart + (paramsList.length > 0 ? "?" + paramsList.join("&") : "");
+}
+
+function apiUrl(rawPath, queryParams) {
+    var apiPrefix = (typeof CONFIG !== "undefined" && CONFIG.API_PREFIX !== undefined)
+        ? String(CONFIG.API_PREFIX).trim().replace(/^\/+|\/+$/g, "")
+        : "api";
+
+    var clean = String(rawPath || "").trim().replace(/^\/+|\/+$/g, "");
+    var prefixed = "";
+
+    if (!apiPrefix) {
+        prefixed = clean;
+    } else if (clean === "" || clean === apiPrefix) {
+        prefixed = apiPrefix;
+    } else if (clean.indexOf(apiPrefix + "/") === 0) {
+        prefixed = clean;
+    } else {
+        prefixed = apiPrefix + "/" + clean;
+    }
+
+    return url(prefixed, queryParams);
+}
+
+function route(routeName, params) {
+    var pattern = Route.resolveName(routeName);
+    if (!pattern) {
+        return url(routeName, params);
+    }
+
+    var queryClone = params && typeof params === "object" ? Object.assign({}, params) : {};
+    var resolvedPath = pattern.replace(/:([a-zA-Z0-9_]+)|\{([a-zA-Z0-9_]+)\}/g, function (_, p1, p2) {
+        var key = p1 || p2;
+        if (Object.prototype.hasOwnProperty.call(queryClone, key)) {
+            var val = queryClone[key];
+            delete queryClone[key];
+            return encodeURIComponent(String(val));
+        }
+        return "";
+    });
+
+    return url(resolvedPath, queryClone);
+}
 
 var Middlewares = {
     auth: function (ctx) {
@@ -515,34 +797,122 @@ var Middlewares = {
         } catch (e) {
             return { passed: true };
         }
+    },
+
+    csrf: function (ctx) {
+        var method = String((ctx && ctx.method) || "GET").toUpperCase();
+        if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+            return { passed: true };
+        }
+
+        var params = (ctx && ctx.params) || {};
+        var payload = (ctx && ctx.payload) || {};
+        var headers = (ctx && ctx.headers) || {};
+
+        var submittedToken =
+            payload._token ||
+            payload.csrf_token ||
+            params._token ||
+            params.csrf_token ||
+            headers["x-csrf-token"] ||
+            headers["X-CSRF-TOKEN"] ||
+            headers["x-xsrf-token"] ||
+            headers["X-XSRF-TOKEN"] ||
+            "";
+
+        if (typeof Csrf === "undefined") {
+            return {
+                passed: false,
+                response: {
+                    status: false,
+                    code: 500,
+                    message: "Csrf module is not loaded."
+                }
+            };
+        }
+
+        var check = typeof Csrf.verifyDetailed === "function"
+            ? Csrf.verifyDetailed(String(submittedToken))
+            : { valid: Csrf.verify(String(submittedToken)), reason: "verification_failed" };
+
+        if (!check.valid) {
+            var debugMsg = (typeof isDebugEnabled === "function" && isDebugEnabled())
+                ? "CSRF token mismatch or expired (" + check.reason + ")."
+                : "CSRF token mismatch or expired.";
+
+            return {
+                passed: false,
+                response: {
+                    status: false,
+                    code: 419,
+                    message: debugMsg
+                }
+            };
+        }
+
+        return { passed: true };
     }
 };
 
 function dispatchHttpRequest(e, defaultMethod) {
+    var routeName = "";
+    var rawMethod = String(defaultMethod || "GET").toUpperCase();
+    var action = "";
+    var context = null;
+
     try {
         if (!e) {
-            return handleResponse({ status: false, message: "Request event is required." });
+            return handleResponse({ status: false, code: 400, message: "Request event is required." }, e, null);
         }
 
-        var rawParams = (e.parameter && typeof e.parameter === "object") ? e.parameter : {};
+        var rawParams = (e.parameter && typeof e.parameter === "object")
+            ? Object.assign({}, e.parameter)
+            : {};
 
         var rawPayload = {};
         if (defaultMethod === "POST") {
             if (e.postData && e.postData.contents) {
-                try {
-                    rawPayload = JSON.parse(e.postData.contents);
-                } catch (parseErr) {
-                    rawPayload = rawParams;
+                var contentType = String(e.postData.type || "").toLowerCase();
+                var trimmedBody = String(e.postData.contents).trim();
+                var looksLikeJson = contentType.indexOf("application/json") !== -1 ||
+                    trimmedBody.charAt(0) === "{" ||
+                    trimmedBody.charAt(0) === "[";
+
+                if (looksLikeJson && trimmedBody !== "") {
+                    try {
+                        rawPayload = JSON.parse(trimmedBody);
+                    } catch (parseErr) {
+                        var jsonErr = new Error("Invalid JSON request body: " + parseErr.message);
+                        jsonErr.statusCode = 400;
+                        throw jsonErr;
+                    }
+                } else if (trimmedBody !== "") {
+                    var parsedForm = {};
+                    trimmedBody.split("&").forEach(function (pair) {
+                        if (!pair) return;
+                        var eqIdx = pair.indexOf("=");
+                        var rawK = eqIdx !== -1 ? pair.slice(0, eqIdx) : pair;
+                        var rawV = eqIdx !== -1 ? pair.slice(eqIdx + 1) : "";
+                        var key = decodeURIComponent(rawK.replace(/\+/g, " "));
+                        var val = decodeURIComponent(rawV.replace(/\+/g, " "));
+                        parsedForm[key] = val;
+                        if (rawParams[key] === undefined) {
+                            rawParams[key] = val;
+                        }
+                    });
+                    rawPayload = Object.assign({}, rawParams, parsedForm);
+                } else {
+                    rawPayload = Object.assign({}, rawParams);
                 }
             } else {
-                rawPayload = rawParams;
+                rawPayload = Object.assign({}, rawParams);
             }
         }
 
-        var rawMethod = (rawParams._method || rawPayload._method || defaultMethod).toString().toUpperCase();
+        rawMethod = (rawParams._method || rawPayload._method || defaultMethod).toString().toUpperCase();
 
         if (rawMethod === "OPTIONS") {
-            return handleResponse({ status: true, code: 204, message: "OK" });
+            return handleResponse({ status: true, code: 204, message: "OK" }, e, null);
         }
 
         var rawRoute = "";
@@ -552,26 +922,71 @@ function dispatchHttpRequest(e, defaultMethod) {
             rawRoute = String(e.pathInfo).trim();
         }
 
-        var routeName = rawRoute.replace(/^\/+|\/+$/g, "");
+        routeName = rawRoute.replace(/^\/+|\/+$/g, "");
 
         var params = sanitizeClientPayload(rawParams);
         var payload = defaultMethod === "POST"
             ? sanitizeClientPayload(rawPayload)
             : {};
 
-        var action = payload.action || params.action || "";
+        action = payload.action || params.action || "";
+
+        context = {
+            event: e,
+            headers: (e.headers && typeof e.headers === "object") ? e.headers : {},
+            route: routeName,
+            routeParams: {},
+            method: rawMethod,
+            action: action,
+            params: params,
+            payload: payload,
+            auth: null,
+            wantsJson: function () {
+                var appMode = (typeof CONFIG !== "undefined" && typeof CONFIG.getOptional === "function")
+                    ? String(CONFIG.getOptional("APP_MODE", "web") || "web").trim().toLowerCase()
+                    : "web";
+
+                if (appMode !== "web") {
+                    return true;
+                }
+
+                var formatHint = String(this.params.format || this.payload.format || "").trim().toLowerCase();
+                if (formatHint === "json") return true;
+                if (formatHint === "html") return false;
+
+                if (this.isApi === true) return true;
+                if (this.isWeb === true) return false;
+
+                var accept = String(this.headers.accept || this.headers.Accept || "").toLowerCase();
+                if (accept.indexOf("application/json") !== -1 && accept.indexOf("text/html") === -1) {
+                    return true;
+                }
+
+                return false;
+            }
+        };
 
         var resolution = Route.resolve(routeName, rawMethod, action);
         if (resolution.statusCode !== 200) {
-            return handleResponse({
-                status: false,
-                code: resolution.statusCode,
-                message: resolution.message
-            });
+            var resErr = new Error(resolution.message);
+            resErr.statusCode = resolution.statusCode;
+            var failPayload = (typeof formatErrorResponse === "function")
+                ? formatErrorResponse(resErr, resolution.statusCode, resolution.message, context)
+                : { status: false, code: resolution.statusCode, message: resolution.message };
+            return handleResponse(failPayload, e, context);
         }
 
         var matchedRoute = resolution.route;
+        var routeOpts = matchedRoute.options || {};
+        if (routeOpts._isWeb === true || routeOpts.web === true || routeOpts.mode === "web") {
+            context.isWeb = true;
+        } else if (routeOpts._isResource === true || routeOpts._isApi === true || routeOpts.api === true || routeOpts.mode === "api") {
+            context.isApi = true;
+        }
+
         var routeParams = matchedRoute.routeParams || {};
+        context.routeParams = routeParams;
+
         var paramKeys = Object.keys(routeParams);
         for (var p = 0; p < paramKeys.length; p++) {
             var pKey = paramKeys[p];
@@ -579,17 +994,6 @@ function dispatchHttpRequest(e, defaultMethod) {
                 params[pKey] = routeParams[pKey];
             }
         }
-
-        var context = {
-            event: e,
-            route: routeName,
-            routeParams: routeParams,
-            method: rawMethod,
-            action: action,
-            params: params,
-            payload: payload,
-            auth: null
-        };
 
         for (var m = 0; m < matchedRoute.middlewares.length; m++) {
             var mwSpec = String(matchedRoute.middlewares[m]);
@@ -601,14 +1005,31 @@ function dispatchHttpRequest(e, defaultMethod) {
             if (typeof mwFn === "function") {
                 var mwResult = mwFn(context, mwParam);
                 if (!mwResult.passed) {
-                    return handleResponse(mwResult.response);
+                    var mwResp = mwResult.response || { status: false, code: 401, message: "Unauthorized" };
+                    if (!mwResp.code) mwResp.code = 401;
+                    return handleResponse(mwResp, e, context);
                 }
             }
         }
 
         var result = matchedRoute.handler(context);
-        return handleResponse(result);
+        return handleResponse(result, e, context);
     } catch (error) {
-        return handleResponse({ status: false, message: error.message });
+        var statusCode = (error && error.statusCode) ? error.statusCode : 500;
+        var ctxInfo = context || {
+            route: routeName,
+            method: rawMethod,
+            action: action
+        };
+        var errorPayload = (typeof formatErrorResponse === "function")
+            ? formatErrorResponse(error, statusCode, null, ctxInfo)
+            : {
+                status: false,
+                code: statusCode,
+                message: (typeof isDebugEnabled === "function" && isDebugEnabled() && error && error.message)
+                    ? String(error.message)
+                    : "Internal server error."
+            };
+        return handleResponse(errorPayload, e, ctxInfo);
     }
 }

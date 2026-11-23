@@ -3,34 +3,55 @@ var BaseController = {
         var cfg = config || {};
         var defaultSheet = cfg.sheet || null;
         var defaultWith = Array.isArray(cfg.with) ? cfg.with : [];
+        var defaultView = cfg.view || null;
 
         function defaultIndex(ctx, routeOpts) {
+            ctx = ctx || {};
+            var params = ctx.params || {};
+            var wantsJson = (typeof ctx.wantsJson === "function") ? ctx.wantsJson() : false;
             var opts = routeOpts || {};
             var targetSheet = opts.sheet || this.sheet;
+            var targetView = opts.view || this.defaultView;
+            var extraData = (opts.data && typeof opts.data === "object") ? opts.data : {};
+
             if (!targetSheet) {
-                return { status: false, code: 404, message: "404 Not Found" };
+                if (targetView && !wantsJson) {
+                    return view(targetView, Object.assign({ params: params }, extraData));
+                }
+                return failResponse("404 Not Found", 404);
             }
 
             var relations = (opts.with !== undefined) ? opts.with : this.with;
-            var flt = Object.assign({}, ctx.params);
+            var flt = Object.assign({}, params);
             flt.with = (Array.isArray(relations) && relations.length > 0) ? relations : "none";
 
-            var page = ctx.params.page || 1;
-            var perPage = ctx.params.per_page || 10;
-            var sort = ctx.params.sort || null;
+            var page = params.page || 1;
+            var perPage = params.per_page || 10;
+            var sort = params.sort || null;
 
-            return read(targetSheet, flt, page, perPage, sort);
+            var res = read(targetSheet, flt, page, perPage, sort);
+
+            if (targetView && !wantsJson) {
+                return view(targetView, Object.assign({
+                    items: res.data || [],
+                    meta: res.meta || null,
+                    pagination: res.meta || null,
+                    result: res
+                }, extraData));
+            }
+
+            return res;
         }
 
         function defaultStore(ctx, routeOpts) {
             var opts = routeOpts || {};
             var targetSheet = opts.sheet || this.sheet;
             if (!targetSheet) {
-                return { status: false, code: 404, message: "404 Not Found" };
+                return failResponse("404 Not Found", 404);
             }
 
             if (ctx.payload.data === undefined) {
-                return { status: false, message: "Payload data is required." };
+                return failResponse("Payload data is required.", 422);
             }
 
             if (typeof this.beforeStore === "function") {
@@ -56,11 +77,11 @@ var BaseController = {
             var opts = routeOpts || {};
             var targetSheet = opts.sheet || this.sheet;
             if (!targetSheet) {
-                return { status: false, code: 404, message: "404 Not Found" };
+                return failResponse("404 Not Found", 404);
             }
 
             if (ctx.payload.data === undefined) {
-                return { status: false, message: "Payload data is required." };
+                return failResponse("Payload data is required.", 422);
             }
 
             if (typeof this.beforeUpdate === "function") {
@@ -86,12 +107,12 @@ var BaseController = {
             var opts = routeOpts || {};
             var targetSheet = opts.sheet || this.sheet;
             if (!targetSheet) {
-                return { status: false, code: 404, message: "404 Not Found" };
+                return failResponse("404 Not Found", 404);
             }
 
             var targetId = ctx.payload.id !== undefined ? ctx.payload.id : ctx.params.id;
             if (targetId === undefined || targetId === "") {
-                return { status: false, message: "Payload id is required." };
+                return failResponse("Payload id is required.", 422);
             }
 
             if (typeof this.beforeDestroy === "function") {
@@ -117,12 +138,12 @@ var BaseController = {
             var opts = routeOpts || {};
             var targetSheet = opts.sheet || this.sheet;
             if (!targetSheet) {
-                return { status: false, code: 404, message: "404 Not Found" };
+                return failResponse("404 Not Found", 404);
             }
 
             var targetId = ctx.payload.id !== undefined ? ctx.payload.id : ctx.params.id;
             if (targetId === undefined || targetId === "") {
-                return { status: false, message: "Payload id is required." };
+                return failResponse("Payload id is required.", 422);
             }
 
             if (typeof this.beforeRestore === "function") {
@@ -148,12 +169,12 @@ var BaseController = {
             var opts = routeOpts || {};
             var targetSheet = opts.sheet || this.sheet;
             if (!targetSheet) {
-                return { status: false, code: 404, message: "404 Not Found" };
+                return failResponse("404 Not Found", 404);
             }
 
             var targetId = ctx.payload.id !== undefined ? ctx.payload.id : ctx.params.id;
             if (targetId === undefined || targetId === "") {
-                return { status: false, message: "Payload id is required." };
+                return failResponse("Payload id is required.", 422);
             }
 
             if (typeof this.beforeForceDelete === "function") {
@@ -178,6 +199,36 @@ var BaseController = {
         var controller = {
             sheet: defaultSheet,
             with: defaultWith,
+            defaultView: defaultView,
+
+            view: function (viewName, data, statusCode) {
+                return view(viewName, data, statusCode);
+            },
+
+            respond: function (ctx, viewName, data, statusCode) {
+                if (ctx && typeof ctx.wantsJson === "function" && ctx.wantsJson()) {
+                    return {
+                        status: true,
+                        code: statusCode || 200,
+                        message: "Success",
+                        data: data !== undefined ? data : null
+                    };
+                }
+                return view(viewName, data || {}, statusCode || 200);
+            },
+
+            renderIndex: function (ctx, extraData, routeOpts) {
+                var cleanCtx = {
+                    params: {},
+                    wantsJson: function () {
+                        return (ctx && typeof ctx.wantsJson === "function") ? ctx.wantsJson() : false;
+                    }
+                };
+                var mergedOpts = Object.assign({}, routeOpts || {}, {
+                    data: extraData || {}
+                });
+                return this.index(cleanCtx, mergedOpts);
+            },
 
             index: typeof cfg.index === "function" ? cfg.index : defaultIndex,
             store: typeof cfg.store === "function" ? cfg.store : defaultStore,
@@ -197,6 +248,7 @@ var BaseController = {
         var reservedKeys = {
             sheet: true,
             with: true,
+            view: true,
             index: true,
             store: true,
             update: true,
@@ -206,7 +258,7 @@ var BaseController = {
         };
 
         Object.keys(cfg).forEach(function (key) {
-            if (!reservedKeys[key] && typeof cfg[key] === "function") {
+            if (!reservedKeys[key]) {
                 controller[key] = cfg[key];
             }
         });
