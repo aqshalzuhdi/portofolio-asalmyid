@@ -1,8 +1,8 @@
 node_modules/
+.env
 .clasp.json
 creds.json
 local/storage/*.json
 !local/storage/.gitkeep
 .DS_Store
-
-_legacy/
+src/core/Core_Views_Compiled.js

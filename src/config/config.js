@@ -1,18 +1,33 @@
 const CONFIG = {
     _runtime: {},
+    _propsCache: null,
+
+    defaults: {
+        APP_NAME: "Asal-GAS",
+        APP_MODE: "web",
+        APP_ENV: "production",
+        APP_DEBUG: "false"
+    },
+
+    _getProps: function () {
+        if (this._propsCache === null) {
+            this._propsCache = PropertiesService.getScriptProperties().getProperties() || {};
+        }
+        return this._propsCache;
+    },
 
     has: function (key) {
-        if (this._runtime[key]) return true;
-        const value = PropertiesService.getScriptProperties().getProperty(key);
-        return value !== null && String(value).trim() !== "";
+        if (this._runtime[key] !== undefined && String(this._runtime[key]).trim() !== "") return true;
+        const value = this._getProps()[key];
+        return value !== undefined && value !== null && String(value).trim() !== "";
     },
 
     get: function (key) {
-        if (this._runtime[key]) {
-            return this._runtime[key];
+        if (this._runtime[key] !== undefined && String(this._runtime[key]).trim() !== "") {
+            return String(this._runtime[key]).trim();
         }
 
-        const value = PropertiesService.getScriptProperties().getProperty(key);
+        const value = this._getProps()[key];
         if (!value || String(value).trim() === "") {
             throw new Error("Missing required configuration: " + key + ". Run setupWorkspace() first.");
         }
@@ -20,11 +35,31 @@ const CONFIG = {
     },
 
     getOptional: function (key, defaultValue) {
-        if (this._runtime[key]) {
-            return this._runtime[key];
+        if (this._runtime[key] !== undefined && String(this._runtime[key]).trim() !== "") {
+            return String(this._runtime[key]).trim();
         }
-        const value = PropertiesService.getScriptProperties().getProperty(key);
-        return value !== null && String(value).trim() !== "" ? String(value).trim() : defaultValue;
+        const value = this._getProps()[key];
+        if (value !== undefined && value !== null && String(value).trim() !== "") {
+            return String(value).trim();
+        }
+        if (defaultValue !== undefined) {
+            return defaultValue;
+        }
+        return Object.prototype.hasOwnProperty.call(this.defaults, key) ? this.defaults[key] : null;
+    },
+
+    isDebug: function () {
+        const val = this.getOptional("APP_DEBUG", false);
+        if (typeof val === "boolean") return val;
+        if (typeof val === "number") return val === 1;
+        if (typeof val === "string") {
+            return ["true", "1", "yes", "on"].indexOf(val.trim().toLowerCase()) !== -1;
+        }
+        return Boolean(val);
+    },
+
+    clearCache: function () {
+        this._propsCache = null;
     },
 
     get SHEET_ID() {
@@ -36,8 +71,7 @@ const CONFIG = {
             return this._runtime.BASE_URL;
         }
 
-        const props = PropertiesService.getScriptProperties();
-        const saved = props.getProperty("BASE_URL");
+        const saved = this._getProps()["BASE_URL"];
         if (saved && String(saved).trim() !== "") {
             this._runtime.BASE_URL = String(saved).trim();
             return this._runtime.BASE_URL;
@@ -47,15 +81,36 @@ const CONFIG = {
             try {
                 const serviceUrl = ScriptApp.getService().getUrl() || "";
                 if (serviceUrl.indexOf("/exec") !== -1) {
-                    props.setProperty("BASE_URL", serviceUrl);
+                    PropertiesService.getScriptProperties().setProperty("BASE_URL", serviceUrl);
+                    this._propsCache.BASE_URL = serviceUrl;
                     this._runtime.BASE_URL = serviceUrl;
                     return serviceUrl;
                 }
-            } catch (_) {}
+            } catch (_) { }
         }
 
         throw new Error("Missing required configuration: BASE_URL. Set it in Script Properties or access the /exec Web App.");
-    }
+    },
+
+    get API_PREFIX() {
+        var raw = this.getOptional("API_PREFIX", "api");
+        var cleaned = String(raw === null || raw === undefined ? "api" : raw)
+            .trim()
+            .replace(/^\/+|\/+$/g, "");
+        var lower = cleaned.toLowerCase();
+        if (lower === "true" || lower === "1") return "api";
+        if (lower === "none" || lower === "false" || lower === "0" || cleaned === "-") return "";
+        return cleaned;
+    },
+
+    get APP_MODE() {
+        var raw = String(this.getOptional("APP_MODE", "web") || "web").trim().toLowerCase();
+        return raw === "api" ? "api" : "web";
+    },
+
+    get APP_KEY() {
+        return this.getOptional("APP_KEY", "");
+    },
 };
 
 var WorkspaceSetup = {
@@ -66,18 +121,22 @@ var WorkspaceSetup = {
             return { status: false, message: "This setup can only run inside Google Apps Script." };
         }
 
-        options = options || {};
+        options = (options && typeof options === "object") ? options : {};
         var lock = LockService.getScriptLock();
         lock.waitLock(30000);
 
         try {
+            if (options.env && typeof EnvSync !== "undefined") {
+                EnvSync.apply(options.env, typeof CONFIG !== "undefined" ? CONFIG : null);
+            }
+
             var props = PropertiesService.getScriptProperties();
-            var sheetId = props.getProperty("SHEET_ID") || "";
-            var baseUrl = props.getProperty("BASE_URL") || "";
+            var sheetId = String(props.getProperty("SHEET_ID") || "").trim();
+            var baseUrl = String(props.getProperty("BASE_URL") || "").trim();
             var isFirstSetup = false;
 
             if (!sheetId) {
-                var appName = CONFIG.has("APP_NAME")
+                var appName = (typeof CONFIG !== "undefined" && CONFIG.has("APP_NAME"))
                     ? CONFIG.get("APP_NAME") + " - Database"
                     : this.DEFAULT_SPREADSHEET_NAME;
 
@@ -90,61 +149,45 @@ var WorkspaceSetup = {
             var serviceUrl = "";
             try {
                 serviceUrl = ScriptApp.getService().getUrl() || "";
-            } catch (_) {}
+            } catch (_) { }
 
             if (options.webAppUrl && baseUrl !== options.webAppUrl) {
-                baseUrl = options.webAppUrl;
+                baseUrl = String(options.webAppUrl).trim();
                 props.setProperty("BASE_URL", baseUrl);
             } else if (!baseUrl && serviceUrl.indexOf("/exec") !== -1) {
                 baseUrl = serviceUrl;
                 props.setProperty("BASE_URL", baseUrl);
             }
 
-            CONFIG._runtime.SHEET_ID = sheetId;
-            if (baseUrl) CONFIG._runtime.BASE_URL = baseUrl;
-
-            var migrationRes = null;
-            var seederRes = null;
-
-            if ((isFirstSetup || options.migrate === true) && typeof migrate === "function") {
-                migrationRes = migrate();
-            }
-            if ((isFirstSetup || options.seed === true) && typeof dbSeed === "function") {
-                seederRes = dbSeed();
+            if (typeof CONFIG !== "undefined") {
+                if (CONFIG._runtime) {
+                    CONFIG._runtime.SHEET_ID = sheetId;
+                    if (baseUrl) CONFIG._runtime.BASE_URL = baseUrl;
+                }
+                if ("_propsCache" in CONFIG) {
+                    CONFIG._propsCache = null;
+                }
             }
 
-            var sheetUrl = "https://docs.google.com/spreadsheets/d/" + sheetId + "/edit";
-            var result = {
+            var shouldMigrate = options.migrate === undefined ? true : Boolean(options.migrate);
+            var shouldSeed = Boolean(options.seed);
+
+            var migrationRes = (shouldMigrate && typeof migrate === "function") ? migrate() : null;
+            var seederRes = (shouldSeed && typeof dbSeed === "function") ? dbSeed() : null;
+
+            return {
                 status: true,
                 first_setup: isFirstSetup,
                 SHEET_ID: sheetId,
+                SHEET_URL: sheetId ? "https://docs.google.com/spreadsheets/d/" + sheetId + "/edit" : "",
                 BASE_URL: baseUrl,
-                SHEET_URL: sheetUrl,
+                APP_KEY: String(props.getProperty("APP_KEY") || ""),
                 migration: migrationRes,
                 seeder: seederRes
             };
-
-            this._printReport(result);
-            return result;
         } finally {
             lock.releaseLock();
         }
-    },
-
-    _printReport: function (res) {
-        Logger.log("====================================================================");
-        Logger.log(" WORKSPACE ENVIRONMENT & SCRIPT PROPERTIES REPORT");
-        Logger.log("====================================================================");
-        Logger.log((res.first_setup ? "[CREATED]  " : "[EXISTING] ") + "SHEET_ID = " + res.SHEET_ID);
-        Logger.log("           URL: " + res.SHEET_URL);
-        Logger.log("[ACTIVE]   BASE_URL = " + (res.BASE_URL || "(Auto-captured on first /exec request, or set manually from 'gas deploy' output)"));
-        if (res.migration) {
-            Logger.log("[MIGRATE]  " + JSON.stringify(res.migration));
-        }
-        if (res.seeder) {
-            Logger.log("[SEEDER]   " + JSON.stringify(res.seeder));
-        }
-        Logger.log("====================================================================");
     }
 };
 

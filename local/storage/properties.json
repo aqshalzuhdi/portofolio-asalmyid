@@ -1,4 +1,10 @@
 {
   "SHEET_ID": "local-dev-sheet-id",
-  "BASE_URL": "http://localhost:3000"
+  "BASE_URL": "http://localhost:3000",
+  "APP_NAME": "Asal-GAS",
+  "APP_MODE": "api",
+  "APP_ENV": "local",
+  "APP_DEBUG": "true",
+  "APP_KEY": "base64:y+9YB5qcxXnzyDFFY8pMDjfzmbBdHcAyIYbOOLoHiYQ=",
+  "API_PREFIX": "none"
 }

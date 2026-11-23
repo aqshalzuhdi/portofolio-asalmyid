@@ -1,16 +1,89 @@
+const fs = require("fs");
 const http = require("http");
 const net = require("net");
+const path = require("path");
+const { loadLocalEnv } = require("./runtime/EnvLoader");
 const { bootGasRuntime } = require("./runtime/GasLoader");
+
+const sseClients = new Set();
+const viewsWatchDir = path.join(__dirname, "..", "src", "resources", "views");
+let reloadDebounce = null;
+
+const envMap = loadLocalEnv(path.resolve(__dirname, "../.env"));
+for (const [key, val] of Object.entries(envMap)) {
+    if (!(key in process.env) && val !== "") {
+        process.env[key] = val;
+    }
+}
 
 bootGasRuntime();
 
 const START_PORT = Number(process.env.PORT) || 3000;
 const MAX_PORT = START_PORT + 100;
 
+function isHotReloadEnabled() {
+    if (typeof global.isDebugEnabled === "function") {
+        return global.isDebugEnabled();
+    }
+    return String(process.env.APP_DEBUG || "true").trim().toLowerCase() === "true";
+}
+
+function injectLiveReloadScript(html) {
+    if (!isHotReloadEnabled() || typeof html !== "string") return html;
+    if (html.includes("/__gas_reload")) return html;
+
+    const liveReloadScript = `<script>(function(){var es=new EventSource("/__gas_reload");es.onmessage=function(e){if(e.data==="reload")location.reload();};window.addEventListener("beforeunload",function(){es.close();});window.addEventListener("pagehide",function(){es.close();});})();</script>`;
+    return html.includes("</body>")
+        ? html.replace("</body>", `${liveReloadScript}</body>`)
+        : `${html}${liveReloadScript}`;
+}
+
+function detectHtmlResponse(output, rawText) {
+    if (output && typeof output.getMimeType === "function") {
+        const mime = String(output.getMimeType() || "").toUpperCase();
+        if (mime.includes("HTML")) return true;
+        if (mime.includes("JSON")) return false;
+    }
+    const trimmed = String(rawText || "").trim();
+    return trimmed.startsWith("<!DOCTYPE html") || trimmed.startsWith("<html");
+}
+
+function extractStatusCode(output, rawText, isHtml) {
+    if (output && typeof output._statusCode === "number") {
+        return output._statusCode;
+    }
+    if (isHtml) {
+        const metaMatch = String(rawText || "").match(/<meta\s+name=["']http-status["']\s+content=["'](\d{3})["']/i);
+        if (metaMatch) return Number(metaMatch[1]);
+        return 200;
+    }
+    try {
+        const parsed = JSON.parse(rawText);
+        if (parsed && typeof parsed.code === "number") return parsed.code;
+    } catch (_) { }
+    return 200;
+}
+
+if (fs.existsSync(viewsWatchDir)) {
+    fs.watch(viewsWatchDir, { recursive: true }, (eventType, filename) => {
+        if (!filename || !/\.gas\.js$/i.test(filename)) return;
+        clearTimeout(reloadDebounce);
+        reloadDebounce = setTimeout(() => {
+            for (const client of sseClients) {
+                try {
+                    client.write("data: reload\n\n");
+                } catch (_) {
+                    sseClients.delete(client);
+                }
+            }
+        }, 120);
+    });
+}
+
 const server = http.createServer((req, res) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Accept, X-Requested-With");
 
     if (req.method === "OPTIONS") {
         res.writeHead(204);
@@ -18,10 +91,29 @@ const server = http.createServer((req, res) => {
     }
 
     const parsedUrl = new URL(req.url, `http://${req.headers.host || "localhost"}`);
-    const query = Object.fromEntries(parsedUrl.searchParams.entries());
 
-    if (!query.route && parsedUrl.pathname && parsedUrl.pathname !== "/") {
-        query.route = parsedUrl.pathname.replace(/^\/+|\/+$/g, "");
+    if (parsedUrl.pathname === "/favicon.ico") {
+        res.writeHead(204);
+        return res.end();
+    }
+
+    if (parsedUrl.pathname === "/__gas_reload") {
+        res.writeHead(200, {
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive"
+        });
+        res.write(": connected\n\n");
+        sseClients.add(res);
+        req.on("close", () => sseClients.delete(res));
+        return;
+    }
+
+    const query = Object.fromEntries(parsedUrl.searchParams.entries());
+    const cleanPath = parsedUrl.pathname ? parsedUrl.pathname.replace(/^\/+|\/+$/g, "") : "";
+
+    if (!query.route && cleanPath) {
+        query.route = cleanPath;
     }
 
     let body = "";
@@ -45,24 +137,50 @@ const server = http.createServer((req, res) => {
         const event = {
             parameter: query,
             parameters: parameters,
+            pathInfo: cleanPath,
+            queryString: parsedUrl.search.replace(/^\?/, ""),
+            headers: req.headers || {},
             postData: body ? { contents: body, type: req.headers["content-type"] || "application/json" } : null
         };
 
         try {
             const output = req.method === "GET" ? global.doGet(event) : global.doPost(event);
             const rawText = typeof output?.getContent === "function" ? output.getContent() : JSON.stringify(output);
-            let statusCode = 200;
-            try {
-                const parsed = JSON.parse(rawText);
-                if (parsed && typeof parsed.code === "number") statusCode = parsed.code;
-            } catch (_) { }
+            const isHtml = detectHtmlResponse(output, rawText);
+            const statusCode = extractStatusCode(output, rawText, isHtml);
+            const finalBody = isHtml ? injectLiveReloadScript(rawText) : rawText;
 
-            res.writeHead(statusCode, { "Content-Type": "application/json" });
-            res.end(rawText);
+            res.writeHead(statusCode, {
+                "Content-Type": isHtml ? "text/html; charset=utf-8" : "application/json; charset=utf-8"
+            });
+            res.end(finalBody);
         } catch (err) {
             console.error("[LOCAL SERVER ERROR]", err);
-            res.writeHead(500, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ status: false, message: err.message }));
+
+            if (typeof global.handleHttpError === "function") {
+                const errOut = global.handleHttpError(err, event, {
+                    route: query.route || cleanPath,
+                    method: req.method,
+                    action: query.action || ""
+                });
+                const errText = typeof errOut?.getContent === "function" ? errOut.getContent() : JSON.stringify(errOut);
+                const isHtml = detectHtmlResponse(errOut, errText);
+                const statusCode = extractStatusCode(errOut, errText, isHtml) || 500;
+                const finalErrBody = isHtml ? injectLiveReloadScript(errText) : errText;
+
+                res.writeHead(statusCode, {
+                    "Content-Type": isHtml ? "text/html; charset=utf-8" : "application/json; charset=utf-8"
+                });
+                return res.end(finalErrBody);
+            }
+
+            const debug = typeof global.isDebugEnabled === "function" && global.isDebugEnabled();
+            res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
+            res.end(JSON.stringify(
+                debug
+                    ? { status: false, code: 500, error_type: err.name || "Error", message: err.message, stack: String(err.stack || "") }
+                    : { status: false, code: 500, message: "Internal server error." }
+            ));
         }
     });
 });
