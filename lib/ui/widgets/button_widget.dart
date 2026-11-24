@@ -48,8 +48,13 @@ class ButtonWidget extends StatelessWidget {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              if(icon != null) const SizedBox(width: 8),
-              Icon(icon, color: kWhiteColor, size: 22),
+              if (icon != null)
+                Row(
+                  children: [
+                    const SizedBox(width: 8),
+                    Icon(icon, color: kWhiteColor, size: 22),
+                  ],
+                ),
             ],
           ),
         ),
