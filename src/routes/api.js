@@ -42,7 +42,8 @@ function registerRoutes() {
 
         // Full Protected Resources (index, store, update, destroy)
         Route.resource("users", "UserController");
-        Route.resource("job_applications", "JobApplicationController");
+        Route.get("job_applications/find", "JobApplicationController@find");
+        Route.resource("job_applications", "JobApplicationController", { except: ["find"] });
         Route.resource("job_application_sections", "JobApplicationSectionController");
         Route.resource("job_application_section_items", "JobApplicationSectionItemController");
         Route.resource("job_application_activities", "JobApplicationActivityController");

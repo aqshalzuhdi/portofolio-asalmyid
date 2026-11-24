@@ -45,7 +45,7 @@ var JobApplicationController = (function () {
 
                         var insertedData = (result.data && typeof result.data === "object") ? result.data : {};
                         var insertedId = insertedData.id !== undefined ? insertedData.id : "0";
-                        
+
                         var jobApplicationActivity = create("job_application_activities", {
                             data: {
                               job_application_id: insertedId,
@@ -59,6 +59,15 @@ var JobApplicationController = (function () {
                         if (!jobApplicationActivity || !jobApplicationActivity.status) return jobApplicationActivity;
 
                         return result;
+                    },
+
+                    find: function (ctx) {
+                        var id = ctx.routeParams.id || ctx.params.id;
+                        var result = find(this.sheet, id, {with: this.with});
+
+                        if(!result) return {status: false, code: 404, message: 'Data not available'};
+
+                        return {status: true, code: 200, data: result};
                     },
 
                     _validate: function (ctx, mode) {
