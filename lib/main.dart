@@ -8,6 +8,7 @@ import 'package:portofolio_backoffice_asalmyid_flutter/cubit/auth_login_cubit.da
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/dashboard_latest_activity_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/dashboard_overview_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/job_application_cubit.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/cubit/job_application_find_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/shared/shared.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/ui/pages/page.dart';
 
@@ -48,6 +49,7 @@ class MyApp extends StatelessWidget {
         BlocProvider(create: (_) => DashboardOverviewCubit()),
         BlocProvider(create: (_) => DashboardLatestActivityCubit()),
         BlocProvider(create: (_) => JobApplicationCubit()),
+        BlocProvider(create: (_) => JobApplicationFindCubit()),
       ],
       child: GetMaterialApp(
         debugShowCheckedModeBanner: Config.isDebug,

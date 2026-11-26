@@ -138,6 +138,7 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
                     (e) => Column(
                       children: [
                         _JobApplicationWidget(
+                          id: e.id ?? 0,
                           position: e.position ?? '',
                           companyName: e.company?.name ?? '',
                           companyLogoUrl: e.company?.logo ?? '',
@@ -168,6 +169,7 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
 
                   if (state.isNextPage)
                     _JobApplicationWidget(
+                      id: 0,
                       position: '',
                       companyName: '',
                       companyLogoUrl: '',
@@ -183,6 +185,7 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
                   (index) => Column(
                     children: [
                       _JobApplicationWidget(
+                        id: 0,
                         position: '',
                         companyName: '',
                         companyLogoUrl: '',
@@ -242,6 +245,7 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
 }
 
 class _JobApplicationWidget extends StatelessWidget {
+  final int? id;
   final String position;
   final String companyName;
   final String companyLogoUrl;
@@ -252,6 +256,7 @@ class _JobApplicationWidget extends StatelessWidget {
   final bool isLoading;
 
   const _JobApplicationWidget({
+    required this.id,
     required this.position,
     required this.companyName,
     required this.companyLogoUrl,
@@ -302,7 +307,7 @@ class _JobApplicationWidget extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
               child: InkWell(
                 onTap: () {
-                  Get.to(JobApplicationActivityPage());
+                  Get.to(JobApplicationActivityPage(jobApplicationId: id,));
                 },
                 borderRadius: BorderRadius.circular(14),
                 child: Padding(

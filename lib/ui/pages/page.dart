@@ -6,6 +6,9 @@ import 'package:portofolio_backoffice_asalmyid_flutter/cubit/auth_login_cubit.da
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/dashboard_latest_activity_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/dashboard_overview_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/job_application_cubit.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/cubit/job_application_find_cubit.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/models/model.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/services/service.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/shared/shared.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/ui/widgets/widget.dart';
 import 'package:shimmer/shimmer.dart';
