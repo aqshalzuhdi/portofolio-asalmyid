@@ -10,15 +10,13 @@ definePageMeta({
 	middleware: ['auth']
 })
 
+const apiFetch = useApiFetch();
+
 const config = useRuntimeConfig()
 const sessionValue = import.meta.client ? useCookie('session').value : ''
 
 const { fullDateTimeFormat } = useDateFormat()
 const { jobApplicationStatusToHtml } = useJobApplicationStatus()
-
-// ======================================================
-// STATE
-// ======================================================
 
 const dashboardTotal = ref({
 	total_applications: 0,
@@ -40,10 +38,6 @@ const recentAccessTableRef = ref(null)
 let latestActivityTableInstance = null
 let recentAccessTableInstance = null
 
-// ======================================================
-// HELPERS
-// ======================================================
-
 const escapeHtml = (value) => {
 	if (value === null || value === undefined || value === '') {
 		return '-'
@@ -62,8 +56,6 @@ const escapeHtml = (value) => {
 	})
 }
 
-// Mengambil total dari beberapa kemungkinan nama key.
-// Sesuaikan alias jika struktur JSON endpoint berbeda.
 const getTotalValue = (key, type = 'total') => {
 	const data = dashboardTotal.value || {}
 	const status = data.application_status || {}
@@ -91,32 +83,23 @@ const getTotalValue = (key, type = 'total') => {
 	return 0
 }
 
-// ======================================================
-// DASHBOARD TOTAL
-// ======================================================
-
 const getDashboardTotal = async () => {
 	isLoadingTotal.value = true
 	totalError.value = null
 
 	try {
-		const response = await $fetch(
-			`${config.public.apiBase}/dashboard`,
-			{
-				method: 'GET',
-				query: {
-					session: sessionValue
-				}
+		const response = await apiFetch(`/dashboard`, {
+			method: 'GET',
+			query: {
+				session: sessionValue
 			}
-		)
+		});
 
 		if (response?.status === false) {
 			throw new Error(response.message || 'Gagal mengambil dashboard overview')
 		}
 
-		// Mendukung response dengan atau tanpa wrapper data.
 		dashboardTotal.value = response.data ?? response
-
 	} catch (error) {
 		if (config.public.appEnv != 'production') console.error('Gagal mengambil dashboard total:', error)
 
@@ -125,10 +108,6 @@ const getDashboardTotal = async () => {
 		isLoadingTotal.value = false
 	}
 }
-
-// ======================================================
-// LATEST ACTIVITIES DATATABLE
-// ======================================================
 
 const initLatestActivitiesTable = async () => {
 	await nextTick()
@@ -154,7 +133,7 @@ const initLatestActivitiesTable = async () => {
 		serverSide: true,
 		processing: true,
 		ajax: {
-			url: `${config.public.apiBase}/dashboard/latest-activity`,
+			url: `/api/dashboard/latest-activity`,
 			type: 'GET',
 			cache: true,
 			data: function (d) {
@@ -285,10 +264,6 @@ const initLatestActivitiesTable = async () => {
 	})
 }
 
-// ======================================================
-// RECENT CV ACCESS DATATABLE
-// ======================================================
-
 const initRecentAccessTable = async () => {
 	await nextTick()
 
@@ -314,7 +289,7 @@ const initRecentAccessTable = async () => {
 		processing: true,
 
 		ajax: {
-			url: `${config.public.apiBase}/dashboard/recent-cv-access`,
+			url: `/api/dashboard/recent-cv-access`,
 			type: 'GET',
 			cache: true,
 			data: function (d) {
@@ -473,10 +448,6 @@ const initRecentAccessTable = async () => {
 		})
 }
 
-// ======================================================
-// IP LOOKUP
-// ======================================================
-
 const ipLookupErrMsg = ref('')
 
 const formIpLookup = reactive({
@@ -519,7 +490,6 @@ const handleIpLookup = async () => {
 	}
 }
 
-// Network Type berdasarkan user_type
 const networkTypeLabel = computed(() => {
 	const type = ipLookupResult.value?.user_type
 
@@ -536,7 +506,6 @@ const networkTypeLabel = computed(() => {
 	return labels[type] || type || '-'
 })
 
-// Local Time
 const localTime = computed(() => {
 	const timezone = ipLookupResult.value?.timezone
 
@@ -554,7 +523,6 @@ const localTime = computed(() => {
 	}
 })
 
-// ASN URL
 const asnUrl = computed(() => {
 	const asn = ipLookupResult.value?.asn
 
@@ -562,10 +530,6 @@ const asnUrl = computed(() => {
 		? `https://ip-lookup.net/asn/${asn}`
 		: null
 })
-
-// ======================================================
-// LIFECYCLE
-// ======================================================
 
 onMounted(async () => {
 	await getDashboardTotal()

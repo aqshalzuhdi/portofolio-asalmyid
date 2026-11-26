@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 
+const apiFetch = useApiFetch();
 const config = useRuntimeConfig()
 
 const username = ref('')
@@ -41,7 +42,7 @@ const handleLogin = async () => {
     const isVerified = useState('session-verified', () => false)
 
     try {
-        const response = await $fetch(`${config.public.apiBase}/auth/login`, {
+        const response = await apiFetch(`/auth/login`, {
             method: 'POST',
             body: {
                 username: username.value,

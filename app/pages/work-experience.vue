@@ -6,6 +6,8 @@ definePageMeta({
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import Swal from 'sweetalert2'
 
+const apiFetch = useApiFetch();
+
 const { monthYearFormat } = useDateFormat();
 const { employmentTypeOptions } = useEmploymentTypeData();
 
@@ -27,7 +29,7 @@ const fetchCompanies = async () => {
     companyErrorOption.value = '';
 
     try {
-        const response = await $fetch(`${config.public.apiBase}/company`)
+        const response = await apiFetch(`/company`)
         if(config.public.appEnv != 'production') console.log(response);
 
         const rawData = response.data || response
@@ -97,7 +99,7 @@ const initTable = async () => {
 
         // 2. Tarik data langsung lewat AJAX DataTables (otomatis muncul loading saat fetch)
         ajax: {
-            url: `${config.public.apiBase}/work-experience`,
+            url: `/api/work-experience`,
             type: 'GET',
             cache: true,
             // headers: {
@@ -674,7 +676,7 @@ const handleFormSubmit = async () => {
     const sessionValue = useCookie('session').value || localStorage.getItem('session')
 
     try {
-        const response = await $fetch(`${config.public.apiBase}/work-experience`, {
+        const response = await apiFetch(`/work-experience`, {
             method: 'POST',
             body: {
                 action: workExperienceModalAction.value,
@@ -730,7 +732,7 @@ const workExperienceDetailHandleFormSubmit = async () => {
     const workExperienceId = formDetail.value.work_experience_id;
 
     try {
-        const response = await $fetch(`${config.public.apiBase}/work-experience/detail`, {
+        const response = await apiFetch(`/work-experience/detail`, {
             method: 'POST',
             body: {
                 action: workExperienceDetailFormModalAction.value,
@@ -806,7 +808,7 @@ const handleDelete = async (id) => {
                     id: id
                 }
 
-                const response = await $fetch(`${config.public.apiBase}/work-experience`, {
+                const response = await apiFetch(`/work-experience`, {
                     method: 'POST',
                     body: payload
                 })
@@ -872,7 +874,7 @@ const workExperienceDetailHandleDelete = async (id) => {
                     id: id
                 }
 
-                const response = await $fetch(`${config.public.apiBase}/work-experience/detail`, {
+                const response = await apiFetch(`/work-experience/detail`, {
                     method: 'POST',
                     body: payload
                 })
