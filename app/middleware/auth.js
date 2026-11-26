@@ -1,9 +1,9 @@
 export default defineNuxtRouteMiddleware(() => {
-    const session = useCookie('session')
-
     if (!import.meta.client) return
 
-    if (!session.value) {
+    const { sessionCookie } = useAuth()
+
+    if (!sessionCookie.value) {
         return navigateTo('/auth/login')
     }
 })

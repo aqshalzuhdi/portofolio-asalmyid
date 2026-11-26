@@ -13,7 +13,7 @@ definePageMeta({
 const apiFetch = useApiFetch();
 
 const config = useRuntimeConfig()
-const sessionValue = import.meta.client ? useCookie('session').value : ''
+const { touchSession, clearSessionAndRedirect } = useAuth();
 
 const { fullDateTimeFormat } = useDateFormat()
 const { jobApplicationStatusToHtml } = useJobApplicationStatus()
@@ -90,9 +90,7 @@ const getDashboardTotal = async () => {
 	try {
 		const response = await apiFetch(`/dashboard`, {
 			method: 'GET',
-			query: {
-				session: sessionValue
-			}
+			query: {}
 		});
 
 		if (response?.status === false) {
@@ -101,6 +99,8 @@ const getDashboardTotal = async () => {
 
 		dashboardTotal.value = response.data ?? response
 	} catch (error) {
+		if(isUnauthorizedError(error)) return null;
+
 		if (config.public.appEnv != 'production') console.error('Gagal mengambil dashboard total:', error)
 
 		totalError.value = error.message || 'Gagal memuat dashboard overview'
@@ -156,7 +156,6 @@ const initLatestActivitiesTable = async () => {
 				}
 
 				return {
-					session: sessionValue,
 					draw: d.draw,
 					page: Math.floor(d.start / d.length) + 1,
 					per_page: d.length,
@@ -177,9 +176,15 @@ const initLatestActivitiesTable = async () => {
 				// json.recordsTotal = json.meta?.total ?? 0;
 				// json.recordsFiltered = json.meta?.total ?? 0;
 
+				touchSession();
 				return json.data || [];
 			},
 			error: function (xhr, error, code) {
+				if(xhr.status === 401) {
+					clearSessionAndRedirect();
+					return;
+				}
+
 				if (config.public.appEnv != 'production') console.error(
 					'Failed load Latest Activities:',
 					error,
@@ -312,7 +317,6 @@ const initRecentAccessTable = async () => {
 				}
 
 				return {
-					session: sessionValue,
 					draw: d.draw,
 					page: Math.floor(d.start / d.length) + 1,
 					per_page: d.length,
@@ -335,10 +339,16 @@ const initRecentAccessTable = async () => {
 				// json.recordsTotal = json.meta?.total ?? 0;
 				// json.recordsFiltered = json.meta?.total ?? 0;
 
+				touchSession();
 				return json.data || [];
 			},
 
 			error: function (xhr, error, code) {
+				if(xhr.status === 401) {
+					clearSessionAndRedirect();
+					return;
+				}
+				
 				if (config.public.appEnv != 'production') console.error(
 					'Gagal memuat Recent CV Access:',
 					error,
