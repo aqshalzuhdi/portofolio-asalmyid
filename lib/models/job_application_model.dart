@@ -16,6 +16,8 @@ part of 'model.dart';
 //   "created_at": "2026-11-09T09:13:03.020Z",
 //   "updated_at": "2026-11-09T09:13:11.323Z",
 //   "company": {}
+//   "job_application_sections": [],
+//   "job_application_activities": [],
 // },
 
 class JobApplicationModel extends Equatable {
@@ -34,6 +36,7 @@ class JobApplicationModel extends Equatable {
   final String? createdAt;
   final String? updatedAt;
   final CompanyModel? company;
+  final List<JobApplicationSectionModel>? jobApplicationSections;
   final List<JobApplicationActivityModel>? jobApplicationActivities;
 
   const JobApplicationModel({
@@ -52,6 +55,7 @@ class JobApplicationModel extends Equatable {
     this.createdAt,
     this.updatedAt,
     this.company,
+    this.jobApplicationSections,
     this.jobApplicationActivities,
   });
 
@@ -73,6 +77,13 @@ class JobApplicationModel extends Equatable {
         updatedAt: Utils.toStringSafe(data['updated_at']),
         company: (data['company'] != null)
             ? CompanyModel.fromJson(data['company'])
+            : null,
+        jobApplicationSections: (data['job_application_sections'] != null)
+            ? List<JobApplicationSectionModel>.from(
+                data['job_application_sections'].map(
+                  (e) => JobApplicationSectionModel.fromJson(e),
+                ),
+              ).toList()
             : null,
         jobApplicationActivities: (data['job_application_activities'] != null)
             ? List<JobApplicationActivityModel>.from(
@@ -99,6 +110,8 @@ class JobApplicationModel extends Equatable {
     String? createdAt,
     String? updatedAt,
     CompanyModel? company,
+    List<JobApplicationSectionModel>? jobApplicationSections,
+    List<JobApplicationActivityModel>? jobApplicationActivities,
   }) {
     return JobApplicationModel(
       id: id ?? this.id,
@@ -116,6 +129,10 @@ class JobApplicationModel extends Equatable {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       company: company ?? this.company,
+      jobApplicationSections:
+          jobApplicationSections ?? this.jobApplicationSections,
+      jobApplicationActivities:
+          jobApplicationActivities ?? this.jobApplicationActivities,
     );
   }
 
@@ -136,5 +153,7 @@ class JobApplicationModel extends Equatable {
     createdAt,
     updatedAt,
     company,
+    jobApplicationSections,
+    jobApplicationActivities,
   ];
 }

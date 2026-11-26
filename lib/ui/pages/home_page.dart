@@ -548,7 +548,7 @@ class _JobApplicationOverviewWidget extends StatelessWidget {
                     'Job Application Overview',
                     style: textStyle.copyWith(
                       fontWeight: extraBold,
-                      fontSize: 16,
+                      fontSize: 14,
                       letterSpacing: 0.4,
                     ),
                   ),
@@ -582,7 +582,9 @@ class _JobApplicationOverviewWidget extends StatelessWidget {
                   _OverviewCard(
                     title: 'Interview',
                     value: (state is DashboardOverviewSuccess)
-                        ? Utils.toStringSafe(state.data.applicationStatus!.interview).toString()
+                        ? Utils.toStringSafe(
+                            state.data.applicationStatus!.interview,
+                          ).toString()
                         : '0',
                     icon: Icons.video_camera_front,
                     iconColor: JobStatusHelper
@@ -597,7 +599,9 @@ class _JobApplicationOverviewWidget extends StatelessWidget {
                   _OverviewCard(
                     title: 'Screening',
                     value: (state is DashboardOverviewSuccess)
-                        ? Utils.toStringSafe(state.data.applicationStatus!.screening).toString()
+                        ? Utils.toStringSafe(
+                            state.data.applicationStatus!.screening,
+                          ).toString()
                         : '0',
                     icon: Icons.search,
                     iconColor: JobStatusHelper
@@ -765,7 +769,7 @@ class _LatestActivityWidget extends StatelessWidget {
                     'Latest Activities',
                     style: textStyle.copyWith(
                       fontWeight: extraBold,
-                      fontSize: 16,
+                      fontSize: 14,
                       letterSpacing: 0.4,
                     ),
                   ),
@@ -805,18 +809,25 @@ class _LatestActivityWidget extends StatelessWidget {
                       ? state.data
                             .map(
                               (e) => _LatestActivityCard(
-                                position:
-                                    e.jobApplication?.position ??
-                                    'Lorem ipsum dolor sit amet',
-                                companyName:
-                                    e.jobApplication?.company?.name ??
-                                    'PT ABCD EFGH',
+                                position: e.jobApplication?.position ?? '',
                                 companyLogoUrl:
                                     e.jobApplication?.company?.logo ?? '',
+                                companyName:
+                                    e.jobApplication?.company?.name ?? '',
+                                salary: e.jobApplication?.salary ?? 0,
                                 activityDate: Utils.formatDateTime(
                                   e.activityDate,
                                 ),
                                 status: Utils.toIntSafe(e.status) ?? 0,
+                                onTap: () {
+                                  Get.to(
+                                    JobApplicationActivityPage(
+                                      jobApplicationId: Utils.toIntSafe(
+                                        e.jobApplication?.id,
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
                             )
                             .toList()
@@ -843,18 +854,22 @@ class _LatestActivityWidget extends StatelessWidget {
 
 class _LatestActivityCard extends StatelessWidget {
   final String position;
-  final String companyName;
   final String companyLogoUrl;
+  final String companyName;
+  final int? salary;
   final String activityDate;
   final int status;
+  final VoidCallback? onTap;
   final bool isLoading;
 
   const _LatestActivityCard({
     required this.position,
-    required this.companyName,
     required this.companyLogoUrl,
+    required this.companyName,
+    this.salary,
     required this.activityDate,
     required this.status,
+    this.onTap,
     this.isLoading = false,
   });
 
@@ -878,108 +893,154 @@ class _LatestActivityCard extends StatelessWidget {
               ),
             ),
           )
-        : Container(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: kWhiteColor,
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: [
-                BoxShadow(
-                  color: kBlackColor.withValues(alpha: 0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, -5),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  // mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    // Container(
-                    //   padding: EdgeInsets.all(8),
-                    //   decoration: BoxDecoration(
-                    //     borderRadius: BorderRadius.circular(24),
-                    //     color: iconBgColor,
-                    //   ),
-                    //   child: Icon(icon, color: iconColor, size: 16),
-                    // ),
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: kBlackColor.withValues(alpha: 0.05),
-                            blurRadius: 10,
-                            offset: const Offset(0, -5),
+        : GestureDetector(
+            onTap: onTap,
+            child: Container(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: kWhiteColor,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: [
+                  BoxShadow(
+                    color: kBlackColor.withValues(alpha: 0.05),
+                    blurRadius: 10,
+                    offset: const Offset(0, -5),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    // mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // Container(
+                      //   padding: EdgeInsets.all(8),
+                      //   decoration: BoxDecoration(
+                      //     borderRadius: BorderRadius.circular(24),
+                      //     color: iconBgColor,
+                      //   ),
+                      //   child: Icon(icon, color: iconColor, size: 16),
+                      // ),
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: kBlackColor.withValues(alpha: 0.05),
+                              blurRadius: 10,
+                              offset: const Offset(0, -5),
+                            ),
+                          ],
+                        ),
+                        child: ClipOval(
+                          child: Image.network(
+                            companyLogoUrl,
+                            width: 32,
+                            height: 32,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return Container(
+                                width: 32,
+                                height: 32,
+                                color: kGreyColor.withValues(alpha: 0.1),
+                                child: Icon(
+                                  Icons.business,
+                                  size: 16,
+                                  color: kGreyColor,
+                                ),
+                              );
+                            },
                           ),
-                        ],
-                      ),
-                      child: ClipOval(
-                        child: Image.network(
-                          companyLogoUrl,
-                          width: 32,
-                          height: 32,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
-                            return Container(
-                              width: 32,
-                              height: 32,
-                              color: kGreyColor.withValues(alpha: 0.1),
-                              child: Icon(
-                                Icons.business,
-                                size: 16,
-                                color: kGreyColor,
-                              ),
-                            );
-                          },
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 14),
-                    Flexible(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            position,
-                            style: textStyle.copyWith(
-                              fontSize: 16,
-                              fontWeight: bold,
+                      const SizedBox(width: 14),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              position,
+                              style: textStyle.copyWith(
+                                fontSize: 14,
+                                fontWeight: bold,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          Text(
-                            companyName,
-                            style: textStyle.copyWith(
-                              fontSize: 14,
-                              fontWeight: medium,
+                            Text(
+                              companyName,
+                              style: textStyle.copyWith(
+                                fontSize: 12,
+                                fontWeight: medium,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
+                    ],
+                  ),
+                  // const Spacer(),
+                  Text(
+                    activityDate,
+                    style: textStyle.copyWith(fontSize: 12, fontWeight: medium),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  // const SizedBox(height: 4),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      spacing: 8,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        JobStatusWidget(
+                          status: JobApplicationStatus.fromInt(status),
+                        ),
+                        if ((salary ?? 0) > 0)
+                          Container(
+                            padding: EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: kDarkColor.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(24),
+                            ),
+                            child: Row(
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.payments,
+                                      size: 10,
+                                      color: kDarkColor,
+                                    ),
+                                    const SizedBox(width: 4),
+                                  ],
+                                ),
+                                Text(
+                                  Utils.toIntSafe(salary)?.toIdr() ?? '',
+                                  style: textStyle.copyWith(
+                                    fontSize: 10,
+                                    fontWeight: semiBold,
+                                    color: kDarkColor,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
-                  ],
-                ),
-                // const Spacer(),
-                Text(
-                  activityDate,
-                  style: textStyle.copyWith(fontSize: 14, fontWeight: medium),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                // const SizedBox(height: 4),
-                JobStatusWidget(status: JobApplicationStatus.fromInt(status)),
-              ],
+                  ),
+                ],
+              ),
             ),
           );
   }

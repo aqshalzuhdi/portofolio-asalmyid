@@ -118,7 +118,7 @@ class _LoginPageState extends State<LoginPage> {
             Icon(Icons.verified, size: 14, color: Colors.blue),
             const SizedBox(width: 4),
             Text(
-              'Asal.My.ID portal job telemetry Trust',
+              'Asal.My.ID portal job telemetry',
               style: textStyle.copyWith(
                 fontSize: 12,
                 fontWeight: regular,

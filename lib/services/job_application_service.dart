@@ -37,4 +37,27 @@ class JobApplicationService {
       );
     }
   }
+
+  Future<ApiReturnValueModel<JobApplicationModel>> find({
+    String id = '',
+  }) async {
+    var result = await ApiService().exec(
+      action + ("/find"),
+      HttpMethod.GET,
+      queryParameter: {'session': await Session.getSession(), 'id': id},
+    );
+
+    print(result);
+
+    if (result['status']) {
+      JobApplicationModel data = JobApplicationModel.fromJson(result['data']);
+
+      return ApiReturnValueModel(status: result['status'], data: data);
+    } else {
+      return ApiReturnValueModel(
+        message: result['message'] ?? 'Internal server error',
+        exception: result['exception'] ?? {'status': false},
+      );
+    }
+  }
 }
