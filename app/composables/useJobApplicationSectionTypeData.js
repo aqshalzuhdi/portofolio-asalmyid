@@ -3,6 +3,9 @@ export const useJobApplicationSectionTypeData = () => {
         { id: 'TEXT', text: 'TEXT (Default)' },
         { id: 'HEADING', text: 'HEADING (With styling)' },
         { id: 'CALLOUT', text: 'CALLOUT (Highlighted Box)' },
+        { id: 'BADGE', text: 'BADGE' },
+        { id: 'BADGE_H_SCROLL', text: 'BADGE Scroll Horizontal' },
+        { id: 'BADGE_V_SCROLL', text: 'BADGE Scroll Vertical' }
     ];
 
     const jobApplicationSectionItemTypeOptions = [
