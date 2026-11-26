@@ -6,6 +6,8 @@ definePageMeta({
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import Swal from 'sweetalert2'
 
+const apiFetch = useApiFetch();
+
 const tableRef = ref(null)
 let dataTableInstance = null
 let dtInterval = null
@@ -61,7 +63,7 @@ const initTable = async () => {
 
 		// 2. Tarik data langsung lewat AJAX DataTables (otomatis muncul loading saat fetch)
 		ajax: {
-			url: `${config.public.apiBase}/skill`,
+			url: `/api/skill`,
 			type: 'GET',
 			cache: true,
 			// headers: {
@@ -291,7 +293,7 @@ const handleFormSubmit = async () => {
 	const sessionValue = useCookie('session').value || localStorage.getItem('session')
 
 	try {
-		const response = await $fetch(`${config.public.apiBase}/skill`, {
+		const response = await apiFetch(`/skill`, {
 			method: 'POST',
 			body: {
 				action: skillModalAction.value,
@@ -363,7 +365,7 @@ const handleDelete = async (id) => {
 					id: id
 				}
 
-				const response = await $fetch(`${config.public.apiBase}/skill`, {
+				const response = await apiFetch(`/skill`, {
 					method: 'POST',
 					body: payload
 				})

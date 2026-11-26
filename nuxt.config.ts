@@ -3,8 +3,18 @@ export default defineNuxtConfig({
     modules: [
         '@nuxt/eslint',
         '@nuxt/ui',
+        'nuxt-csurf'
         // '@primevue/nuxt-module'
     ],
+
+    csurf: {
+        encryptSecret: process.env.NUXT_CSRF_SECRET,
+        cookie: {
+            path: '/',
+            httpOnly: true,
+            sameSite: 'strict',
+        },
+    },
 
     // primevue: {
     //     options: {
@@ -28,9 +38,8 @@ export default defineNuxtConfig({
 
     runtimeConfig: {
         public: {
-            // Masukkan URL utama API Anda di sini
-            apiBase: '',
-            appEnv: '', //production, testing, development
+            apiBase: process.env.NUXT_PUBLIC_API_BASE ?? '',
+            appEnv: process.env.NUXT_PUBLIC_APP_ENV ?? '', //production, testing, development
         }
     },
 
@@ -69,7 +78,7 @@ export default defineNuxtConfig({
     },
 
     routeRules: {
-        '/': { prerender: true }
+        '/': { prerender: false }
     },
 
     compatibilityDate: '2026-06-30',
