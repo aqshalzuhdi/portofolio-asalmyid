@@ -3,9 +3,8 @@ export const useJobApplicationSectionTypeData = () => {
         { id: 'TEXT', text: 'TEXT (Default)' },
         { id: 'HEADING', text: 'HEADING (With styling)' },
         { id: 'CALLOUT', text: 'CALLOUT (Highlighted Box)' },
-        { id: 'BADGE', text: 'BADGE' },
-        { id: 'BADGE_H_SCROLL', text: 'BADGE Scroll Horizontal' },
-        { id: 'BADGE_V_SCROLL', text: 'BADGE Scroll Vertical' }
+        { id: 'H_SCROLL', text: 'Card with Horizontal Scroll' },
+        { id: 'V_SCROLL', text: 'Card with Vertical Scroll' }
     ];
 
     const jobApplicationSectionItemTypeOptions = [
@@ -15,6 +14,8 @@ export const useJobApplicationSectionTypeData = () => {
         { id: 'CHECKLIST', text: 'CHECKLIST (✅)' },
         { id: 'QUOTE', text: 'QUOTE (Quoted Text)' },
         { id: 'CALLOUT', text: 'CALLOUT (Highlighted Box)' },
+        { id: 'BADGE', text: 'BADGE' },
+        { id: 'BADGE_CHECK', text: 'BADGE with Check Icon' },
     ];
 
     return {
