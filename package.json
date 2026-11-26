@@ -24,8 +24,10 @@
   },
   "devDependencies": {
     "@nuxt/eslint": "^1.17.0",
+    "@types/node": "^26.6.11",
     "eslint": "^10.13.0",
     "eslint-plugin-better-tailwindcss": "^4.10.0",
+    "nuxt-csurf": "^1.6.6",
     "typescript": "^6.0.3",
     "vue-tsc": "^3.3.13"
   },

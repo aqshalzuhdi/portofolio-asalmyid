@@ -6,6 +6,8 @@ definePageMeta({
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import Swal from 'sweetalert2'
 
+const apiFetch = useApiFetch();
+
 const { fullDateTimeFormat } = useDateFormat()
 const { employmentTypeOptions } = useEmploymentTypeData()
 const {
@@ -39,7 +41,7 @@ const fetchCompanies = async () => {
     companyErrorOption.value = '';
 
     try {
-        const response = await $fetch(`${config.public.apiBase}/company`)
+        const response = await apiFetch(`/company`)
         if(config.public.appEnv != 'production') console.log(response);
 
         const rawData = response.data || response
@@ -144,7 +146,7 @@ const initTable = async () => {
 
         // 2. Tarik data langsung lewat AJAX DataTables (otomatis muncul loading saat fetch)
         ajax: {
-            url: `${config.public.apiBase}/job-application`,
+            url: `/api/job-application`,
             type: 'GET',
             cache: true,
             // headers: {
@@ -456,7 +458,7 @@ const jobApplicationSectionInitTable = async () => {
 
         // 2. Tarik data langsung lewat AJAX DataTables (otomatis muncul loading saat fetch)
         ajax: {
-            url: `${config.public.apiBase}/job-application/section`,
+            url: `/api/job-application/section`,
             type: 'GET',
             cache: true,
             // headers: {
@@ -780,7 +782,7 @@ const jobApplicationSectionItemInitTable = async () => {
 
         // 2. Tarik data langsung lewat AJAX DataTables (otomatis muncul loading saat fetch)
         ajax: {
-            url: `${config.public.apiBase}/job-application/section/item`,
+            url: `/api/job-application/section/item`,
             type: 'GET',
             cache: true,
             // headers: {
@@ -1195,7 +1197,7 @@ const handleFormSubmit = async () => {
         const companyOptionSelected = companyOptions.value.find(item => item.id == companyIdSelected);
         const companyTextSelected = companyOptionSelected ? companyOptionSelected.text : '';
 
-        const response = await $fetch(`${config.public.apiBase}/job-application`, {
+        const response = await apiFetch(`/job-application`, {
             method: 'POST',
             body: {
                 action: action,
@@ -1270,7 +1272,7 @@ const jobApplicationSectionHandleFormSubmit = async () => {
     const action = jobApplicationSectionFormModalAction.value;
 
     try {
-        const response = await $fetch(`${config.public.apiBase}/job-application/section`, {
+        const response = await apiFetch(`/job-application/section`, {
             method: 'POST',
             body: {
                 action: action,
@@ -1335,7 +1337,7 @@ const jobApplicationSectionItemHandleFormSubmit = async () => {
     if(config.public.appEnv != 'production') console.log('jobApplicationSectionId', jobApplicationSectionId);
 
     try {
-        const response = await $fetch(`${config.public.apiBase}/job-application/section/item`, {
+        const response = await apiFetch(`/job-application/section/item`, {
             method: 'POST',
             body: {
                 action: action,
@@ -1394,7 +1396,7 @@ const activityHandleFormSubmit = async (showMsgBox = true) => {
     const sessionValue = useCookie('session').value || ''
 
     try {
-        const response = await $fetch(`${config.public.apiBase}/job-application/activity`, {
+        const response = await apiFetch(`/job-application/activity`, {
             method: 'POST',
             body: {
                 action: jobApplicationActivityModalAction.value,
@@ -1469,7 +1471,7 @@ const handleDelete = async (id) => {
                     id: id
                 }
 
-                const response = await $fetch(`${config.public.apiBase}/job-application`, {
+                const response = await apiFetch(`/job-application`, {
                     method: 'POST',
                     body: payload
                 })
@@ -1538,7 +1540,7 @@ const jobApplicationSectionHandleDelete = async (id) => {
                     id: id
                 }
 
-                const response = await $fetch(`${config.public.apiBase}/job-application/section`, {
+                const response = await apiFetch(`/job-application/section`, {
                     method: 'POST',
                     body: payload
                 })
@@ -1607,7 +1609,7 @@ const jobApplicationSectionItemHandleDelete = async (id) => {
                     id: id
                 }
 
-                const response = await $fetch(`${config.public.apiBase}/job-application/section/item`, {
+                const response = await apiFetch(`/job-application/section/item`, {
                     method: 'POST',
                     body: payload
                 })
