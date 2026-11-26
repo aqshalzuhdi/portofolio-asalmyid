@@ -24,17 +24,42 @@ enum JobApplicationStatus {
       orElse: () => JobApplicationStatus.applied,
     );
   }
+
+  static String defaultNote(JobApplicationStatus status) {
+    return switch (status) {
+      JobApplicationStatus.applied => 'Application submitted and logged.',
+      JobApplicationStatus.underReview =>
+        'Application is currently under review by the recruitment team.',
+      JobApplicationStatus.portfolioReview =>
+        'Recruiter visited portfolio link; status updated to Portfolio Review.',
+      JobApplicationStatus.shortlisted =>
+        'Candidate shortlisted for the next selection stage.',
+      JobApplicationStatus.assesment =>
+        'Technical assessment or test stage assigned.',
+      JobApplicationStatus.interviewHr => 'HR interview stage scheduled.',
+      JobApplicationStatus.interviewUser => 'User interview stage scheduled.',
+      JobApplicationStatus.offering => 'Job offer extended to candidate.',
+      JobApplicationStatus.hired => 'Candidate officially hired.',
+      JobApplicationStatus.rejected =>
+        'Application was not selected to proceed.',
+      JobApplicationStatus.withdrawn => 'Application withdrawn by candidate.',
+      JobApplicationStatus.onHold =>
+        'Recruitment process is temporarily on hold.',
+    };
+  }
 }
 
 class JobStatusConfig {
   final String label;
   final Color primary;
   final Color text;
+  final IconData icon;
 
   const JobStatusConfig({
     required this.label,
     required this.primary,
     required this.text,
+    required this.icon,
   });
 }
 
@@ -44,63 +69,79 @@ class JobStatusHelper {
       label: 'Rejected',
       primary: Color(0xFFE11D48),
       text: Color(0xFF9F1239),
+      icon: Icons.cancel_rounded,
     ),
     JobApplicationStatus.applied: JobStatusConfig(
       label: 'Applied',
       primary: Color(0xFF6366F1),
       text: Color(0xFF3730A3),
+      icon: Icons.send_rounded,
     ),
     JobApplicationStatus.underReview: JobStatusConfig(
       label: 'Under Review',
       primary: Color(0xFF8B5CF6),
       text: Color(0xFF5B21B6),
+      icon: Icons.manage_search_rounded,
     ),
     JobApplicationStatus.portfolioReview: JobStatusConfig(
-      label: 'Portfolio Review',
+      label: 'Portfolio Visit',
       primary: Color(0xFF0284C7),
       text: Color(0xFF075985),
+      icon: Icons.folder_special_rounded,
     ),
     JobApplicationStatus.shortlisted: JobStatusConfig(
       label: 'Shortlisted',
       primary: Color(0xFF0284C7),
       text: Color(0xFF075985),
+      icon: Icons.bookmark_added_rounded,
     ),
     JobApplicationStatus.assesment: JobStatusConfig(
       label: 'Assesment',
-      primary: Color(0xFF0284C7), // warning
-      text: Color(0xFF075985), // warning
+      primary: Color(0xFF0284C7),
+      text: Color(0xFF075985),
+      icon: Icons.assignment_rounded,
     ),
     JobApplicationStatus.interviewHr: JobStatusConfig(
       label: 'Interview HR',
-      primary: Color(0xFF0284C7), // warning
-      text: Color(0xFF075985), // warning
+      primary: Color(0xFF0284C7),
+      text: Color(0xFF075985),
+      icon: Icons.person_search_rounded,
     ),
     JobApplicationStatus.interviewUser: JobStatusConfig(
       label: 'Interview User',
-      primary: Color(0xFF0284C7), // warning
-      text: Color(0xFF075985), // warning
+      primary: Color(0xFF0284C7),
+      text: Color(0xFF075985),
+      icon: Icons.groups_rounded,
     ),
     JobApplicationStatus.offering: JobStatusConfig(
       label: 'Offering',
       primary: Color(0xFF059669),
       text: Color(0xFF065F46),
+      icon: Icons.local_offer_rounded,
     ),
     JobApplicationStatus.hired: JobStatusConfig(
       label: 'Hired',
-      primary: Color(0xFF0284C7), // success
-      text: Color(0xFF075985), // success
+      primary: Color(0xFF0284C7),
+      text: Color(0xFF075985),
+      icon: Icons.check_circle_rounded,
     ),
     JobApplicationStatus.withdrawn: JobStatusConfig(
       label: 'Withdrawn',
       primary: Color(0xFF64748B),
       text: Color(0xFF334155),
+      icon: Icons.undo_rounded,
     ),
     JobApplicationStatus.onHold: JobStatusConfig(
       label: 'On Hold',
       primary: Color(0xFF64748B),
       text: Color(0xFF334155),
+      icon: Icons.pause_circle_rounded,
     ),
   };
+
+  static JobStatusConfig getConfig(JobApplicationStatus status) {
+    return properties[status] ?? properties[JobApplicationStatus.applied]!;
+  }
 }
 
 class JobStatusWidget extends StatelessWidget {

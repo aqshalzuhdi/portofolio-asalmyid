@@ -1,7 +1,10 @@
 part of 'page.dart';
 
+enum _SectionCardType { text, heading, callout, hScroll, vScroll }
+
 class JobApplicationActivityPage extends StatefulWidget {
-  const new({super.key});
+  final int? jobApplicationId;
+  const new({super.key, required this.jobApplicationId});
 
   @override
   State<JobApplicationActivityPage> createState() =>
@@ -11,37 +14,78 @@ class JobApplicationActivityPage extends StatefulWidget {
 class _JobApplicationActivityPageState
     extends State<JobApplicationActivityPage> {
   @override
+  void initState() {
+    super.initState();
+    _initialize();
+  }
+
+  void _initialize() async {
+    context.read<JobApplicationFindCubit>().fetch(
+      id: Utils.toStringSafe(widget.jobApplicationId),
+    );
+  }
+
+  Future<void> _refreshData() async {
+    _initialize();
+    await Future.delayed(const Duration(seconds: 2));
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return InitialPage(
-      title: Text(
-        'Job Application Activity',
-        style: textStyle.copyWith(fontSize: 16, fontWeight: bold),
-      ),
-      centerTitle: true,
-      appBarActions: [
-        IconButton(
-          icon: Icon(Icons.edit_note, color: kBlackColor, size: 28),
-          onPressed: () {},
-        ),
-      ],
-      children: [
-        _JobActivityCompanyWidget(),
-        const SizedBox(height: 14),
-        _JobApplicationAttachmentFileWidget(),
-        const SizedBox(height: 14),
-        _JobActivityRecruitmentPipelineWidget(),
-        const SizedBox(height: 14),
-        _JobActivityDescriptionWidget(),
-      ],
+    return BlocBuilder<JobApplicationFindCubit, JobApplicationFindState>(
+      builder: (context, state) {
+        return InitialPage(
+          onRefresh: _refreshData,
+          title: Text(
+            'Job Application Detail',
+            style: textStyle.copyWith(fontSize: 16, fontWeight: bold),
+          ),
+          centerTitle: true,
+          appBarActions: [
+            IconButton(
+              icon: Icon(Icons.edit, color: kBlackColor, size: 18),
+              onPressed: () {},
+            ),
+          ],
+          children: (state is JobApplicationFindSuccess)
+              ? [
+                  _JobActivityApplicationWidget(data: state.data),
+                  const SizedBox(height: 14),
+                  _JobActivityRecruitmentPipelineWidget(data: state.data),
+                  const SizedBox(height: 14),
+                  _JobApplicationDetail(data: state.data),
+                  const SizedBox(height: 14),
+                  _JobApplicationCompanyProfileWidget(data: state.data),
+                  const SizedBox(height: 14),
+                  _JobApplicationSectionWidget(data: state.data),
+                ]
+              : [
+                  _LoadingCardWidget(),
+                  const SizedBox(height: 14),
+                  _LoadingCardWidget(),
+                  const SizedBox(height: 14),
+                  _LoadingCardWidget(),
+                  const SizedBox(height: 14),
+                  _LoadingCardWidget(),
+                  const SizedBox(height: 14),
+                  _LoadingCardWidget(),
+                  const SizedBox(height: 14),
+                  _LoadingCardWidget(),
+                ],
+        );
+      },
     );
   }
 }
 
-class _JobActivityCompanyWidget extends StatelessWidget {
-  const _JobActivityCompanyWidget();
+class _JobActivityApplicationWidget extends StatelessWidget {
+  final JobApplicationModel? data;
+  const _JobActivityApplicationWidget({this.data});
 
   @override
   Widget build(BuildContext context) {
+    CompanyModel company = data?.company ?? CompanyModel();
+
     return Container(
       padding: EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -50,100 +94,127 @@ class _JobActivityCompanyWidget extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
                 width: 50,
                 height: 50,
-                padding: EdgeInsets.all(10),
+                padding: const EdgeInsets.all(10),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(14),
                   // color: kPrimaryColor,
                 ),
-                child: Image.network(
-                  'https://backoffice.asal.my.id/images/brands/slack.png',
+                child: ClipOval(
+                  child: Image.network(
+                    company.logo ?? '',
+                    width: 32,
+                    height: 32,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      return Container(
+                        width: 32,
+                        height: 32,
+                        color: kGreyColor.withValues(alpha: 0.1),
+                        child: Icon(
+                          Icons.business,
+                          size: 16,
+                          color: kGreyColor,
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'AI Engineer',
-                    style: textStyle.copyWith(
-                      fontWeight: extraBold,
-                      fontSize: 16,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      company.name ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textStyle.copyWith(
+                        color: kBlackColor,
+                        fontSize: 10,
+                        fontWeight: regular,
+                      ),
                     ),
-                  ),
-                  Text(
-                    'Putra Boga Group',
-                    style: textStyle.copyWith(
-                      color: kBlackColor,
-                      fontSize: 12,
-                      fontWeight: regular,
+                    Text(
+                      data?.position ?? '',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: textStyle.copyWith(
+                        fontWeight: extraBold,
+                        fontSize: 12,
+                      ),
                     ),
-                  ),
-                  Text(
-                    'Penyetan Cok • D\'Cost Affiliate • Retail F&B',
-                    style: textStyle.copyWith(
-                      color: kGreyColor,
-                      fontSize: 8,
-                      fontWeight: bold,
+                    Text(
+                      company.industry ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textStyle.copyWith(
+                        color: kGreyColor,
+                        fontSize: 8,
+                        fontWeight: bold,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              if ((data?.jobIdentity ?? '').isNotEmpty) ...[
+                const SizedBox(width: 8),
+                _BadgeWidget(
+                  text: '#${data!.jobIdentity}',
+                  color: kDarkColor,
+                  fontSize: 10,
+                  fontWeight: medium,
+                  borderRadius: 24,
+                ),
+              ],
             ],
           ),
-          const SizedBox(height: 16),
-          Container(
-            padding: EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: kPrimaryColor.withValues(alpha: 0.05),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: GridView(
-              shrinkWrap: true,
-              padding: EdgeInsets.only(top: 18),
-              physics: const NeverScrollableScrollPhysics(), // Wajib agar tidak error saat digabung dengan CustomScrollView
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2, // Mengubah menjadi 2 kolom
-                crossAxisSpacing: 12, // Jarak horizontal antar card
-                mainAxisSpacing: 4, // Jarak vertikal antar card
-                childAspectRatio: 1.8, // Mengatur rasio tinggi/lebar card. Sesuaikan (misal 1.0 atau 0.8) jika card terlalu tinggi/pendek
-              ),
+          const SizedBox(height: 14),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: 3,
               children: [
-                _JobActivityCompanyCardWidget(
-                  icon: Icons.money_outlined,
-                  iconColor: kPrimaryColor,
-                  title: 'Salary',
-                  value: 'Rp10.000.000',
-                  subValue: 'Negotiable',
-                ),
-                _JobActivityCompanyCardWidget(
-                  icon: Icons.map_outlined,
-                  iconColor: Colors.lightBlue,
-                  title: 'Location',
-                  value: 'Surabaya, East Java',
-                  subValue: 'On-site • Remote',
-                ),
-                _JobActivityCompanyCardWidget(
-                  icon: Icons.work,
-                  iconColor: Colors.green,
-                  title: 'Type',
-                  value: 'Full-time',
-                  subValue: 'Permanent',
-                ),
-                _JobActivityCompanyCardWidget(
-                  icon: Icons.send,
-                  iconColor: Colors.pink,
-                  title: 'Applied',
-                  value: '09 Nov 2026',
-                  subValue: 'CV Auto-generate',
-                ),
+                ((data!.location ?? '').isNotEmpty)
+                    ? _BadgeWidget(
+                        icon: Icons.location_pin,
+                        text: data!.location ?? '',
+                        color: kDarkColor,
+                        fontSize: 10,
+                        fontWeight: medium,
+                        borderRadius: 24,
+                      )
+                    : const SizedBox(),
+                (data!.jobType.toString().isNotEmpty)
+                    ? _BadgeWidget(
+                        icon: Icons.business_center,
+                        text: data!.jobType ?? '',
+                        color: kDarkColor,
+                        fontSize: 10,
+                        fontWeight: medium,
+                        borderRadius: 24,
+                      )
+                    : const SizedBox(),
+                (Utils.toStringSafe(data!.salary)!.isNotEmpty &&
+                        Utils.toIntSafe(data!.salary) != 0)
+                    ? _BadgeWidget(
+                        icon: Icons.payments,
+                        text: data!.salary!.toIdr(),
+                        color: kDarkColor,
+                        fontSize: 10,
+                        fontWeight: medium,
+                        borderRadius: 24,
+                      )
+                    : const SizedBox(),
               ],
             ),
           ),
@@ -153,71 +224,176 @@ class _JobActivityCompanyWidget extends StatelessWidget {
   }
 }
 
-class _JobActivityCompanyCardWidget extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  final Color iconColor;
-  final String value;
-  final String? subValue;
-
-  const _JobActivityCompanyCardWidget({
-    required this.title,
-    required this.icon,
-    required this.iconColor,
-    required this.value,
-    this.subValue,
-  });
+class _JobApplicationDetail extends StatelessWidget {
+  final JobApplicationModel? data;
+  const _JobApplicationDetail({this.data});
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      // mainAxisAlignment: MainAxisAlignment.center,
+    return Column(
       children: [
-        Container(
-          padding: EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: iconColor.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: Icon(icon, size: 18, color: iconColor),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 4,
+              height: 18,
+              decoration: BoxDecoration(
+                color: kBlackColor,
+                borderRadius: BorderRadius.circular(24),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'APPLICATION DETAILS',
+              style: textStyle.copyWith(
+                fontWeight: extraBold,
+                fontSize: 12,
+                letterSpacing: 0.8,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 8),
-        Flexible(
+        const SizedBox(height: 8),
+        Container(
+          padding: EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            color: kWhiteColor,
+          ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            // mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                title,
-                style: textStyle.copyWith(
-                  fontSize: 14,
-                  fontWeight: regular,
-                  color: kGreyColor,
+              IntrinsicHeight(
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(
+                      child: _BadgeJobApplicationDetailWidget(
+                        title: 'SOURCE',
+                        content: data?.source ?? '',
+                      ),
+                    ),
+                    Expanded(
+                      child: _BadgeJobApplicationDetailWidget(
+                        title: 'SUBMISSION',
+                        content: data?.applyIn ?? '',
+                      ),
+                    ),
+                  ],
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
-              Text(
-                value,
-                style: textStyle.copyWith(
-                  fontWeight: bold,
-                  fontSize: 14,
-                  color: kBlackColor,
+              const SizedBox(height: 8),
+              IntrinsicHeight(
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(
+                      child: _BadgeJobApplicationDetailWidget(
+                        title: 'APPLIED AT',
+                        content: Utils.formatDateTime(data?.appliedAt),
+                      ),
+                    ),
+                    Expanded(
+                      child: _BadgeJobApplicationDetailWidget(
+                        title: 'LATEST ACTIVITY',
+                        content: Utils.formatDateTime(
+                          data?.jobApplicationActivities?.first.activityDate,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
-              Text(
-                subValue!,
-                style: textStyle.copyWith(
-                  fontSize: 12,
-                  fontWeight: medium,
-                  color: Colors.green,
+              ((data?.notes ?? '').isNotEmpty)
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 8),
+                        _BadgeJobApplicationDetailWidget(
+                          title: 'NOTES',
+                          content:
+                              Utils.toStringSafe(data?.notes ?? '-') ?? '-',
+                          textOverflow: null,
+                          textMaxLines: null,
+                        ),
+                      ],
+                    )
+                  : const SizedBox(),
+              if ((data?.cvUrl ?? '').isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: kPrimaryColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                color: kPrimaryColor.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                              child: Icon(
+                                Icons.picture_as_pdf_rounded,
+                                color: kPrimaryColor,
+                                size: 14,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    Utils.generateCvFileName(
+                                      companyName: data?.company?.name ?? '',
+                                      jobIdentity: data?.jobIdentity ?? '',
+                                    ),
+                                    style: textStyle.copyWith(
+                                      fontSize: 10,
+                                      fontWeight: bold,
+                                      color: kBlackColor,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    'Save in Google Drive',
+                                    style: textStyle.copyWith(
+                                      fontSize: 8,
+                                      fontWeight: regular,
+                                      color: kGreyColor,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      InkWell(
+                        onTap: () {},
+                        child: Icon(
+                          Icons.download,
+                          color: kPrimaryColor,
+                          size: 16,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              ],
             ],
           ),
         ),
@@ -226,86 +402,204 @@ class _JobActivityCompanyCardWidget extends StatelessWidget {
   }
 }
 
-class _JobApplicationAttachmentFileWidget extends StatelessWidget {
-  const _JobApplicationAttachmentFileWidget();
+class _BadgeJobApplicationDetailWidget extends StatelessWidget {
+  final String title;
+  final String content;
+  final TextOverflow? textOverflow;
+  final int? textMaxLines;
+
+  const _BadgeJobApplicationDetailWidget({
+    required this.title,
+    required this.content,
+    this.textOverflow = TextOverflow.ellipsis,
+    this.textMaxLines = 1,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
+      padding: EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: kGreyColor.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: textStyle.copyWith(
+              fontSize: 8,
+              color: kBlackColor.withValues(alpha: 0.6),
+              letterSpacing: 1.3,
+            ),
+            overflow: TextOverflow.ellipsis,
+            maxLines: 1,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            content,
+            style: textStyle.copyWith(fontSize: 10, color: kBlackColor),
+            overflow: textOverflow,
+            maxLines: textMaxLines,
+            textAlign: TextAlign.justify,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _JobApplicationCompanyProfileWidget extends StatelessWidget {
+  final JobApplicationModel? data;
+
+  const _JobApplicationCompanyProfileWidget({this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    CompanyModel company = data?.company ?? CompanyModel();
+    return Container(
       padding: EdgeInsets.all(14),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         color: kWhiteColor,
       ),
-      child: Container(
-        padding: EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: kGreyColor.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Flexible(
-              child: Row(
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: Colors.red.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: Icon(Icons.file_copy, color: Colors.red, size: 14),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'CV_PT-LOREM-IPSUM-2AFG.pdfCV_PT-LOREM-IPSUM-2AFG.pdfCV_PT-LOREM-IPSUM-2AFG.pdfCV_PT-LOREM-IPSUM-2AFG.pdf',
-                          style: textStyle.copyWith(
-                            fontSize: 12,
-                            fontWeight: bold,
-                            color: kBlackColor,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          'Save in Google Drive',
-                          style: textStyle.copyWith(
-                            fontSize: 10,
-                            fontWeight: regular,
-                            color: kGreyColor,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+      child: Column(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Icon(Icons.corporate_fare, size: 14, color: kPrimaryColor),
+              const SizedBox(width: 8),
+              Text(
+                'COMPANY PROFILE',
+                style: textStyle.copyWith(
+                  fontSize: 12,
+                  color: kBlackColor,
+                  fontWeight: bold,
+                ),
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
               ),
-            ),
-            const SizedBox(width: 10),
-            InkWell(
-              onTap: () {},
-              child: Icon(Icons.download, color: Colors.blue, size: 24),
-            ),
-          ],
-        ),
+            ],
+          ),
+          Divider(
+            color: kGreyColor.withValues(alpha: 0.3),
+            thickness: 1,
+            height: 24,
+          ),
+          Row(
+            children: [
+              Icon(Icons.apartment_outlined, size: 14, color: kPrimaryColor),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ((company.name ?? '').isNotEmpty)
+                        ? Text(
+                            company.name ?? '',
+                            style: textStyle.copyWith(
+                              fontSize: 12,
+                              fontWeight: bold,
+                              color: kBlackColor,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          )
+                        : const SizedBox(),
+                    ((company.industry ?? '').isNotEmpty)
+                        ? Text(
+                            company.industry ?? '',
+                            style: textStyle.copyWith(
+                              fontSize: 10,
+                              fontWeight: regular,
+                              color: kGreyColor,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          )
+                        : const SizedBox(),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ((company.address ?? '').isNotEmpty)
+              ? Row(
+                  children: [
+                    Icon(Icons.location_pin, size: 14, color: kPrimaryColor),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        company.address ?? '',
+                        style: textStyle.copyWith(
+                          fontSize: 12,
+                          color: kGreyColor,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
+                  ],
+                )
+              : const SizedBox(),
+          const SizedBox(height: 8),
+          ((company.website ?? '').isNotEmpty)
+              ? Row(
+                  children: [
+                    Icon(Icons.language, size: 14, color: kPrimaryColor),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        company.website ?? '',
+                        style: textStyle.copyWith(
+                          fontSize: 12,
+                          color: kGreyColor,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
+                  ],
+                )
+              : const SizedBox(),
+          const SizedBox(height: 8),
+          ((company.email ?? '').isNotEmpty)
+              ? Row(
+                  children: [
+                    Icon(Icons.email_outlined, size: 14, color: kPrimaryColor),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        company.email ?? '',
+                        style: textStyle.copyWith(
+                          fontSize: 12,
+                          color: kGreyColor,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
+                  ],
+                )
+              : const SizedBox(),
+        ],
       ),
     );
   }
 }
 
 class _JobActivityRecruitmentPipelineWidget extends StatelessWidget {
-  const _JobActivityRecruitmentPipelineWidget();
+  final JobApplicationModel? data;
+
+  const _JobActivityRecruitmentPipelineWidget({this.data});
 
   @override
   Widget build(BuildContext context) {
+    List<JobApplicationActivityModel> jobApplicationActivities =
+        data?.jobApplicationActivities ?? [];
     return Container(
       padding: EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -321,11 +615,15 @@ class _JobActivityRecruitmentPipelineWidget extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Recruitment Pipeline',
-                    style: textStyle.copyWith(fontSize: 16, fontWeight: bold),
+                    'RECRUITMENT PIPELINE',
+                    style: textStyle.copyWith(
+                      fontSize: 12,
+                      fontWeight: bold,
+                      letterSpacing: 0.6,
+                    ),
                   ),
                   Text(
-                    'Latest status recruitment pipeline',
+                    'Stage updates and activity log',
                     style: textStyle.copyWith(
                       fontSize: 10,
                       fontWeight: regular,
@@ -334,16 +632,16 @@ class _JobActivityRecruitmentPipelineWidget extends StatelessWidget {
                   ),
                 ],
               ),
-              InkWell(
-                onTap: () {},
-                child: Row(
+              IconButton(
+                onPressed: () {},
+                icon: Row(
                   children: [
-                    Icon(Icons.add, size: 14),
+                    Icon(Icons.add, size: 10),
                     const SizedBox(width: 4),
                     Text(
                       'Add',
                       style: textStyle.copyWith(
-                        fontSize: 14,
+                        fontSize: 10,
                         fontWeight: regular,
                       ),
                       maxLines: 1,
@@ -355,21 +653,24 @@ class _JobActivityRecruitmentPipelineWidget extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          _JobApplicationActivityPipelineDetailWidget(
-            icon: Icons.check,
-            iconColor: Colors.green,
-            title: 'Applied',
-            date: '09 Nov 2026, 17.45 WIB',
-            description: '',
-            isNextData: true,
-          ),
-          _JobApplicationActivityPipelineDetailWidget(
-            icon: Icons.remove_red_eye,
-            iconColor: kGreyColor,
-            title: 'Shortlist',
-            date: '10 Nov 2026, 13.45 WIB',
-            description: 'HR was view your CV',
-            isNextData: false,
+          Column(
+            children: List.generate(jobApplicationActivities.length, (index) {
+              final item = jobApplicationActivities[index];
+              final status = JobApplicationStatus.fromInt(item.status ?? 1);
+              final isLatest = index == 0;
+              final isNextData = index < jobApplicationActivities.length - 1;
+
+              return _JobApplicationActivityPipelineDetailWidget(
+                activityType: item.activityType ?? '',
+                status: status,
+                date: Utils.formatDateTime(item.activityDate),
+                notes: item.notes,
+                ipAddress: item.ipAddress,
+                userAgent: item.userAgent,
+                isLatest: isLatest,
+                isNextData: isNextData,
+              );
+            }),
           ),
         ],
       ),
@@ -378,151 +679,189 @@ class _JobActivityRecruitmentPipelineWidget extends StatelessWidget {
 }
 
 class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final String title;
+  final String activityType;
+  final JobApplicationStatus status;
   final String date;
-  final String? description;
+  final String? notes;
+  final String? ipAddress;
+  final String? userAgent;
+  final bool isLatest;
   final bool isNextData;
 
   const _JobApplicationActivityPipelineDetailWidget({
-    required this.icon,
-    required this.iconColor,
-    required this.title,
+    required this.activityType,
+    required this.status,
     required this.date,
-    this.description,
+    this.notes,
+    this.ipAddress,
+    this.userAgent,
+    this.isLatest = false,
     this.isNextData = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final config = JobStatusHelper.getConfig(status);
+    String cleanNotes = (notes ?? '').trim();
+
+    if (cleanNotes == 'First activity') cleanNotes = '';
+    if (cleanNotes.isEmpty) {
+      cleanNotes = JobApplicationStatus.defaultNote(status);
+    }
+
+    final metaParts = <String>[
+      if ((ipAddress ?? '').trim().isNotEmpty) 'IP: ${ipAddress!.trim()}',
+      if ((userAgent ?? '').trim().isNotEmpty) 'UA: ${userAgent!.trim()}',
+    ];
+
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            width: 30,
+            width: 20,
             child: Column(
               children: [
+                const SizedBox(height: 3),
                 Container(
-                  width: 30,
-                  height: 30,
+                  width: 15,
+                  height: 15,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(24),
-                    color: iconColor.withValues(alpha: 0.2),
+                    color: kWhiteColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isLatest ? config.primary : kDarkColor,
+                      width: 2.5,
+                    ),
                   ),
-                  child: Icon(icon, size: 16, color: iconColor),
                 ),
-                if (isNextData) const SizedBox(height: 4),
                 if (isNextData)
                   Expanded(
                     child: Center(
                       child: Container(
-                        width: 2,
-                        color: kGreyColor.withValues(alpha: 0.2),
+                        width: 1.5,
+                        color: kGreyColor.withValues(alpha: 0.25),
                       ),
                     ),
                   ),
-                if (isNextData) const SizedBox(height: 6),
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: textStyle.copyWith(
-                    fontSize: 14,
-                    fontWeight: bold,
-                    color: kBlackColor,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isNextData ? 18 : 0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: kGreyColor.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: kGreyColor.withValues(alpha: 0.2),
+                          ),
+                        ),
+                        child: Text(
+                          // activityType.isNotEmpty ? activityType : 'ACTIVITY',
+                          config.label,
+                          style: textStyle.copyWith(
+                            fontSize: 10,
+                            fontWeight: bold,
+                            letterSpacing: 0.4,
+                            color: kDarkColor,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          date,
+                          textAlign: TextAlign.end,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textStyle.copyWith(
+                            fontSize: 10,
+                            fontWeight: regular,
+                            color: kGreyColor,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                Text(
-                  date,
-                  style: textStyle.copyWith(
-                    fontSize: 10,
-                    fontWeight: regular,
-                    color: kGreyColor,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  description!,
-                  style: textStyle.copyWith(
-                    fontSize: 12,
-                    fontWeight: regular,
-                    color: kBlackColor,
-                  ),
-                ),
-                if (description != '') const SizedBox(height: 18),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+                  const SizedBox(height: 8),
 
-class _JobActivityDescriptionWidget extends StatelessWidget {
-  const _JobActivityDescriptionWidget();
+                  // Text(
+                  //   'Status: ${config.label} (Status: ${status.code})',
+                  //   style: textStyle.copyWith(
+                  //     fontSize: 13,
+                  //     fontWeight: bold,
+                  //     color: kBlackColor,
+                  //   ),
+                  // ),
+                  if (cleanNotes.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      cleanNotes,
+                      style: textStyle.copyWith(
+                        fontSize: 11,
+                        height: 1.45,
+                        fontWeight: regular,
+                        color: kGreyColor,
+                      ),
+                      textAlign: TextAlign.justify,
+                      // overflow: TextOverflow.ellipsis,
+                      // maxLines: 3,
+                    ),
+                  ],
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        color: kWhiteColor,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Description',
-            style: textStyle.copyWith(
-              fontSize: 16,
-              fontWeight: bold,
-              color: kBlackColor,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Lorem ipsum dolor sit amet Lorem ipsum dolor sit amet Lorem ipsum dolor sit amet',
-            textAlign: TextAlign.justify,
-            style: textStyle.copyWith(
-              fontSize: 12,
-              fontWeight: regular,
-              color: kGreyColor,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'Requirement & Job Description',
-            style: textStyle.copyWith(
-              fontSize: 14,
-              fontWeight: bold,
-              color: kBlackColor,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            spacing: 4,
-            children: [
-              _JobApplicationRequirementWidget(text: 'Hello World!'),
-              _JobApplicationRequirementWidget(text: 'YOLOv8, Python, PyTorch'),
-              _JobApplicationRequirementWidget(text: 'Bekerja sama'),
-              _JobApplicationRequirementWidget(
-                text: 'Lorem ipsum dolor sit amet, Lorem ipsum dolor sit amet, Lorem ipsum dolor sit amet',
+                  if (metaParts.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: kGreyColor.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.fingerprint_rounded,
+                            size: 14,
+                            color: kGreyColor,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              metaParts.join(' • '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textStyle.copyWith(
+                                fontSize: 10,
+                                fontWeight: regular,
+                                color: kGreyColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
               ),
-            ],
+            ),
           ),
         ],
       ),
@@ -530,42 +869,641 @@ class _JobActivityDescriptionWidget extends StatelessWidget {
   }
 }
 
-class _JobApplicationRequirementWidget extends StatelessWidget {
-  final String text;
-  const _JobApplicationRequirementWidget({required this.text});
+class _JobApplicationSectionWidget extends StatelessWidget {
+  final JobApplicationModel? data;
+
+  const _JobApplicationSectionWidget({this.data});
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        decoration: BoxDecoration(
-          color: Colors.green.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          // mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
+    final rawSections = data?.jobApplicationSections;
+    if (rawSections == null || rawSections.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final sortedSections = [...rawSections]
+      ..sort((a, b) => (a.displayOrder ?? 0).compareTo(b.displayOrder ?? 0));
+
+    final renderableSections = sortedSections.where((s) {
+      final isTitleVisible =
+          (s.visibility ?? 1) == 1 && (s.title ?? '').trim().isNotEmpty;
+      final hasItems = (s.jobApplicationSectionItems ?? []).isNotEmpty;
+      return isTitleVisible || hasItems;
+    }).toList();
+
+    if (renderableSections.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Icon(Icons.circle, size: 8, color: Colors.green),
+            Container(
+              width: 4,
+              height: 16,
+              decoration: BoxDecoration(
+                color: kPrimaryColor,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
             const SizedBox(width: 8),
-            Flexible(
+            Expanded(
               child: Text(
-                text,
-                textAlign: TextAlign.justify,
+                'JOB DETAILS & REQUIREMENTS',
                 style: textStyle.copyWith(
-                  fontSize: 10,
-                  fontWeight: medium,
-                  color: Colors.green,
+                  fontSize: 12,
+                  fontWeight: extraBold,
+                  letterSpacing: 0.8,
+                  color: kBlackColor,
                 ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        ...List.generate(renderableSections.length, (index) {
+          final section = renderableSections[index];
+          final isLast = index == renderableSections.length - 1;
+
+          return Padding(
+            padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
+            child: _DynamicSectionCardWidget(section: section),
+          );
+        }),
+      ],
+    );
+  }
+}
+
+class _DynamicSectionCardWidget extends StatelessWidget {
+  final JobApplicationSectionModel section;
+
+  const _DynamicSectionCardWidget({required this.section});
+
+  _SectionCardType _resolveSectionType() {
+    switch ((section.sectionType ?? 'TEXT').toUpperCase().trim()) {
+      case 'HEADING':
+        return _SectionCardType.heading;
+      case 'CALLOUT':
+        return _SectionCardType.callout;
+      case 'H_SCROLL':
+        return _SectionCardType.hScroll;
+      case 'TEXT':
+      default:
+        return _SectionCardType.text;
+    }
+  }
+
+  bool _isBadgeType(String? itemType) {
+    final type = (itemType ?? '').toUpperCase().trim();
+    return type == 'BADGE' || type == 'BADGE_CHECK' || type == 'BADGE_ICON';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      ...(section.jobApplicationSectionItems ??
+          <JobApplicationSectionItemModel>[]),
+    ]..sort((a, b) => (a.displayOrder ?? 0).compareTo(b.displayOrder ?? 0));
+
+    final cardType = _resolveSectionType();
+    final isCalloutCard = cardType == _SectionCardType.callout;
+    final showTitle =
+        (section.visibility ?? 1) == 1 &&
+        (section.title ?? '').trim().isNotEmpty;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isCalloutCard
+            ? kPrimaryColor.withValues(alpha: 0.06)
+            : kWhiteColor,
+        borderRadius: BorderRadius.circular(16),
+        border: isCalloutCard
+            ? Border.all(
+                color: kPrimaryColor.withValues(alpha: 0.3),
+                width: 1.2,
+              )
+            : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (showTitle) ...[
+            _buildSectionHeader(cardType),
+            Divider(
+              height: 20,
+              thickness: 1,
+              color: isCalloutCard
+                  ? kPrimaryColor.withValues(alpha: 0.15)
+                  : kGreyColor.withValues(alpha: 0.15),
+            ),
+          ],
+          if (items.isEmpty)
+            Text(
+              'No details provided.',
+              style: textStyle.copyWith(fontSize: 12, color: kGreyColor),
+            )
+          else
+            _buildItemsContainer(items, cardType),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(_SectionCardType cardType) {
+    final titleText = (section.title ?? '').trim();
+
+    if (cardType == _SectionCardType.callout) {
+      return Row(
+        children: [
+          Icon(Icons.campaign_rounded, size: 16, color: kPrimaryColor),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              titleText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textStyle.copyWith(
+                fontSize: 12,
+                fontWeight: extraBold,
+                color: kPrimaryColor,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final isHeading = cardType == _SectionCardType.heading;
+
+    return Row(
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: kDarkColor,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            titleText,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: textStyle.copyWith(
+              fontSize: isHeading ? 13 : 12,
+              fontWeight: isHeading ? extraBold : regular,
+              letterSpacing: isHeading ? 0.5 : 0,
+              color: kBlackColor,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildItemsContainer(
+    List<JobApplicationSectionItemModel> items,
+    _SectionCardType cardType,
+  ) {
+    if (cardType == _SectionCardType.hScroll) {
+      int orderedCounter = 0;
+
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: List.generate(items.length, (index) {
+            final item = items[index];
+            final itemType = (item.itemType ?? 'PARAGRAPH')
+                .toUpperCase()
+                .trim();
+
+            if (itemType == 'ORDERED_LIST') {
+              orderedCounter++;
+            } else {
+              orderedCounter = 0;
+            }
+
+            final isLast = index == items.length - 1;
+            final isBadge = _isBadgeType(item.itemType);
+
+            final child = _DynamicSectionItemWidget(
+              item: item,
+              orderedNumber: orderedCounter,
+              isLast: true,
+            );
+
+            return Padding(
+              padding: EdgeInsets.only(right: isLast ? 0 : 8),
+              child: isBadge ? child : SizedBox(width: 240, child: child),
+            );
+          }),
+        ),
+      );
+    }
+
+    return _buildGroupedVerticalItems(items);
+  }
+
+  Widget _buildGroupedVerticalItems(
+    List<JobApplicationSectionItemModel> items,
+  ) {
+    final children = <Widget>[];
+    int i = 0;
+    int orderedCounter = 0;
+
+    while (i < items.length) {
+      if (_isBadgeType(items[i].itemType)) {
+        orderedCounter = 0;
+        final badgeGroup = <Widget>[];
+        while (i < items.length && _isBadgeType(items[i].itemType)) {
+          badgeGroup.add(
+            _DynamicSectionItemWidget(
+              item: items[i],
+              orderedNumber: 0,
+              isLast: true,
+            ),
+          );
+          i++;
+        }
+        final isLastGroup = i == items.length;
+        children.add(
+          Padding(
+            padding: EdgeInsets.only(bottom: isLastGroup ? 0 : 8),
+            child: Wrap(spacing: 6, runSpacing: 6, children: badgeGroup),
+          ),
+        );
+      } else {
+        final itemType = (items[i].itemType ?? 'PARAGRAPH')
+            .toUpperCase()
+            .trim();
+
+        if (itemType == 'ORDERED_LIST') {
+          orderedCounter++;
+        } else {
+          orderedCounter = 0;
+        }
+
+        final isLast = i == items.length - 1;
+        children.add(
+          _DynamicSectionItemWidget(
+            item: items[i],
+            orderedNumber: orderedCounter,
+            isLast: isLast,
+          ),
+        );
+        i++;
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    );
+  }
+}
+
+class _DynamicSectionItemWidget extends StatelessWidget {
+  final JobApplicationSectionItemModel item;
+  final int orderedNumber;
+  final bool isLast;
+
+  const _DynamicSectionItemWidget({
+    required this.item,
+    required this.orderedNumber,
+    required this.isLast,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final itemType = (item.itemType ?? 'PARAGRAPH').toUpperCase().trim();
+    final content = item.content ?? '';
+
+    switch (itemType) {
+      case 'PARAGRAPH':
+        return _buildParagraph(content);
+
+      case 'UNORDERED_LIST':
+        return _buildUnorderedListItem(content);
+
+      case 'ORDERED_LIST':
+        return _buildOrderedListItem(content: content, number: orderedNumber);
+
+      case 'CHECKLIST':
+        return _buildChecklistRow(content);
+
+      case 'QUOTE':
+        return _buildQuoteBox(content);
+
+      case 'CALLOUT':
+        return _buildCalloutBox(content);
+
+      case 'BADGE':
+        return _BadgeWidget(
+          text: content,
+          fontSize: 11,
+          color: kGreyColor,
+          borderRadius: 6,
+        );
+
+      case 'BADGE_CHECK':
+      case 'BADGE_ICON':
+        return _BadgeWidget(
+          text: content,
+          fontSize: 11,
+          color: kGreyColor,
+          borderRadius: 6,
+          icon: Icons.check_circle_outline_outlined,
+        );
+
+      default:
+        return _buildParagraph(content);
+    }
+  }
+
+  Widget _buildParagraph(String content) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: isLast ? 0 : 10),
+      child: Text(
+        content,
+        textAlign: TextAlign.justify,
+        style: textStyle.copyWith(
+          fontSize: 12,
+          height: 1.55,
+          fontWeight: regular,
+          color: kBlackColor.withValues(alpha: 0.85),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUnorderedListItem(String content) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(top: 2),
+                width: 14,
+                height: 14,
+                decoration: BoxDecoration(
+                  color: kPrimaryColor.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: Container(
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: kPrimaryColor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  content,
+                  style: textStyle.copyWith(
+                    fontSize: 12,
+                    height: 1.5,
+                    color: kBlackColor.withValues(alpha: 0.85),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (!isLast)
+          Divider(
+            height: 10,
+            thickness: 1,
+            color: kGreyColor.withValues(alpha: 0.1),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildOrderedListItem({required String content, required int number}) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: isLast ? 0 : 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 20,
+            child: Text(
+              '$number.',
+              style: textStyle.copyWith(
+                fontSize: 12,
+                fontWeight: bold,
+                color: kPrimaryColor,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              content,
+              style: textStyle.copyWith(
+                fontSize: 12,
+                height: 1.45,
+                color: kBlackColor,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChecklistRow(String content) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(
+                  Icons.check_circle_outline_rounded,
+                  size: 16,
+                  color: kPrimaryColor,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  content,
+                  style: textStyle.copyWith(
+                    fontSize: 12,
+                    height: 1.45,
+                    color: kBlackColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (!isLast)
+          Divider(
+            height: 14,
+            thickness: 1,
+            color: kGreyColor.withValues(alpha: 0.12),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildQuoteBox(String content) {
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.only(bottom: isLast ? 0 : 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: kGreyColor.withValues(alpha: 0.06),
+        borderRadius: const BorderRadius.only(
+          topRight: Radius.circular(8),
+          bottomRight: Radius.circular(8),
+        ),
+        border: Border(
+          left: BorderSide(color: kGreyColor.withValues(alpha: 0.6), width: 3),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.format_quote_rounded, size: 16, color: kGreyColor),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              content,
+              style: textStyle.copyWith(
+                fontSize: 12,
+                height: 1.5,
+                fontStyle: FontStyle.italic,
+                color: kBlackColor.withValues(alpha: 0.75),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCalloutBox(String content) {
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.only(bottom: isLast ? 0 : 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: kPrimaryColor.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: kPrimaryColor.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.lightbulb_outline_rounded, size: 16, color: kPrimaryColor),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              content,
+              style: textStyle.copyWith(
+                fontSize: 12,
+                height: 1.45,
+                fontWeight: medium,
+                color: kBlackColor,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoadingCardWidget extends StatelessWidget {
+  const _LoadingCardWidget();
+
+  @override
+  Widget build(BuildContext context) {
+    return Shimmer.fromColors(
+      baseColor: Colors.grey.shade300,
+      highlightColor: Colors.grey.shade100,
+      child: Container(
+        height: 140,
+        decoration: BoxDecoration(
+          color: kWhiteColor,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: kBlackColor.withValues(alpha: 0.05),
+              blurRadius: 10,
+              offset: const Offset(0, -5),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BadgeWidget extends StatelessWidget {
+  final IconData? icon;
+  final String text;
+  final Color color;
+  final double borderRadius;
+  final FontWeight fontWeight;
+  final double fontSize;
+
+  const _BadgeWidget({
+    this.icon,
+    required this.text,
+    this.color = Colors.green,
+    this.borderRadius = 24,
+    this.fontWeight = FontWeight.w500,
+    this.fontSize = 10,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(borderRadius),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: fontSize, color: color),
+            const SizedBox(width: 4),
+          ],
+          Flexible(
+            child: Text(
+              text,
+              style: textStyle.copyWith(
+                fontSize: fontSize,
+                fontWeight: fontWeight,
+                color: color,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
       ),
     );
   }
