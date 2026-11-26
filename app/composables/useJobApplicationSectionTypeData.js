@@ -1,21 +1,20 @@
 export const useJobApplicationSectionTypeData = () => {
     const jobApplicationSectionTypeOptions = [
-        { id: 'TEXT', text: 'TEXT (Default)' },
-        { id: 'HEADING', text: 'HEADING (With styling)' },
-        { id: 'CALLOUT', text: 'CALLOUT (Highlighted Box)' },
-        { id: 'H_SCROLL', text: 'Card with Horizontal Scroll' },
-        { id: 'V_SCROLL', text: 'Card with Vertical Scroll' }
+        { id: 'TEXT', text: 'Standard Card (Default)' },
+        { id: 'HEADING', text: 'Featured Card (Bold Title)' },
+        { id: 'CALLOUT', text: 'Callout Card (Highlighted Box)' },
+        { id: 'H_SCROLL', text: 'Horizontal Scroll (Swipeable Row)' },
     ];
 
     const jobApplicationSectionItemTypeOptions = [
-        { id: 'PARAGRAPH', text: 'PARAGRAPH (Justify Style)' },
-        { id: 'UNORDERED_LIST', text: 'UNORDERED_LIST (Bullet)' },
-        { id: 'ORDERED_LIST', text: 'ORDERED_LIST (1.. 2.. 3..)' },
-        { id: 'CHECKLIST', text: 'CHECKLIST (✅)' },
-        { id: 'QUOTE', text: 'QUOTE (Quoted Text)' },
-        { id: 'CALLOUT', text: 'CALLOUT (Highlighted Box)' },
-        { id: 'BADGE', text: 'BADGE' },
-        { id: 'BADGE_CHECK', text: 'BADGE with Check Icon' },
+        { id: 'PARAGRAPH', text: 'Paragraph (Justified Text)' },
+        { id: 'UNORDERED_LIST', text: 'Bullet List (•)' },
+        { id: 'ORDERED_LIST', text: 'Numbered List (1, 2, 3)' },
+        { id: 'CHECKLIST', text: 'Checklist (✓)' },
+        { id: 'QUOTE', text: 'Quote (Italic Block)' },
+        { id: 'CALLOUT', text: 'Callout (Info Box)' },
+        { id: 'BADGE', text: 'Badge / Tag' },
+        { id: 'BADGE_CHECK', text: 'Badge with Check Icon (✓)' },
     ];
 
     return {
