@@ -7,12 +7,14 @@ import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import Swal from 'sweetalert2'
 
 const apiFetch = useApiFetch();
+const { touchSession, clearSessionAndRedirect } = useAuth();
 
 const tableRef = ref(null)
 let dataTableInstance = null
 let dtInterval = null
 
 const degreeOptions = ref([
+	{id: 'S3', text: 'S3'},
 	{id: 'S2', text: 'S2'},
 	{id: 'D4', text: 'D4'},
 	{id: 'S1', text: 'S1'},
@@ -88,7 +90,6 @@ const initTable = async () => {
                 }
 
                 return {
-                    // session: sessionValue,
                     draw: d.draw,
                     page: Math.floor(d.start / d.length) + 1,
                     per_page: d.length,
@@ -109,9 +110,15 @@ const initTable = async () => {
                 // json.recordsTotal = json.meta?.total ?? 0;
                 // json.recordsFiltered = json.meta?.total ?? 0;
 
+				touchSession();
                 return json.data || [];
             },
 			error: function (xhr, error, code) {
+				if(xhr.status == 401) {
+					clearSessionAndRedirect();
+					return;
+				}
+
 				console.error('Gagal memuat DataTables AJAX:', error, code, xhr.responseText);
 			}
 		},
@@ -309,14 +316,11 @@ const isLoading = ref(false);
 const handleFormSubmit = async () => {
 	isLoading.value = true
 
-	const sessionValue = useCookie('session').value || localStorage.getItem('session')
-
 	try {
 		const response = await apiFetch(`/education`, {
 			method: 'POST',
 			body: {
 				action: educationModalAction.value,
-				session: sessionValue,
 				data: form.value
 			}
 		})
@@ -351,10 +355,12 @@ const handleFormSubmit = async () => {
 			})
 		}
 	} catch (error) {
+		if(isUnauthorizedError(error)) return;
+
 		Swal.fire({
 			icon: 'error',
 			title: 'Gagal',
-			text: response.message || 'Error while process data.'
+			text: error.message || 'Error while process data.'
 		})
 	} finally {
 		isLoading.value = false
@@ -376,11 +382,8 @@ const handleDelete = async (id) => {
 		// 2. Jalankan fungsi async di dalam preConfirm
 		preConfirm: async () => {
 			try {
-				const sessionValue = useCookie('session').value || localStorage.getItem('session') || ''
-
 				const payload = {
 					action: 'delete',
-					session: sessionValue,
 					id: id
 				}
 
@@ -397,7 +400,8 @@ const handleDelete = async (id) => {
 
 				return response
 			} catch (error) {
-				// Tampilkan pesan error jika request gagal / koneksi putus
+				if(isUnauthorizedError(error)) return null;
+
 				Swal.showValidationMessage(`Request gagal: ${error.message}`)
 			}
 		},

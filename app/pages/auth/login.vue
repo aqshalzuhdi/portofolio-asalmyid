@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 
 const apiFetch = useApiFetch();
+const { setSession } = useAuth();
 const config = useRuntimeConfig()
 
 const username = ref('')
@@ -13,26 +14,13 @@ definePageMeta({
     layout: false,
     middleware: [
         function (to, from) {
-            const sessionCookie = useCookie('session')
-            const accountCookie = useCookie('account')
+            const { sessionCookie, accountCookie } = useAuth();
 
             if (sessionCookie.value && accountCookie.value) {
                 return navigateTo('/')
             }
         }
     ]
-})
-
-const sessionCookie = useCookie('session', {
-    maxAge: 60 * 60,
-    path: '/',
-    sameSite: 'lax'
-})
-
-const accountCookie = useCookie('account', {
-    maxAge: 60 * 60,
-    path: '/',
-    sameSite: 'lax'
 })
 
 const handleLogin = async () => {
@@ -51,12 +39,8 @@ const handleLogin = async () => {
         })
 
         if (response && response.status) {
-            accountCookie.value = response.data || {}
-            sessionCookie.value = response.session || ''
-
-            isVerified.value = true
-
-            window.location.assign('/')
+            setSession(response.session || '', response.data || {});
+            window.location.assign('/');
         } else {
             errorMessage.value = response.message || 'Email atau password salah.'
         }
