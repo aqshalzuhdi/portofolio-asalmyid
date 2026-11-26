@@ -7,12 +7,11 @@ import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import Swal from 'sweetalert2'
 
 const apiFetch = useApiFetch();
+const { touchSession, clearSessionAndRedirect } = useAuth();
 
 const tableRef = ref(null)
 let dataTableInstance = null
 let dtInterval = null
-
-const config = useRuntimeConfig()
 
 const companyModalTitle = ref("Create Company");
 const companyModalAction = ref("create");
@@ -46,7 +45,7 @@ const initTable = async () => {
         responsive: true,
         pageLength: 10,
         // destroy: true,
-		serverSide: true,
+        serverSide: true,
         processing: true,
 
         // 2. Tarik data langsung lewat AJAX DataTables (otomatis muncul loading saat fetch)
@@ -57,7 +56,7 @@ const initTable = async () => {
             // headers: {
             //     'Authorization': `Bearer ${localStorage.getItem('token')}` 
             // },
-			data: function (d) {
+            data: function (d) {
                 const currentOrder = d.order?.[0];
 
                 let sort = '-id';
@@ -77,7 +76,6 @@ const initTable = async () => {
                 }
 
                 return {
-                    // session: sessionValue,
                     draw: d.draw,
                     page: Math.floor(d.start / d.length) + 1,
                     per_page: d.length,
@@ -98,9 +96,15 @@ const initTable = async () => {
                 // json.recordsTotal = json.meta?.total ?? 0;
                 // json.recordsFiltered = json.meta?.total ?? 0;
 
+                touchSession();
                 return json.data || [];
             },
             error: function (xhr, error, code) {
+                if (xhr.status === 401) {
+                    clearSessionAndRedirect();
+                    return;
+                }
+
                 console.error('Gagal memuat DataTables AJAX:', error, code, xhr.responseText);
             }
         },
@@ -368,6 +372,16 @@ onBeforeUnmount(() => {
     }
 })
 
+const resetForm = () => {
+    form.value.logo = ''
+    form.value.name = ''
+    form.value.email = ''
+    form.value.phone = ''
+    form.value.website = ''
+    form.value.industry = ''
+    form.value.address = ''
+}
+
 const createBtn = () => {
     companyModalAction.value = "create";
     companyModalTitle.value = "Create Company";
@@ -392,14 +406,11 @@ const isLoading = ref(false);
 const handleFormSubmit = async () => {
     isLoading.value = true
 
-    const sessionValue = useCookie('session').value || localStorage.getItem('session')
-
     try {
         const response = await apiFetch(`/company`, {
             method: 'POST',
             body: {
                 action: companyModalAction.value,
-                session: sessionValue,
                 data: form.value
             }
         })
@@ -407,14 +418,7 @@ const handleFormSubmit = async () => {
         if (response && response.status) {
             console.log('Berhasil disimpan:', response)
 
-            // Reset form
-            form.value.logo = ''
-            form.value.name = ''
-            form.value.email = ''
-            form.value.phone = ''
-            form.value.website = ''
-            form.value.industry = ''
-            form.value.address = ''
+            resetForm();
 
             // Optional: Tutup modal secara otomatis via JS Bootstrap setelah sukses
             const modalEl = document.getElementById('companyModal')
@@ -433,18 +437,20 @@ const handleFormSubmit = async () => {
                 timer: 2000,
                 showConfirmButton: false
             })
-        }else{
-			Swal.fire({
-				icon: 'error',
-				title: 'Error',
-				text: response.message || 'Failed to fetch or execute the request.'
-			})
-		}
+        } else {
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: response.message || 'Failed to fetch or execute the request.'
+            })
+        }
     } catch (error) {
+        if (isUnauthorizedError(error)) return;
+
         Swal.fire({
             icon: 'error',
             title: 'Gagal',
-            text: response.message || 'Error while process data.'
+            text: error.message || 'Error while process data.'
         })
     } finally {
         isLoading.value = false
@@ -466,11 +472,8 @@ const handleDelete = async (id) => {
         // 2. Jalankan fungsi async di dalam preConfirm
         preConfirm: async () => {
             try {
-                const sessionValue = useCookie('session').value || localStorage.getItem('session') || ''
-
                 const payload = {
                     action: 'delete',
-                    session: sessionValue,
                     id: id
                 }
 
@@ -487,7 +490,8 @@ const handleDelete = async (id) => {
 
                 return response
             } catch (error) {
-                // Tampilkan pesan error jika request gagal / koneksi putus
+                if (isUnauthorizedError(error)) return null;
+
                 Swal.showValidationMessage(`Request gagal: ${error.message}`)
             }
         },
