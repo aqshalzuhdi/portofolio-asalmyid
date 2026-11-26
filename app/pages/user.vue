@@ -6,25 +6,11 @@ definePageMeta({
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import Swal from 'sweetalert2'
 
+const apiFetch = useApiFetch();
+
 const tableRef = ref(null)
 let dataTableInstance = null
 let dtInterval = null
-
-// const companyOptions = ref([]);
-// const fetchCompanies = async () => {
-//     try {
-//         const response = await $fetch(`${config.public.apiBase}/company`)
-//         console.log(response);
-
-//         const rawData = response.data || response
-//         companyOptions.value = rawData.map(item => ({
-//             id: item.id,
-//             text: item.name
-//         }))
-//     } catch (error) {
-//         console.error('Gagal memuat kategori:', error)
-//     }
-// }
 
 const config = useRuntimeConfig()
 
@@ -65,7 +51,7 @@ const initTable = async () => {
 
         // 2. Tarik data langsung lewat AJAX DataTables (otomatis muncul loading saat fetch)
         ajax: {
-            url: `${config.public.apiBase}/user`,
+            url: `/api/user`,
             type: 'GET',
             cache: true,
             // headers: {
@@ -294,7 +280,7 @@ const handleFormSubmit = async () => {
     const sessionValue = useCookie('session').value || localStorage.getItem('session')
 
     try {
-        const response = await $fetch(`${config.public.apiBase}/user`, {
+        const response = await apiFetch(`/user`, {
             method: 'POST',
             body: {
                 action: userModalAction.value,
@@ -366,7 +352,7 @@ const handleDelete = async (id) => {
                     id: id
                 }
 
-                const response = await $fetch(`${config.public.apiBase}/user`, {
+                const response = await apiFetch(`/user`, {
                     method: 'POST',
                     body: payload
                 })
