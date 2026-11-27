@@ -483,7 +483,7 @@ const handleIpLookup = async () => {
 	ipLookupResult.value = null
 
 	try {
-		var response = await apiFetch(`/job-application/activity/location`, {
+		var response = await apiFetch(`/job-application/activity/location/detail`, {
 			method: 'GET',
 			query: {
 				job_application_activity_id: jobApplicationActivityId,
@@ -491,8 +491,8 @@ const handleIpLookup = async () => {
 			}
 		});
 
-		if(response.status && response.data != 0) {
-			ipLookupResult.value = response.data[0];
+		if(response.status) {
+			ipLookupResult.value = response.data;
 		}else{
 			response = await $fetch('https://ip-info.com/json', {
 				query: {
