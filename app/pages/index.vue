@@ -395,8 +395,8 @@ const initRecentAccessTable = async () => {
 				searchable: false,
 				orderable: false,
 				defaultContent: '-',
-				render: function (data) {
-					return `<a href="javascript:;" class="btn-ip-lookup" data-ip="${data}">${escapeHtml(data)} <i class="uil-external-link-alt"></i></a>`
+				render: function (data, type, row) {
+					return `<a href="javascript:;" class="btn-ip-lookup" data-id="${row.id}" data-ip="${data}">${escapeHtml(data)} <i class="uil-external-link-alt"></i></a>`
 				}
 			},
 			{
@@ -444,9 +444,11 @@ const initRecentAccessTable = async () => {
 		'click.dt-custom',
 		'.btn-ip-lookup',
 		function () {
+			const id = $(this).data('id');
 			const ip = $(this).data('ip');
 
 			if (ip) {
+				formIpLookup.job_application_activity_id = id;
 				formIpLookup.ip_address = ip;
 				handleIpLookup();
 
@@ -461,12 +463,14 @@ const initRecentAccessTable = async () => {
 const ipLookupErrMsg = ref('')
 
 const formIpLookup = reactive({
+	job_application_activity_id: 0,
 	ip_address: ''
 })
 
 const ipLookupResult = ref(null)
 
 const handleIpLookup = async () => {
+	const jobApplicationActivityId = formIpLookup.job_application_activity_id ?? 0;
 	const ip = formIpLookup.ip_address.trim()
 
 	if (!ip) {
@@ -479,15 +483,27 @@ const handleIpLookup = async () => {
 	ipLookupResult.value = null
 
 	try {
-		const response = await $fetch('https://ip-info.com/json', {
+		var response = await apiFetch(`/job-application/activity/location`, {
+			method: 'GET',
 			query: {
-				ip
-			},
-			timeout: 10000
-		})
+				job_application_activity_id: jobApplicationActivityId,
+				ip_address: ip
+			}
+		});
 
-		ipLookupResult.value = response
-
+		if(response.status && response.data != 0) {
+			ipLookupResult.value = response.data[0];
+		}else{
+			response = await $fetch('https://ip-info.com/json', {
+				query: {
+					ip
+				},
+				timeout: 10000
+			});
+			
+			ipLookupResult.value = response
+			// ipLookupErrMsg.value = response?.message || 'Failed to lookup IP address.';
+		}
 	} catch (error) {
 		if (config.public.appEnv != 'production') console.error('IP Lookup Error:', error)
 
@@ -858,7 +874,7 @@ onBeforeUnmount(() => {
 						<div class="row">
 							<div class="col-md-6 mb-3">
 								<label class="form-label text-muted">IP Address</label>
-								<input :value="ipLookupResult?.ip || '-'" type="text" class="form-control" readonly />
+								<input :value="(ipLookupResult?.ip || ipLookupResult?.ip_address) || '-'" type="text" class="form-control" readonly />
 							</div>
 
 							<div class="col-md-6 mb-3">
