@@ -1,6 +1,6 @@
 part of 'page.dart';
 
-enum _SectionCardType { text, heading, callout, hScroll, vScroll }
+enum _SectionCardType { text, heading, callout, hScroll }
 
 class JobApplicationActivityPage extends StatefulWidget {
   final int? jobApplicationId;
