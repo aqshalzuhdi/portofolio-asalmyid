@@ -47,5 +47,6 @@ function registerRoutes() {
         Route.resource("job_application_sections", "JobApplicationSectionController");
         Route.resource("job_application_section_items", "JobApplicationSectionItemController");
         Route.resource("job_application_activities", "JobApplicationActivityController");
+        Route.resource("job_application_activity_locations", "JobApplicationActivityLocationController", { only: ["index"] });
     });
 }
