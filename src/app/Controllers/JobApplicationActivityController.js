@@ -195,7 +195,7 @@ var JobApplicationActivityController = (function () {
             if (!_instance) {
                 _instance = BaseController.init({
                     sheet: "job_application_activities",
-                    with: [],
+                    with: ['job_application_activity_locations'],
 
                     // Optional lifecycle hooks (beforeStore, afterStore, beforeUpdate, afterUpdate, beforeDestroy, afterDestroy):
                     // beforeStore: function (ctx) {
