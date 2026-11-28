@@ -6,3 +6,4 @@ local/storage/*.json
 !local/storage/.gitkeep
 .DS_Store
 src/core/Core_Views_Compiled.js
+.clasprc.json
