@@ -7,6 +7,8 @@ class User extends Model {
     guarded = ["id"];
 
     hidden = [
+        "session",
+        "session_expires_at",
         "password",
         "deleted_at",
     ];
