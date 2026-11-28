@@ -4,7 +4,7 @@
   "APP_NAME": "Asal-GAS",
   "APP_MODE": "api",
   "APP_ENV": "production",
-  "APP_DEBUG": "false",
+  "APP_DEBUG": "true",
   "APP_KEY": "base64:y+9YB5qcxXnzyDFFY8pMDjfzmbBdHcAyIYbOOLoHiYQ=",
   "API_PREFIX": "none",
   "DOC_CV_ID": "1eJqfEcfnpeTznDsnf0nTtjv60YbS5dkYfqmeTOunKuI",
