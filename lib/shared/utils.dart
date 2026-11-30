@@ -95,6 +95,10 @@ class Utils {
 
     return 'CV_$cleanCompanyName-$cleanJobIdentity.pdf';
   }
+
+  static bool isNotEmpty(dynamic value) {
+    return value != null;
+  }
 }
 
 extension CurrencyFormat on num {
