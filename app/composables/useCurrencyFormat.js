@@ -4,7 +4,7 @@ export const useCurrencyFormat = (initialValue = '') => {
 
     const currencyFormat = (amount, currency = 'IDR', locale = 'id-ID') => {
         if (amount === null || amount === undefined || amount === '') {
-            return '0'
+            amount = 0;
         }
 
         const value = Number(amount)
