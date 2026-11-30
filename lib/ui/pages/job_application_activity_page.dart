@@ -184,7 +184,7 @@ class _JobActivityApplicationWidget extends StatelessWidget {
             child: Row(
               spacing: 3,
               children: [
-                ((data!.location ?? '').isNotEmpty)
+                (Utils.toStringSafe(data!.location)!.isNotEmpty)
                     ? _BadgeWidget(
                         icon: Icons.location_pin,
                         text: data!.location ?? '',
@@ -194,7 +194,7 @@ class _JobActivityApplicationWidget extends StatelessWidget {
                         borderRadius: 24,
                       )
                     : const SizedBox(),
-                (data!.jobType.toString().isNotEmpty)
+                (Utils.toStringSafe(data!.jobType)!.isNotEmpty)
                     ? _BadgeWidget(
                         icon: Icons.business_center,
                         text: data!.jobType ?? '',
@@ -204,7 +204,7 @@ class _JobActivityApplicationWidget extends StatelessWidget {
                         borderRadius: 24,
                       )
                     : const SizedBox(),
-                (Utils.toStringSafe(data!.salary)!.isNotEmpty &&
+                (Utils.isNotEmpty(data!.salary) &&
                         Utils.toIntSafe(data!.salary) != 0)
                     ? _BadgeWidget(
                         icon: Icons.payments,
@@ -528,6 +528,7 @@ class _JobApplicationCompanyProfileWidget extends StatelessWidget {
           const SizedBox(height: 8),
           ((company.address ?? '').isNotEmpty)
               ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(Icons.location_pin, size: 14, color: kPrimaryColor),
                     const SizedBox(width: 10),
