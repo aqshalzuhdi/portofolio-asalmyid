@@ -13,7 +13,11 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
   int _lastPage = 1;
   bool _isNextPage = false;
 
-  Future<void> fetch({String page = '1', String perPage = '6', String search = ''}) async {
+  Future<void> fetch({
+    String page = '1',
+    String perPage = '6',
+    String search = '',
+  }) async {
     try {
       _currentPage = 1;
       _lastPage = 1;
@@ -22,7 +26,11 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
       emit(JobApplicationInitial());
 
       ApiReturnValueModel<List<JobApplicationModel>> result =
-          await JobApplicationService().list(page: page, perPage: perPage, search: search);
+          await JobApplicationService().list(
+            page: page,
+            perPage: perPage,
+            search: search,
+          );
 
       if (isClosed) return;
 
@@ -34,7 +42,21 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
       } else {
         emit(JobApplicationFailed(result.message!, result.exception!));
       }
-    } catch (e) {
+    } catch (e, stackTrace) {
+      emit(
+        JobApplicationFailed(e.toString(), <String, dynamic>{
+          'status': true,
+          'title': 'Cubit Exception',
+          'subTitle': e.runtimeType.toString(),
+          'message': e.toString(),
+          'stackOffset': stackTrace.toString().split('\n').first,
+          'exception': {
+            'type': e.runtimeType.toString(),
+            'osError': e.toString(),
+          },
+        }),
+      );
+
       Utils.log('JobApplicationCubit catch: $e');
     }
   }
@@ -69,18 +91,20 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
         _lastPage = result.meta?.lastPage ?? _lastPage;
 
         emit(JobApplicationSuccess([...currentState.data, ...data]));
-      }else{
+      } else {
         emit(JobApplicationSuccess(currentState.data));
 
-        Utils.log('JobApplicationCubit fetchNextPage failed: ${result.message}');
+        Utils.log(
+          'JobApplicationCubit fetchNextPage failed: ${result.message}',
+        );
       }
     } catch (e) {
       Utils.log('JobApplicationCubit fetchNextPage catch: $e');
 
-      if(!isClosed) {
+      if (!isClosed) {
         emit(JobApplicationSuccess(currentState.data));
       }
-    }finally{
+    } finally {
       _isNextPage = false;
     }
   }
