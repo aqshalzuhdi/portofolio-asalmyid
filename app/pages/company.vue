@@ -390,6 +390,8 @@ const createBtn = () => {
     if (typeof window !== 'undefined' && window.bootstrap) {
         const modalEl = document.getElementById('companyModal')
         if (modalEl) {
+            resetForm();
+            
             const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
             modal.show()
         } else {
