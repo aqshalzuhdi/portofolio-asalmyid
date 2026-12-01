@@ -7,7 +7,7 @@ import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import Swal from 'sweetalert2'
 
 const apiFetch = useApiFetch();
-const { touchSession, clearSessionAndRedirect } = usAuth();
+const { touchSession, clearSessionAndRedirect } = useAuth();
 
 const { monthYearFormat } = useDateFormat();
 const { employmentTypeOptions } = useEmploymentTypeData();
