@@ -10,6 +10,7 @@ Color kGreyColor = const Color(0xff5E6165);
 Color kGreyLightColor = const Color(0xffE5E6EB);
 Color kCharcoalBlueColor = const Color(0xff444654);
 Color kDarkColor = const Color(0xff202123);
+Color kRedColor = const Color(0xFFD92D20);
 
 Color kPrimaryColor = const Color(0xff4f46e5);
 
