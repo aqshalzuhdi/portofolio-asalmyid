@@ -19,10 +19,30 @@ class JobApplicationService {
       },
     );
 
-    if (result['status']) {
+    if (result['status'] && result['data'] != []) {
       List<JobApplicationModel> data = (result['data'] as Iterable)
           .map((e) => JobApplicationModel.fromJson(e))
           .toList();
+
+      if (data.isEmpty) {
+        final notFound = ApiService.buildErrorResponse(
+          type: 'HttpException',
+          title: '404 Data Not Found',
+          subTitle: 'No job applications found',
+          message: (search != null && search.isNotEmpty)
+              ? 'No job applications matched "$search".'
+              : 'Job application data is currently empty.',
+          endpoint: action,
+          statusCode: 404,
+          osError: 'Empty dataset returned from $action',
+        );
+
+        return ApiReturnValueModel(
+          message: notFound['message'],
+          exception: notFound['exception'],
+        );
+      }
+
       return ApiReturnValueModel(
         status: result['status'],
         data: data,

@@ -1,6 +1,7 @@
 part of 'page.dart';
 
 class InitialPage extends StatelessWidget {
+  final Object? state;
   final Widget? title;
   final bool? centerTitle;
   final List<Widget>? appBarActions;
@@ -18,6 +19,7 @@ class InitialPage extends StatelessWidget {
 
   const InitialPage({
     super.key,
+    this.state,
     this.title,
     this.centerTitle,
     this.appBarActions,
@@ -37,15 +39,15 @@ class InitialPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // final scaffoldKey = GlobalKey<ScaffoldState>();
+    final isFailed = state is AppFailureState;
     final bgColor = backgroundColor ?? const Color(0xFFF8F9FA);
 
     Widget scrollViewContent = CustomScrollView(
-      // 2. Pasang controller ke CustomScrollView
       controller: scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
         SliverAppBar(
-          pinned: true, // Wajib true agar AppBar tidak hilang
+          pinned: true,
           floating: false,
           elevation: 0,
           backgroundColor: bgColor,
@@ -65,8 +67,6 @@ class InitialPage extends StatelessWidget {
 
         if (stickyHeader != null)
           SliverPersistentHeader(
-            // 3. Ubah pinned menjadi false agar saat title terganti,
-            // header lama ini mulus ikut ter-scroll ke atas layar
             pinned: false,
             floating: true,
             delegate: _StickyHeaderDelegate(
@@ -75,19 +75,29 @@ class InitialPage extends StatelessWidget {
             ),
           ),
 
-        if (body != null) SliverToBoxAdapter(child: body),
+        if (isFailed)
+          SliverToBoxAdapter(
+            child: ErrorCustomableWidget(
+              payload: (state as AppFailureState).exception,
+              onRefresh: onRefresh,
+              // shrinkWrap: true,
+            ),
+          )
+        else ...[
+          if (body != null) SliverToBoxAdapter(child: body),
 
-        if (body == null && children != null)
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 24),
-            sliver: SliverList(delegate: SliverChildListDelegate(children!)),
-          ),
+          if (body == null && children != null)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 24),
+              sliver: SliverList(delegate: SliverChildListDelegate(children!)),
+            ),
 
-        if (body == null && child != null)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Align(alignment: Alignment.bottomCenter, child: child),
-          ),
+          if (body == null && child != null)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Align(alignment: Alignment.bottomCenter, child: child),
+            ),
+        ],
       ],
     );
 
@@ -103,7 +113,6 @@ class InitialPage extends StatelessWidget {
   }
 }
 
-// Pindahkan Delegate ke sini agar InitialPage bisa memakainya berulang kali
 class _StickyHeaderDelegate extends SliverPersistentHeaderDelegate {
   final Widget child;
   final double height;

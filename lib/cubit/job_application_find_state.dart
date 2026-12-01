@@ -18,8 +18,10 @@ class JobApplicationFindSuccess extends JobApplicationFindState {
   List<Object> get props => [data];
 }
 
-class JobApplicationFindFailed extends JobApplicationFindState {
+class JobApplicationFindFailed extends JobApplicationFindState implements AppFailureState {
+  @override
   final String message;
+  @override
   final Map<String, dynamic> exception;
 
   const JobApplicationFindFailed(this.message, this.exception);
