@@ -80,18 +80,18 @@ class Utils {
         .toUpperCase();
 
     final cleanJobIdentity = jobIdentity
-      .trim()
-      .replaceAll(RegExp(r'[^a-zA-Z0-9\s-]'), '')
-      .replaceAll(RegExp(r'\s+'), '-')
-      .toUpperCase();
+        .trim()
+        .replaceAll(RegExp(r'[^a-zA-Z0-9\s-]'), '')
+        .replaceAll(RegExp(r'\s+'), '-')
+        .toUpperCase();
 
-    if(cleanJobIdentity.isEmpty) {
-      if(cleanCompanyName.isEmpty) return 'CV.pdf';
+    if (cleanJobIdentity.isEmpty) {
+      if (cleanCompanyName.isEmpty) return 'CV.pdf';
 
       return 'CV_$cleanCompanyName.pdf';
     }
 
-    if(cleanCompanyName.isEmpty) return 'CV_$cleanJobIdentity.pdf';
+    if (cleanCompanyName.isEmpty) return 'CV_$cleanJobIdentity.pdf';
 
     return 'CV_$cleanCompanyName-$cleanJobIdentity.pdf';
   }
@@ -120,4 +120,9 @@ extension CurrencyFormat on num {
     final digits = amount.replaceAll(RegExp(r'[^0-9]'), '');
     return Utils.toIntSafe(digits) ?? 0;
   }
+}
+
+abstract interface class AppFailureState {
+  String get message;
+  Map<String, dynamic> get exception;
 }

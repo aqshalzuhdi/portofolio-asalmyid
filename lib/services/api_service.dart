@@ -64,124 +64,185 @@ class ApiService {
 
       if (request.statusCode == 400) {
         number = 10;
-        return {
-          "status": false,
-          "message": result['message'].toString(),
-          "exception": {"status": false},
-        };
+        return buildErrorResponse(
+          type: 'HttpException',
+          title: '400 Bad Request',
+          subTitle: 'Invalid request parameters',
+          message: result['message']?.toString() ?? 'Bad request.',
+          endpoint: url.toString(),
+          statusCode: 400,
+          checkpoint: number,
+        );
       }
       if (request.statusCode == 401 || request.statusCode == 405) {
         number = 11;
-        return {
-          "status": false,
-          "message": result['message'] ?? 'Unauthorized',
-          "exception": {"status": false},
-        };
+        return buildErrorResponse(
+          type: 'HttpException',
+          title: '${request.statusCode} Unauthorized',
+          subTitle: 'Session expired or access denied',
+          message: result['message']?.toString() ?? 'Unauthorized access.',
+          endpoint: url.toString(),
+          statusCode: request.statusCode,
+          checkpoint: number,
+        );
       }
       if (request.statusCode == 403) {
         number = 12;
-        return {
-          "status": false,
-          "message": result['message'] ?? 'Internal server error',
-          "exception": {"status": false},
-        };
+        return buildErrorResponse(
+          type: 'HttpException',
+          title: '403 Forbidden',
+          subTitle: 'Access restricted',
+          message:
+              result['message']?.toString() ?? 'You do not have permission.',
+          endpoint: url.toString(),
+          statusCode: 403,
+          checkpoint: number,
+        );
       }
       if (request.statusCode == 404) {
         number = 13;
-        return {
-          "status": false,
-          "message": result['message'] ?? 'Page not available on this time!',
-          "exception": {"status": false},
-        };
+        return buildErrorResponse(
+          type: 'HttpException',
+          title: '404 Not Found',
+          subTitle: 'Resource not available',
+          message:
+              result['message']?.toString() ??
+              'The requested page is not available.',
+          endpoint: url.toString(),
+          statusCode: 404,
+          checkpoint: number,
+        );
       }
       if (request.statusCode == 500) {
         number = 14;
-        return {
-          "status": false,
-          "message": "Internal server error, cannot fetch your request.",
-          "exception": {
-            "status": true,
-            "image": "image_exception.png",
-            "title": "500",
-            "subTitle": "Internal Server Error",
-            "message": "Cannot fetch your request.",
-            "button": "refresh",
-          },
-        };
+        return buildErrorResponse(
+          type: 'HttpException',
+          title: '500 Server Error',
+          subTitle: 'Internal Server Error',
+          message: 'Internal server error, cannot fetch your request.',
+          endpoint: url.toString(),
+          statusCode: 500,
+          osError:
+              result['message']?.toString() ?? 'HTTP 500 Internal Server Error',
+          stackTrace: StackTrace.current,
+          checkpoint: number,
+        );
       }
 
       number = 15;
       return result;
     } on SocketException catch (e, stackTrace) {
-        Utils.log('========== SOCKET EXCEPTION ==========');
-         Utils.log('Message  : ${e.message}');
-         Utils.log('Address  : ${e.address}');
-         Utils.log('Port     : ${e.port}');
-         Utils.log('OS Error : ${e.osError}');
-         Utils.log('Stack    : $stackTrace');
-         Utils.log('======================================');
+      Utils.log('========== SOCKET EXCEPTION ==========');
+      Utils.log('Message  : ${e.message}');
+      Utils.log('Address  : ${e.address}');
+      Utils.log('Port     : ${e.port}');
+      Utils.log('OS Error : ${e.osError}');
+      Utils.log('Stack    : $stackTrace');
+      Utils.log('======================================');
 
-      return {
-        "status": false,
-        "message": "No connection",
-        "exception": {
-          "status": true,
-          "image": "no_connection.png",
-          "title": "No connection",
-          "subTitle": "Cannot resolve your connection",
-          "message": "Please check your connection",
-          "button": "refresh",
-        },
-      };
-    } on HttpException {
-      return {
-        "status": false,
-        "message": "The page you request is not available",
-        "exception": {
-          "status": true,
-          "image": "404_notfound.png",
-          "title": "404",
-          "subTitle": "Page not found",
-          "message": "The page not available on this time!",
-          "button": "return",
-        },
-      };
+      return buildErrorResponse(
+        type: 'SocketException',
+        title: 'No connection',
+        subTitle: 'Cannot resolve your connection',
+        message: 'Please check your connection and ensure Wi-Fi or mobile data is turned on.',
+        endpoint: '$schemeURL://$baseURL$basePATH$pagename',
+        address: e.address?.address ?? baseURL,
+        port: e.port,
+        osError: e.osError?.message ?? e.message,
+        stackTrace: stackTrace,
+        checkpoint: number,
+      );
+    } on HttpException catch (e, stackTrace) {
+      return buildErrorResponse(
+        type: 'HttpException',
+        title: 'HTTP Error',
+        subTitle: 'Communication protocol failure',
+        message: e.message,
+        endpoint: '$schemeURL://$baseURL$basePATH$pagename',
+        osError: e.message,
+        stackTrace: stackTrace,
+        checkpoint: number,
+      );
     } on FormatException catch (e, stackTrace) {
-      
-         Utils.log('========== SOCKET EXCEPTION ==========');
-         Utils.log('Message  : ${e.message}');
-         Utils.log('Source   : ${e.source}');
-         Utils.log('Stack    : $stackTrace');
-         Utils.log('======================================');
+      Utils.log('========== SOCKET EXCEPTION ==========');
+      Utils.log('Message  : ${e.message}');
+      Utils.log('Source   : ${e.source}');
+      Utils.log('Stack    : $stackTrace');
+      Utils.log('======================================');
 
-      return {
-        "status": false,
-        "message": "Bad response format",
-        "exception": {
-          "status": true,
-          "image": "error_others.png",
-          "title": "404",
-          "subTitle": "Bad response format",
-          "message": "Cannot resolve your request",
-          "button": "return",
-        },
-      };
-    } catch (e) {
-      return {
-        "status": false,
-        "message":
-            ((debug) ? ("exception ") + e.toString() : ("")) +
-            ("at: 0x0000") +
-            number.toString(),
-        "exception": {
-          "status": true,
-          "image": "error_others.png",
-          "title": "Sorry!",
-          "subTitle": "Error encountered from the application",
-          "message": "Please restart your application",
-          "button": "restart",
-        },
-      };
+      return buildErrorResponse(
+        type: 'FormatException',
+        title: 'Bad Response Format',
+        subTitle: 'Failed to parse server payload',
+        message: 'Server returned an unexpected data structure.',
+        endpoint: '$schemeURL://$baseURL$basePATH$pagename',
+        address: e.source?.toString(),
+        osError: e.message,
+        stackTrace: stackTrace,
+        checkpoint: number,
+      );
+    } catch (e, stackTrace) {
+      return buildErrorResponse(
+        type: e.runtimeType.toString(),
+        title: 'Application Error',
+        subTitle: 'Unexpected client exception',
+        message: debug
+            ? e.toString()
+            : 'Please try again or restart your application.',
+        endpoint: '$schemeURL://$baseURL$basePATH$pagename',
+        osError: e.toString(),
+        stackTrace: stackTrace,
+        checkpoint: number,
+      );
     }
+  }
+
+  static Map<String, dynamic> buildErrorResponse({
+    required String type,
+    required String title,
+    required String subTitle,
+    required String message,
+    String button = 'Refresh',
+    String? endpoint,
+    String? address,
+    int? port,
+    int? statusCode,
+    String? osError,
+    StackTrace? stackTrace,
+    int checkpoint = 0,
+  }) {
+    final stackOffset = stackTrace
+        ?.toString()
+        .split('\n')
+        .firstWhere(
+          (l) => l.contains('portofolio_backoffice_asalmyid_flutter'),
+          orElse: () => '',
+        )
+        .trim();
+
+    final hasStack = stackOffset != null && stackOffset.isNotEmpty;
+    final pointer = '0x0000$checkpoint';
+
+    return {
+      'status': false,
+      'message': message,
+      'exception': {
+        'status': true,
+        'title': title,
+        'subTitle': subTitle,
+        'message': message,
+        'button': button,
+        'endpoint': ?endpoint,
+        if (hasStack) 'stackOffset': stackOffset,
+        'pointer': pointer,
+        'exception': {
+          'type': type,
+          'statusCode': ?statusCode,
+          'address': ?address,
+          'port': ?port,
+          'osError': ?osError,
+        },
+      },
+    };
   }
 }

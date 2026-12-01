@@ -50,6 +50,11 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
   }
 
   Future<void> _refreshData() async {
+    setState(() {
+      _searchTextController.clear();
+      _isSearching = false;
+    });
+
     _initialize();
     await Future.delayed(const Duration(seconds: 2));
   }
@@ -59,6 +64,7 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
     return BlocBuilder<JobApplicationCubit, JobApplicationState>(
       builder: (context, state) {
         return InitialPage(
+          state: state,
           onRefresh: _refreshData,
           scrollController: _scrollController,
           title: _isSearching

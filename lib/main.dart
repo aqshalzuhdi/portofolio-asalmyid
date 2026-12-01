@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -11,6 +12,7 @@ import 'package:portofolio_backoffice_asalmyid_flutter/cubit/job_application_cub
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/job_application_find_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/shared/shared.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/ui/pages/page.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/ui/widgets/widget.dart';
 
 void main() async {
   WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +25,79 @@ void main() async {
     DeviceOrientation.portraitUp,
     // DeviceOrientation.portraitDown,
   ]);
+
+  bool shouldShowError() {
+    if (!dotenv.isInitialized) {
+      return !kReleaseMode;
+    }
+
+    final environment = Config.environment.trim().toLowerCase();
+    if (Config.isDebug || environment == 'testing') {
+      return true;
+    }
+
+    if (kReleaseMode || (environment == 'production' && !Config.isDebug)) {
+      return false;
+    }
+
+    return true;
+  }
+
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    final exceptionObj = details.exception;
+    final stackLines = details.stack?.toString().split('\n') ?? [];
+    final firstFrame = stackLines.firstWhere(
+      (line) => line.contains('package:portofolio_backoffice_asalmyid_flutter'),
+      orElse: () => stackLines.isNotEmpty ? stackLines.first : 'Unknown stack',
+    );
+
+    final environment = dotenv.isInitialized
+        ? Config.environment.trim().toLowerCase()
+        : '';
+    final showDetailedError = dotenv.isInitialized
+        ? (environment == 'testing' || Config.isDebug || !kReleaseMode)
+        : !kReleaseMode;
+
+    return (shouldShowError()) ? Material(
+      color: kWhiteColor,
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: kRedColor, width: 2.5)),
+        ),
+        child: ErrorCustomableWidget(
+          layer: 'UI Render Layer',
+          badgeCode: 'WIDGET_BUILD_ERROR',
+          payload: {
+            'status': false,
+            'title': showDetailedError
+                ? 'Render Exception'
+                : 'Unable to load this screen',
+            if (showDetailedError)
+              'subTitle': exceptionObj.runtimeType.toString(),
+            'message': showDetailedError ? details.exceptionAsString() : 'We ran into an unexpected issue while displaying this screen. Please try again.',
+            'button': 'Try Again',
+            'stackOffset': firstFrame.trim(),
+            'exception': {
+              'type': exceptionObj.runtimeType.toString(),
+              'osError': details.exceptionAsString(),
+              'library': details.library ?? 'widgets',
+            },
+          },
+        ),
+      ),
+    ) : const SizedBox();
+  };
+
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+    Utils.log('FlutterError: ${details.exceptionAsString()}');
+  };
+
+  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+    Utils.log('Uncaught Async Error: $error\n$stack');
+    return true;
+  };
 
   String? session;
   try {
@@ -52,8 +127,21 @@ class MyApp extends StatelessWidget {
         BlocProvider(create: (_) => JobApplicationFindCubit()),
       ],
       child: GetMaterialApp(
-        debugShowCheckedModeBanner: Config.isDebug,
+        debugShowCheckedModeBanner: (kDebugMode || Config.isDebug || Config.environment != 'production'),
         title: 'Asal.My.ID',
+        builder: (context, child) {
+          final env = Config.environment.trim().toUpperCase();
+          final isDebug = Config.isDebug;
+          if (env.isNotEmpty && isDebug && child != null) {
+            return Banner(
+              message: (env == 'PRODUCTION') ? 'DEBUG' : env,
+              location: BannerLocation.topEnd,
+              color: kRedColor,
+              child: child,
+            );
+          }
+          return child ?? const SizedBox.shrink();
+        },
         home: hasSession ? MainPage() : LoginPage(),
       ),
     );

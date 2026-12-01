@@ -19,8 +19,10 @@ class JobApplicationSuccess extends JobApplicationState {
   List<Object> get props => [data, isNextPage];
 }
 
-class JobApplicationFailed extends JobApplicationState {
+class JobApplicationFailed extends JobApplicationState implements AppFailureState {
+  @override
   final String message;
+  @override
   final Map<String, dynamic> exception;
 
   const JobApplicationFailed(this.message, this.exception);

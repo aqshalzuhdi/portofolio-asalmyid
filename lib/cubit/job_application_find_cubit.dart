@@ -23,7 +23,21 @@ class JobApplicationFindCubit extends Cubit<JobApplicationFindState> {
       } else {
         emit(JobApplicationFindFailed(result.message!, result.exception!));
       }
-    } catch (e) {
+    } catch (e, stackTrace) {
+      emit(
+        JobApplicationFindFailed(e.toString(), <String, dynamic>{
+          'status': true,
+          'title': 'Cubit Exception',
+          'subTitle': e.runtimeType.toString(),
+          'message': e.toString(),
+          'stackOffset': stackTrace.toString().split('\n').first,
+          'exception': {
+            'type': e.runtimeType.toString(),
+            'osError': e.toString(),
+          },
+        }),
+      );
+      
       Utils.log('JobApplicationFindCubit catch: $e');
     }
   }
