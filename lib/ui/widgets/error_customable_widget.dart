@@ -375,29 +375,29 @@ class _ErrorCustomableWidgetState extends State<ErrorCustomableWidget> {
     );
   }
 
-  Future<void> _handlePingGateway() async {
-    if (_isPinging) return;
-    HapticFeedback.selectionClick();
-    setState(() {
-      _isPinging = true;
-      _pingResult = null;
-    });
+  // Future<void> _handlePingGateway() async {
+  //   if (_isPinging) return;
+  //   HapticFeedback.selectionClick();
+  //   setState(() {
+  //     _isPinging = true;
+  //     _pingResult = null;
+  //   });
 
-    String result;
-    if (widget.onPingGateway != null) {
-      result = await widget.onPingGateway!();
-    } else {
-      await Future.delayed(const Duration(milliseconds: 850));
-      final target = _buildHostEndpoint() ?? 'Gateway';
-      result = 'Unreachable ($target)';
-    }
+  //   String result;
+  //   if (widget.onPingGateway != null) {
+  //     result = await widget.onPingGateway!();
+  //   } else {
+  //     await Future.delayed(const Duration(milliseconds: 850));
+  //     final target = _buildHostEndpoint() ?? 'Gateway';
+  //     result = 'Unreachable ($target)';
+  //   }
 
-    if (!mounted) return;
-    setState(() {
-      _isPinging = false;
-      _pingResult = result;
-    });
-  }
+  //   if (!mounted) return;
+  //   setState(() {
+  //     _isPinging = false;
+  //     _pingResult = result;
+  //   });
+  // }
 
   void _handleReportIssue() {
     HapticFeedback.lightImpact();

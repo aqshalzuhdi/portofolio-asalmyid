@@ -10,3 +10,4 @@ part 'company_model.dart';
 part 'job_application_activity_model.dart';
 part 'job_application_section_model.dart';
 part 'job_application_section_item_model.dart';
+part 'job_application_activity_location_model.dart';

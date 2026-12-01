@@ -11,7 +11,8 @@ part of 'model.dart';
 //   "activity_date": "2026-11-11T07:49:00.000Z",
 //   "status": 2,
 //   "created_at": "2026-11-11T08:21:47.614Z",
-//   "updated_at": "2026-11-11T08:21:47.614Z"
+//   "updated_at": "2026-11-11T08:21:47.614Z",
+//   "job_application_activity_locations": [],
 // }
 
 class JobApplicationActivityModel extends Equatable {
@@ -26,6 +27,7 @@ class JobApplicationActivityModel extends Equatable {
   final int? status;
   final String? createdAt;
   final String? updatedAt;
+  final JobApplicationActivityLocationModel? jobApplicationActivityLocation;
 
   const JobApplicationActivityModel({
     this.id,
@@ -39,6 +41,7 @@ class JobApplicationActivityModel extends Equatable {
     this.status,
     this.createdAt,
     this.updatedAt,
+    this.jobApplicationActivityLocation,
   });
 
   factory JobApplicationActivityModel.fromJson(Map<String, dynamic> data) =>
@@ -54,6 +57,13 @@ class JobApplicationActivityModel extends Equatable {
         status: Utils.toIntSafe(data['status']),
         createdAt: Utils.toStringSafe(data['created_at']),
         updatedAt: Utils.toStringSafe(data['updated_at']),
+        jobApplicationActivityLocation:
+            (data['job_application_activity_locations'] != null &&
+                data['job_application_activity_locations'].length != 0)
+            ? JobApplicationActivityLocationModel.fromJson(
+                data['job_application_activity_locations'][0],
+              )
+            : null,
       );
 
   JobApplicationActivityModel copyWith({
@@ -68,6 +78,7 @@ class JobApplicationActivityModel extends Equatable {
     int? status,
     String? createdAt,
     String? updatedAt,
+    JobApplicationActivityLocationModel? jobApplicationActivityLocation,
   }) {
     return JobApplicationActivityModel(
       id: id ?? this.id,
@@ -81,6 +92,8 @@ class JobApplicationActivityModel extends Equatable {
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      jobApplicationActivityLocation:
+          jobApplicationActivityLocation ?? this.jobApplicationActivityLocation,
     );
   }
 
@@ -97,5 +110,6 @@ class JobApplicationActivityModel extends Equatable {
     status,
     createdAt,
     updatedAt,
+    jobApplicationActivityLocation,
   ];
 }
