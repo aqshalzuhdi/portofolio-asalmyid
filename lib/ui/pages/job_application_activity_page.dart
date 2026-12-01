@@ -4,7 +4,7 @@ enum _SectionCardType { text, heading, callout, hScroll }
 
 class JobApplicationActivityPage extends StatefulWidget {
   final int? jobApplicationId;
-  const new({super.key, required this.jobApplicationId});
+  const JobApplicationActivityPage({super.key, required this.jobApplicationId});
 
   @override
   State<JobApplicationActivityPage> createState() =>
@@ -105,7 +105,6 @@ class _JobActivityApplicationWidget extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(14),
-                  // color: kPrimaryColor,
                 ),
                 child: ClipOval(
                   child: Image.network(
@@ -668,6 +667,8 @@ class _JobActivityRecruitmentPipelineWidget extends StatelessWidget {
                 notes: item.notes,
                 ipAddress: item.ipAddress,
                 userAgent: item.userAgent,
+                jobApplicationActivityLocation:
+                    item.jobApplicationActivityLocation,
                 isLatest: isLatest,
                 isNextData: isNextData,
               );
@@ -686,6 +687,7 @@ class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
   final String? notes;
   final String? ipAddress;
   final String? userAgent;
+  final JobApplicationActivityLocationModel? jobApplicationActivityLocation;
   final bool isLatest;
   final bool isNextData;
 
@@ -696,6 +698,7 @@ class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
     this.notes,
     this.ipAddress,
     this.userAgent,
+    this.jobApplicationActivityLocation,
     this.isLatest = false,
     this.isNextData = false,
   });
@@ -714,6 +717,11 @@ class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
       if ((ipAddress ?? '').trim().isNotEmpty) 'IP: ${ipAddress!.trim()}',
       if ((userAgent ?? '').trim().isNotEmpty) 'UA: ${userAgent!.trim()}',
     ];
+
+    final validLocation =
+        jobApplicationActivityLocation ?? JobApplicationActivityLocationModel();
+    final hasLocation =
+        Utils.toStringSafe(validLocation.id)?.isNotEmpty ?? false;
 
     return IntrinsicHeight(
       child: Row(
@@ -772,7 +780,6 @@ class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
                           ),
                         ),
                         child: Text(
-                          // activityType.isNotEmpty ? activityType : 'ACTIVITY',
                           config.label,
                           style: textStyle.copyWith(
                             fontSize: 10,
@@ -799,15 +806,6 @@ class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 8),
-
-                  // Text(
-                  //   'Status: ${config.label} (Status: ${status.code})',
-                  //   style: textStyle.copyWith(
-                  //     fontSize: 13,
-                  //     fontWeight: bold,
-                  //     color: kBlackColor,
-                  //   ),
-                  // ),
                   if (cleanNotes.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
@@ -819,11 +817,8 @@ class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
                         color: kGreyColor,
                       ),
                       textAlign: TextAlign.justify,
-                      // overflow: TextOverflow.ellipsis,
-                      // maxLines: 3,
                     ),
                   ],
-
                   if (metaParts.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     Container(
@@ -860,10 +855,439 @@ class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
                       ),
                     ),
                   ],
+                  if (hasLocation) ...[
+                    const SizedBox(height: 8),
+                    // ...List.generate(validLocations.length, (locIndex) {
+                    //   final loc = validLocations[locIndex];
+                    //   final isLastLoc = locIndex == validLocations.length - 1;
+                    //   return
+                    // Padding(
+                    //   padding: EdgeInsets.only(bottom: isLastLoc ? 0 : 8),
+                    // child:
+                    _VisitorLocationCardWidget(
+                      location: validLocation,
+                      fallbackIp: ipAddress,
+                    ),
+                    // )
+                    // }),
+                  ],
                 ],
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VisitorLocationCardWidget extends StatelessWidget {
+  final JobApplicationActivityLocationModel location;
+  final String? fallbackIp;
+
+  const _VisitorLocationCardWidget({required this.location, this.fallbackIp});
+
+  String _capitalize(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return '';
+    return '${trimmed[0].toUpperCase()}${trimmed.substring(1)}';
+  }
+
+  void _showRawPayloadSheet(BuildContext context, String rawPayload) {
+    String formatted = rawPayload;
+    try {
+      final decoded = jsonDecode(rawPayload);
+      formatted = const JsonEncoder.withIndent('  ').convert(decoded);
+    } catch (_) {}
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: kWhiteColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'RAW VISITOR PAYLOAD',
+                      style: textStyle.copyWith(
+                        fontSize: 11,
+                        fontWeight: bold,
+                        letterSpacing: 0.6,
+                        color: kBlackColor,
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () {
+                        Clipboard.setData(ClipboardData(text: formatted));
+                        Navigator.of(sheetContext).pop();
+                      },
+                      borderRadius: BorderRadius.circular(6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: kGreyColor.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.copy_rounded,
+                              size: 11,
+                              color: kDarkColor,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Copy',
+                              style: textStyle.copyWith(
+                                fontSize: 9.5,
+                                fontWeight: medium,
+                                color: kDarkColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Flexible(
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: kGreyColor.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: kGreyColor.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: SingleChildScrollView(
+                      child: SelectableText(
+                        formatted,
+                        style: textStyle.copyWith(
+                          fontSize: 10,
+                          height: 1.4,
+                          color: kDarkColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String id = Utils.toStringSafe(location.id) ?? '';
+    id =
+        (id.isNotEmpty &&
+            (kDebugMode ||
+                Config.isDebug ||
+                Config.environment.toUpperCase() != 'PRODUCTION'))
+        ? ('#') + id + (' ')
+        : '';
+
+    final primaryLocationParts = <String>[
+      if ((location.city ?? '').trim().isNotEmpty) location.city!.trim(),
+      if ((location.region ?? '').trim().isNotEmpty) location.region!.trim(),
+      if ((location.countryName ?? '').trim().isNotEmpty)
+        location.countryName!.trim()
+      else if ((location.country ?? '').trim().isNotEmpty)
+        location.country!.trim(),
+    ];
+
+    final subLocationParts = <String>[
+      if ((location.district ?? '').trim().isNotEmpty)
+        location.district!.trim(),
+      if ((Utils.toIntSafe(location.postal)).toString().trim().isNotEmpty)
+        'Postal ${location.postal?.toString().trim()}',
+      if ((location.continent ?? '').trim().isNotEmpty)
+        location.continent!.trim(),
+    ];
+
+    final typeBadges = <String>[
+      if ((location.connectionType ?? '').trim().isNotEmpty)
+        _capitalize(location.connectionType!),
+      if ((location.userType ?? '').trim().isNotEmpty)
+        _capitalize(location.userType!),
+      if (location.isAnycast ?? false) 'Anycast',
+    ];
+
+    final hasCoordinates =
+        location.latitude != null && location.longitude != null;
+    final timezone = (location.timezone ?? '').trim();
+    final geoMetaParts = <String>[
+      if (hasCoordinates) '${location.latitude}, ${location.longitude}',
+      if (timezone.isNotEmpty) timezone,
+    ];
+
+    final ispName = (Utils.toStringSafe(location.isp) ?? '').trim().isNotEmpty
+        ? Utils.toStringSafe(location.isp)?.trim()
+        : (Utils.toStringSafe(location.asName) ?? '').trim();
+    final asnCode = (Utils.toStringSafe(location.asn) ?? '').trim();
+    final orgName = (location.org ?? '').trim();
+
+    final displayIp = Utils.toStringSafe(location.ipAddress)!.isNotEmpty
+        ? location.ipAddress
+        : (Utils.toStringSafe(fallbackIp) ?? '').trim();
+    final rawPayload = (location.rawPayload ?? '').trim();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: kGreyColor.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: kGreyColor.withValues(alpha: 0.2), width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(
+                  Icons.location_on_outlined,
+                  size: 14,
+                  color: kPrimaryColor,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        if (id.isNotEmpty)
+                          Text(
+                            id,
+                            style: textStyle.copyWith(
+                              fontSize: 10.5,
+                              fontWeight: extraBold,
+                              color: kRedColor,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                        if (primaryLocationParts.isNotEmpty)
+                          Flexible(
+                            child: Text(
+                              primaryLocationParts.join(', '),
+                              style: textStyle.copyWith(
+                                fontSize: 10.5,
+                                fontWeight: bold,
+                                color: kBlackColor,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (subLocationParts.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subLocationParts.join(' • '),
+                        style: textStyle.copyWith(
+                          fontSize: 9.5,
+                          fontWeight: regular,
+                          color: kGreyColor,
+                        ),
+                      ),
+                    ],
+                    if (typeBadges.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: typeBadges.map((label) {
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: kWhiteColor,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: kGreyColor.withValues(alpha: 0.25),
+                                width: 1,
+                              ),
+                            ),
+                            child: Text(
+                              label,
+                              style: textStyle.copyWith(
+                                fontSize: 8.5,
+                                fontWeight: medium,
+                                color: kDarkColor,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (geoMetaParts.isNotEmpty) ...[
+            const SizedBox(height: 7),
+            Row(
+              children: [
+                Icon(Icons.public_rounded, size: 12, color: kGreyColor),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    geoMetaParts.join(' • '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textStyle.copyWith(
+                      fontSize: 9.5,
+                      fontWeight: regular,
+                      color: kGreyColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (ispName!.isNotEmpty ||
+              orgName.isNotEmpty ||
+              displayIp!.isNotEmpty ||
+              rawPayload.isNotEmpty)
+            Divider(
+              height: 14,
+              thickness: 1,
+              color: kGreyColor.withValues(alpha: 0.15),
+            ),
+          if (ispName.isNotEmpty || orgName.isNotEmpty) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Icon(Icons.dns_outlined, size: 12, color: kGreyColor),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (ispName.isNotEmpty)
+                        Text(
+                          asnCode.isNotEmpty
+                              ? 'ISP: $ispName (AS$asnCode)'
+                              : 'ISP: $ispName',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textStyle.copyWith(
+                            fontSize: 9.5,
+                            fontWeight: medium,
+                            color: kDarkColor,
+                          ),
+                        ),
+                      if (orgName.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          'Org: $orgName',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textStyle.copyWith(
+                            fontSize: 9.5,
+                            fontWeight: regular,
+                            color: kGreyColor,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (displayIp!.isNotEmpty || rawPayload.isNotEmpty)
+              const SizedBox(height: 6),
+          ],
+          if (displayIp!.isNotEmpty || rawPayload.isNotEmpty)
+            Row(
+              children: [
+                Icon(Icons.lan_outlined, size: 12, color: kGreyColor),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    displayIp.isNotEmpty ? 'IP: $displayIp' : 'Visitor Payload',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textStyle.copyWith(
+                      fontSize: 9.5,
+                      fontWeight: medium,
+                      color: kDarkColor,
+                    ),
+                  ),
+                ),
+                if (rawPayload.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  InkWell(
+                    onTap: () => _showRawPayloadSheet(context, rawPayload),
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: kWhiteColor,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: kGreyColor.withValues(alpha: 0.25),
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Raw',
+                            style: textStyle.copyWith(
+                              fontSize: 8.5,
+                              fontWeight: medium,
+                              color: kDarkColor,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(Icons.code_rounded, size: 10, color: kDarkColor),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
         ],
       ),
     );
