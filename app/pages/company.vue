@@ -122,7 +122,7 @@ const initTable = async () => {
             },
             {
                 data: 'logo',
-                className: 'text-center align-middle',
+                className: 'align-middle',
                 searchable: false,
                 orderable: false,
                 defaultContent: '-',
@@ -184,7 +184,7 @@ const initTable = async () => {
             },
             {
                 data: null,
-                className: 'text-center align-middle',
+                className: 'align-middle',
                 render: function (data, type, row) {
                     let btn = `<button type="button" class="btn btn-sm btn-primary btn-edit me-1" data-id="${row.id}">
                                                 <i class="mdi mdi-square-edit-outline"></i>
@@ -284,7 +284,7 @@ onMounted(() => {
     //                     },
     //                     {
     //                         data: 'logo',
-    //                         className: 'text-center align-middle',
+    //                         className: 'align-middle',
     //                         render: function (data, type, row) {
     //                             const imageUrl = data ? data : '/images/brands/slack.png'
     //                             return `<img src="${imageUrl}" alt="Avatar" class="rounded-circle" width="40" height="40" style="object-fit: cover;">`
@@ -304,7 +304,7 @@ onMounted(() => {
     //                     { data: 'address' },
     //                     {
     //                         data: null,
-    //                         className: 'text-center align-middle',
+    //                         className: 'align-middle',
     //                         render: function (data, type, row) {
     //                             let btn = `<button type="button" class="btn btn-sm btn-primary btn-edit me-1" data-id="${row.id}">
     //                                             <i class="mdi mdi-square-edit-outline"></i>

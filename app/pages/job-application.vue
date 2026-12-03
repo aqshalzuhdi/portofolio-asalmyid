@@ -302,7 +302,7 @@ const initTable = async () => {
                 data: null,
                 searchable: false,
                 orderable: false,
-                className: 'text-center align-middle',
+                className: 'align-middle',
                 render: function (data, type, row) {
                     return `
                         <button type="button" title="Job Application Description Section" class="btn btn-sm btn-secondary btn-section me-1"
@@ -588,7 +588,7 @@ const jobApplicationSectionInitTable = async () => {
                 data: null,
                 searchable: false,
                 orderable: false,
-                className: 'text-center align-middle',
+                className: 'align-middle',
                 render: function (data, type, row) {
                     return `
                         <button type="button" title="Job Application Description Section Item"
@@ -895,7 +895,7 @@ const jobApplicationSectionItemInitTable = async () => {
                 data: null,
                 searchable: false,
                 orderable: false,
-                className: 'text-center align-middle',
+                className: 'align-middle',
                 render: function (data, type, row) {
                     return `
                         <button type="button" class="btn btn-sm btn-primary btn-edit me-1"
