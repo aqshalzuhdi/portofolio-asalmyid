@@ -220,7 +220,7 @@ const initTable = async () => {
                 searchable: false,
                 orderable: true,
                 defaultContent: '-',
-                className: 'text-center align-middle',
+                className: 'align-middle',
 				render: function (data, type, row) {
                     const color = (data == '0') ? 'danger' : 'green';
                     const icon = (data == '0') ? 'times' : 'check';
@@ -237,7 +237,7 @@ const initTable = async () => {
             },
             {
                 data: null,
-                className: 'text-center align-middle',
+                className: 'align-middle',
                 render: function (data, type, row) {
                     let btn = `<button type="button" class="btn btn-sm btn-success btn-detail me-1"
                                     data-id="${row.id}"
@@ -468,7 +468,7 @@ const workExperienceDetailInitTable = async () => {
             },
             {
                 data: null,
-                // className: 'text-center align-middle',
+                className: 'align-middle',
                 render: function (data, type, row) {
                     let btn = `<button type="button" class="btn btn-sm btn-primary btn-edit me-1" data-id="${row.id}">
                                     <i class="mdi mdi-square-edit-outline"></i>
