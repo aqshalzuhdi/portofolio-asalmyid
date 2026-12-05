@@ -1,14 +1,17 @@
 class Skill extends Model {
-    table = "skills";
-    primaryKey = "id";
-    timestamps = true;
-    softDeletes = true;
+    constructor() {
+        super();
+        this.table = "skills";
+        this.primaryKey = "id";
+        this.timestamps = true;
+        this.softDeletes = true;
 
-    guarded = ["id"];
+        this.guarded = ["id"];
 
-    hidden = [
-        "deleted_at",
-    ];
+        this.hidden = [
+            "deleted_at",
+        ];
 
-    casts = {};
+        this.casts = {};
+    }
 }

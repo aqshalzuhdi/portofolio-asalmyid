@@ -1,24 +1,4 @@
 class JobApplicationActivityController extends Controller {
-    static GUEST_JOB_IDENTITY = "Y7V5";
-    static ACTIVITY_TTL_MS = 5 * 60 * 1000;
-    static IP_SNAPSHOT_TTL_MS = 24 * 60 * 60 * 1000;
-
-    static BOT_UA_REGEX = new RegExp(
-        [
-            "bot", "crawl", "spider", "slurp", "mediapartners",
-            "whatsapp", "facebookexternalhit", "facebot", "linkedinbot",
-            "twitterbot", "telegrambot", "discordbot", "slackbot",
-            "googlebot", "bingbot", "yandex", "baiduspider", "duckduckbot",
-            "applebot", "pinterest", "embedly", "quora link preview",
-            "showyoubot", "outbrain", "vkshare", "w3c_validator",
-            "curl", "wget", "python-requests", "python-urllib",
-            "axios", "node-fetch", "go-http-client", "okhttp",
-            "postmanruntime", "insomnia", "headlesschrome",
-            "phantomjs", "selenium", "puppeteer", "playwright"
-        ].join("|"),
-        "i"
-    );
-
     index(request) {
         return JobApplicationActivity.with([
             "job_application.company",
@@ -361,3 +341,23 @@ class JobApplicationActivityController extends Controller {
         return activityResult;
     }
 }
+
+JobApplicationActivityController.GUEST_JOB_IDENTITY = "Y7V5";
+JobApplicationActivityController.ACTIVITY_TTL_MS = 5 * 60 * 1000;
+JobApplicationActivityController.IP_SNAPSHOT_TTL_MS = 24 * 60 * 60 * 1000;
+
+JobApplicationActivityController.BOT_UA_REGEX = new RegExp(
+    [
+        "bot", "crawl", "spider", "slurp", "mediapartners",
+        "whatsapp", "facebookexternalhit", "facebot", "linkedinbot",
+        "twitterbot", "telegrambot", "discordbot", "slackbot",
+        "googlebot", "bingbot", "yandex", "baiduspider", "duckduckbot",
+        "applebot", "pinterest", "embedly", "quora link preview",
+        "showyoubot", "outbrain", "vkshare", "w3c_validator",
+        "curl", "wget", "python-requests", "python-urllib",
+        "axios", "node-fetch", "go-http-client", "okhttp",
+        "postmanruntime", "insomnia", "headlesschrome",
+        "phantomjs", "selenium", "puppeteer", "playwright"
+    ].join("|"),
+    "i"
+);
