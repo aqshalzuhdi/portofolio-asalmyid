@@ -23,6 +23,10 @@ class JobApplicationActivity extends Model {
         return this.belongsTo(JobApplication);
     }
 
+    job_application_activity_location() {
+        return this.hasOne(JobApplicationActivityLocation);
+    }
+
     job_application_activity_locations() {
         return this.hasMany(JobApplicationActivityLocation);
     }

@@ -2,9 +2,8 @@ class JobApplicationController extends Controller {
     index(request) {
         return JobApplication.with([
             "company",
-            "job_application_sections",
             "job_application_sections.job_application_section_items",
-            "job_application_activities"
+            "job_application_activities.job_application_activity_location"
         ]).datatable(request);
     }
 
@@ -85,9 +84,8 @@ class JobApplicationController extends Controller {
     show(request, id) {
         var item = JobApplication.with([
             "company",
-            "job_application_sections",
             "job_application_sections.job_application_section_items",
-            "job_application_activities"
+            "job_application_activities.job_application_activity_location"
         ]).find(id);
         if (!item) {
             return failResponse("Job application not found.", 404);
