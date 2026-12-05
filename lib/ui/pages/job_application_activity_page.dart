@@ -665,7 +665,7 @@ class _JobActivityRecruitmentPipelineWidget extends StatelessWidget {
                 activityType: item.activityType ?? '',
                 path: item.path,
                 status: status,
-                date: Utils.formatDateTime(item.activityDate),
+                date: Utils.formatDateTime(item.activityDate, withDay: true),
                 notes: item.notes,
                 ipAddress: item.ipAddress,
                 userAgent: item.userAgent,
@@ -891,7 +891,11 @@ class _VisitorLocationCardWidget extends StatelessWidget {
   final String? fallbackIp;
   final String? path;
 
-  const _VisitorLocationCardWidget({required this.location, this.fallbackIp, this.path});
+  const _VisitorLocationCardWidget({
+    required this.location,
+    this.fallbackIp,
+    this.path,
+  });
 
   String _capitalize(String value) {
     final trimmed = value.trim();
