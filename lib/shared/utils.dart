@@ -46,13 +46,14 @@ class Utils {
     return double.tryParse(value.toString());
   }
 
-  static String formatDateTime(dynamic value) {
+  static String formatDateTime(dynamic value, {bool withDay = false}) {
     value = toStringSafe(value);
 
     if (value == null || value.isEmpty) return '-';
-
+    
+    var day = (withDay) ? 'EEE, ' : '';
     try {
-      return DateFormat('dd MMM yyyy, HH:mm')
+      return DateFormat(day + ('dd MMM yyyy, HH:mm'))
           .format(DateTime.parse(value).toLocal());
     } catch (e) {
       log('formatDateTime catch: $e');
