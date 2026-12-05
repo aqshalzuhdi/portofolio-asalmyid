@@ -27,7 +27,59 @@ class JobApplicationController extends Controller {
             return failResponse("Validation failed.", 422, { errors: validation.errors() });
         }
 
-        return JobApplication.create(data);
+        var jobIdentity = String(data.job_identity || "").trim();
+        var companyName = data.company_name ? String(data.company_name).trim() : "";
+
+        if (!companyName && data.company_id) {
+            var company = Company.find(data.company_id);
+            if (company && company.name) {
+                companyName = String(company.name).trim();
+            }
+        }
+
+        var hasNodeProcess = typeof process !== "undefined" &&
+            process !== null &&
+            typeof process.versions === "object" &&
+            Boolean(process.versions.node);
+
+        var missingGasDocApis = typeof DriveApp === "undefined" || typeof DocumentApp === "undefined";
+        var isLocalNodeRuntime = hasNodeProcess || missingGasDocApis;
+
+        if (!isLocalNodeRuntime) {
+            var generateCVPdf = CvGeneratorService.generate(jobIdentity, companyName);
+            if (!generateCVPdf || !generateCVPdf.status) {
+                var message = (generateCVPdf && generateCVPdf.message !== undefined)
+                    ? "Generate CV PDF Error: " + generateCVPdf.message
+                    : "Generate CV PDF Error: unknown error";
+                return failResponse(message, 500);
+            }
+
+            if (!generateCVPdf.output) {
+                return failResponse("Generate CV PDF Error: output pdf URL does not exist!", 500);
+            }
+
+            data.cv_url = generateCVPdf.output;
+        }
+
+        var result = JobApplication.create(data);
+        if (!result || !result.status) {
+            return result;
+        }
+
+        var insertedData = (result.data && typeof result.data === "object") ? result.data : {};
+        var insertedId = insertedData.id !== undefined ? insertedData.id : null;
+
+        if (insertedId !== null) {
+            JobApplicationActivity.create({
+                job_application_id: insertedId,
+                activity_type: "JOB_CREATED",
+                notes: "First activity",
+                activity_date: new Date(),
+                status: 1,
+            });
+        }
+
+        return result;
     }
 
     show(request, id) {

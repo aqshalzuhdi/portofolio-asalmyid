@@ -11,7 +11,7 @@ class DashboardController extends Controller {
             portfolio_review: 0,
             shortlisted: 0,
             assessment: 0,
-            interview_hr: 0,
+            interview_hr: 14,
             interview_user: 0,
             offering: 0,
             hired: 0,
