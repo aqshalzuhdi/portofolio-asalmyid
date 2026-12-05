@@ -264,7 +264,7 @@ class JobApplicationActivityController extends Controller {
             activity_type: "required|string",
             path: "required|string",
             user_agent: "required|string",
-            status: "required|int"
+            status: "nullable|int"
         });
         if (validation.fails()) {
             return failResponse("Validation failed.", 422, { errors: validation.errors() });
