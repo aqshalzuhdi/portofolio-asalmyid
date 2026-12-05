@@ -257,16 +257,6 @@ const initTable = async () => {
 }
 
 onMounted(() => {
-	// dtInterval = setInterval(() => {
-	// 	if (window.$ && window.$.fn && window.$.fn.DataTable) {
-	// 		clearInterval(dtInterval)
-
-	// 		nextTick(() => {
-	// 			
-	// 		})
-	// 	}
-	// }, 100)
-
 	initTable();
 })
 
@@ -316,11 +306,14 @@ const isLoading = ref(false);
 const handleFormSubmit = async () => {
 	isLoading.value = true
 
+	const action = educationModalAction.value;
+
 	try {
-		const response = await apiFetch(`/education`, {
+        const id = (action == 'update') ? `/${form.value.id}` : '';
+		const response = await apiFetch(`/education${id}`, {
 			method: 'POST',
 			body: {
-				action: educationModalAction.value,
+				action: action,
 				data: form.value
 			}
 		})
@@ -383,11 +376,10 @@ const handleDelete = async (id) => {
 		preConfirm: async () => {
 			try {
 				const payload = {
-					action: 'delete',
-					id: id
+					action: 'delete'
 				}
 
-				const response = await apiFetch(`/education`, {
+				const response = await apiFetch(`/education/${id}`, {
 					method: 'POST',
 					body: payload
 				})

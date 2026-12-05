@@ -239,127 +239,6 @@ const initTable = async () => {
 }
 
 onMounted(() => {
-    // dtInterval = setInterval(() => {
-    //     if (window.$ && window.$.fn && window.$.fn.DataTable) {
-    //         clearInterval(dtInterval)
-
-    //         nextTick(() => {
-    //             dataTableInstance = $(tableRef.value).DataTable({
-    //                 responsive: true,
-    //                 pageLength: 10,
-    //                 destroy: true,
-
-    //                 // 1. Aktifkan indikator loading bawaan DataTables
-    //                 processing: true,
-
-    //                 // 2. Tarik data langsung lewat AJAX DataTables (otomatis muncul loading saat fetch)
-    //                 ajax: {
-    //                     url: `${config.public.apiBase}/company`,
-    //                     type: 'GET',
-    //                     cache: true,
-    //                     // headers: {
-    //                     //     'Authorization': `Bearer ${localStorage.getItem('token')}` 
-    //                     // },
-    //                     dataSrc: function (json) {
-    //                         // console.log('Data dari API:', json);
-
-    //                         if (json && json.data) {
-    //                             return json.data;
-    //                         }
-    //                         return [];
-    //                     },
-    //                     error: function (xhr, error, code) {
-    //                         console.error('Gagal memuat DataTables AJAX:', error, code, xhr.responseText);
-    //                     }
-    //                 },
-
-    //                 // 3. Petakan kolom sesuai key JSON API
-    //                 columns: [
-    //                     {
-    //                         data: null, // Tidak terikat ke field 'id' database
-    //                         className: 'text-center',
-    //                         render: function (data, type, row, meta) {
-    //                             return meta.row + meta.settings._iDisplayStart + 1;
-    //                         }
-    //                     },
-    //                     {
-    //                         data: 'logo',
-    //                         className: 'align-middle',
-    //                         render: function (data, type, row) {
-    //                             const imageUrl = data ? data : '/images/brands/slack.png'
-    //                             return `<img src="${imageUrl}" alt="Avatar" class="rounded-circle" width="40" height="40" style="object-fit: cover;">`
-    //                         }
-    //                     },
-    //                     { data: 'name' },
-    //                     { data: 'email' },
-    //                     { data: 'phone' },
-    //                     {
-    //                         data: 'website',
-    //                         render: function (data, type, row) {
-    //                             if (!data) return '-'
-    //                             return `<a href="${data}" target="_blank" class="text-primary fw-semibold">${data}</a>`
-    //                         }
-    //                     },
-    //                     { data: 'industry' },
-    //                     { data: 'address' },
-    //                     {
-    //                         data: null,
-    //                         className: 'align-middle',
-    //                         render: function (data, type, row) {
-    //                             let btn = `<button type="button" class="btn btn-sm btn-primary btn-edit me-1" data-id="${row.id}">
-    //                                             <i class="mdi mdi-square-edit-outline"></i>
-    //                                         </button>
-    //                                         <button type="button" class="btn btn-sm btn-danger btn-delete" data-id="${row.id}">
-    //                                             <i class="mdi mdi-trash-can-outline"></i>
-    //                                         </button>`
-
-    //                             return btn;
-    //                         }
-    //                     }
-    //                 ],
-    //                 dom:
-    //                     "<'row pt-3'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6'f>>" +
-    //                     "<'row'<'col-sm-12 table-responsive'tr>>" +
-    //                     "<'row pb-3'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
-    //                 language: {
-    //                     paginate: {
-    //                         previous: "<i class='mdi mdi-chevron-left'>",
-    //                         next: "<i class='mdi mdi-chevron-right'>"
-    //                     }
-    //                 },
-    //                 drawCallback: function () {
-    //                     $('.dataTables_paginate > .pagination').addClass('pagination-rounded')
-    //                 }
-    //             })
-
-    //             // Menangkap event klik pada tombol .btn-edit di dalam tabel
-    //             $(tableRef.value).on('click', '.btn-edit', function () {
-    //                 const id = $(this).data('id')
-    //                 // Ambil data baris tersebut dari instance DataTables
-    //                 const rowData = dataTableInstance.rows().data().toArray().find(item => item.id == id)
-
-    //                 if (rowData) {
-    //                     // Masukkan data ke state form
-    //                     form.value = { ...rowData }
-
-    //                     companyModalAction.value = "update";
-    //                     companyModalTitle.value = "Edit Company";
-
-    //                     // Tampilkan Bootstrap Modal menggunakan JS API Bootstrap 5
-    //                     const modalEl = document.getElementById('companyModal')
-    //                     const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
-    //                     modal.show()
-    //                 }
-    //             })
-
-    //             $(tableRef.value).on('click', '.btn-delete', function () {
-    //                 const id = $(this).data('id')
-    //                 handleDelete(id)
-    //             })
-    //         })
-    //     }
-    // }, 100)
-
     initTable();
 })
 
@@ -408,11 +287,14 @@ const isLoading = ref(false);
 const handleFormSubmit = async () => {
     isLoading.value = true
 
+    const action = companyModalAction.value;
+
     try {
-        const response = await apiFetch(`/company`, {
+        const id = (action == 'update') ? `/${form.value.id}` : '';
+        const response = await apiFetch(`/company${id}`, {
             method: 'POST',
             body: {
-                action: companyModalAction.value,
+                action: action,
                 data: form.value
             }
         })
@@ -475,11 +357,10 @@ const handleDelete = async (id) => {
         preConfirm: async () => {
             try {
                 const payload = {
-                    action: 'delete',
-                    id: id
+                    action: 'delete'
                 }
 
-                const response = await apiFetch(`/company`, {
+                const response = await apiFetch(`/company/${id}`, {
                     method: 'POST',
                     body: payload
                 })

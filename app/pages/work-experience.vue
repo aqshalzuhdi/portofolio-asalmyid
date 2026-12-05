@@ -578,16 +578,6 @@ const workExperienceDetailInitTable = async () => {
 }
 
 onMounted(() => {
-    // dtInterval = setInterval(() => {
-    // 	if (window.$ && window.$.fn && window.$.fn.DataTable) {
-    // 		clearInterval(dtInterval)
-
-    // 		nextTick(() => {
-    // 			
-    // 		})
-    // 	}
-    // }, 100)
-
     initTable();
 })
 
@@ -683,12 +673,15 @@ const isLoading = ref(false);
 
 const handleFormSubmit = async () => {
     isLoading.value = true
+    
+    const action = workExperienceModalAction.value;
 
     try {
-        const response = await apiFetch(`/work-experience`, {
+        const id = (action == 'update') ? `/${form.value.id}` : '';
+        const response = await apiFetch(`/work-experience${id}`, {
             method: 'POST',
             body: {
-                action: workExperienceModalAction.value,
+                action: action,
                 data: form.value
             }
         })
@@ -738,13 +731,16 @@ const handleFormSubmit = async () => {
 const workExperienceDetailHandleFormSubmit = async () => {
     isLoading.value = true
 
-    const workExperienceId = formDetail.value.work_experience_id;
-
+    const action = workExperienceDetailFormModalAction.value;
+    
     try {
-        const response = await apiFetch(`/work-experience/detail`, {
+        const workExperienceId = formDetail.value.work_experience_id;
+
+        const id = (action == 'update') ? `/${formDetail.value.id}` : '';
+        const response = await apiFetch(`/work-experience/detail${id}`, {
             method: 'POST',
             body: {
-                action: workExperienceDetailFormModalAction.value,
+                action: action,
                 data: formDetail.value
             }
         })
@@ -811,11 +807,10 @@ const handleDelete = async (id) => {
         preConfirm: async () => {
             try {
                 const payload = {
-                    action: 'delete',
-                    id: id
+                    action: 'delete'
                 }
 
-                const response = await apiFetch(`/work-experience`, {
+                const response = await apiFetch(`/work-experience/${id}`, {
                     method: 'POST',
                     body: payload
                 })
@@ -875,11 +870,10 @@ const workExperienceDetailHandleDelete = async (id) => {
         preConfirm: async () => {
             try {
                 const payload = {
-                    action: 'delete',
-                    id: id
+                    action: 'delete'
                 }
 
-                const response = await apiFetch(`/work-experience/detail`, {
+                const response = await apiFetch(`/work-experience/detail/${id}`, {
                     method: 'POST',
                     body: payload
                 })
