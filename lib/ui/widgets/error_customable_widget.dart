@@ -39,8 +39,8 @@ class _ErrorCustomableWidgetState extends State<ErrorCustomableWidget> {
 
   bool _isRefreshing = false;
   bool _isCopied = false;
-  bool _isPinging = false;
-  String? _pingResult;
+  // bool _isPinging = false;
+  // String? _pingResult;
   int? _expandedLogIndex;
   double? _fixedViewportHeight;
 

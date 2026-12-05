@@ -62,15 +62,32 @@ class JobApplicationService {
     String id = '',
   }) async {
     var result = await ApiService().exec(
-      action + ("/find"),
+      action + ("/") + id,
       HttpMethod.GET,
-      queryParameter: {'session': await Session.getSession(), 'id': id},
+      queryParameter: {'session': await Session.getSession()},
     );
 
-    print(result);
+    Utils.log(result);
 
     if (result['status']) {
       JobApplicationModel data = JobApplicationModel.fromJson(result['data']);
+
+      if (result['data'] == null) {
+        final notFound = ApiService.buildErrorResponse(
+          type: 'HttpException',
+          title: '404 Data Not Found',
+          subTitle: 'No job application detail found',
+          message: 'Job application detail data is currently empty.',
+          endpoint: action,
+          statusCode: 404,
+          osError: 'Empty dataset returned from $action',
+        );
+
+        return ApiReturnValueModel(
+          message: notFound['message'],
+          exception: notFound['exception'],
+        );
+      }
 
       return ApiReturnValueModel(status: result['status'], data: data);
     } else {
