@@ -12,7 +12,11 @@ enum JobApplicationStatus {
   offering(8),
   hired(9),
   withdrawn(10),
-  onHold(11);
+  onHold(11),
+  ghosted(12),
+  talentPool(13),
+  reOpened(14),
+  positionClosed(15);
 
   final int code;
 
@@ -45,6 +49,14 @@ enum JobApplicationStatus {
       JobApplicationStatus.withdrawn => 'Application withdrawn by candidate.',
       JobApplicationStatus.onHold =>
         'Recruitment process is temporarily on hold.',
+      JobApplicationStatus.ghosted =>
+        'No response received after 30+ days since last activity.',
+      JobApplicationStatus.talentPool =>
+        'Candidate profile saved in company talent pool for future openings.',
+      JobApplicationStatus.reOpened =>
+        'Previously inactive application re-opened by recruiter.',
+      JobApplicationStatus.positionClosed =>
+        'Recruitment closed or position frozen by the company.',
     };
   }
 }
@@ -136,6 +148,30 @@ class JobStatusHelper {
       primary: Color(0xFF64748B),
       text: Color(0xFF334155),
       icon: Icons.pause_circle_rounded,
+    ),
+    JobApplicationStatus.ghosted: JobStatusConfig(
+      label: 'No Response (30D+)',
+      primary: Color(0xFF64748B),
+      text: Color(0xFF334155),
+      icon: Icons.hourglass_disabled_rounded,
+    ),
+    JobApplicationStatus.talentPool: JobStatusConfig(
+      label: 'Talent Pool',
+      primary: Color(0xFF15803D),
+      text: Color(0xFF14532D),
+      icon: Icons.inventory_2_rounded,
+    ),
+    JobApplicationStatus.reOpened: JobStatusConfig(
+      label: 'Re-Opened',
+      primary: Color(0xFF1D4ED8),
+      text: Color(0xFF1E3A8A),
+      icon: Icons.refresh_rounded,
+    ),
+    JobApplicationStatus.positionClosed: JobStatusConfig(
+      label: 'Position Closed',
+      primary: Color(0xFF64748B),
+      text: Color(0xFF334155),
+      icon: Icons.block_rounded,
     ),
   };
 
