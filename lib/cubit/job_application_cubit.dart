@@ -12,16 +12,23 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
   int _currentPage = 1;
   int _lastPage = 1;
   bool _isNextPage = false;
+  String _search = '';
+  String _perPage = '6';
+  int _requestId = 0;
 
   Future<void> fetch({
     String page = '1',
     String perPage = '6',
     String search = '',
   }) async {
+    final requestId = ++_requestId;
+    
     try {
       _currentPage = 1;
       _lastPage = 1;
       _isNextPage = false;
+      _search = search;
+      _perPage = perPage;
 
       emit(JobApplicationInitial());
 
@@ -32,7 +39,7 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
             search: search,
           );
 
-      if (isClosed) return;
+      if (isClosed || requestId != _requestId) return;
 
       if (result.data != null) {
         _currentPage = result.meta?.currentPage ?? 1;
@@ -67,22 +74,25 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
         state is! JobApplicationSuccess) {
       return;
     }
+    
+    print('currentPage: $_currentPage lastPage: $_lastPage');
 
+    final requestId = _requestId;
     _isNextPage = true;
 
     final currentState = state as JobApplicationSuccess;
-
-    emit(JobApplicationSuccess(currentState.data, isNextPage: true));
+    emit(JobApplicationSuccess(currentState.data, isNextPage: _isNextPage));
 
     try {
       final nextPage = _currentPage + 1;
 
       final result = await JobApplicationService().list(
         page: nextPage.toString(),
-        perPage: '6',
+        perPage: _perPage,
+        search: _search,
       );
 
-      if (isClosed) return;
+      if (isClosed || requestId != _requestId) return;
 
       if (result.data != null) {
         final data = result.data!;
