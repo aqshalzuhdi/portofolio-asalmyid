@@ -1,12 +1,9 @@
-var JobApplicationActivityController = (function () {
-    var _instance;
+class JobApplicationActivityController extends Controller {
+    static GUEST_JOB_IDENTITY = "Y7V5";
+    static ACTIVITY_TTL_MS = 5 * 60 * 1000;
+    static IP_SNAPSHOT_TTL_MS = 24 * 60 * 60 * 1000;
 
-    var IP_LOG_SHEET = "job_application_activity_locations";
-    var GUEST_JOB_IDENTITY = "Y7V5";
-    var ACTIVITY_TTL_MS = 5 * 60 * 1000;
-    var IP_SNAPSHOT_TTL_MS = 24 * 60 * 60 * 1000;
-
-    var BOT_UA_REGEX = new RegExp(
+    static BOT_UA_REGEX = new RegExp(
         [
             "bot", "crawl", "spider", "slurp", "mediapartners",
             "whatsapp", "facebookexternalhit", "facebot", "linkedinbot",
@@ -22,12 +19,101 @@ var JobApplicationActivityController = (function () {
         "i"
     );
 
-    function _isBotVisitor(userAgent) {
-        if (!userAgent || typeof userAgent !== "string") return false;
-        return BOT_UA_REGEX.test(userAgent.trim());
+    index(request) {
+        return JobApplicationActivity.with([
+            "job_application.company",
+            "job_application_activity_locations"
+        ]).datatable(request);
     }
 
-    function _isPublicIp(ip) {
+    store(request) {
+        var data = request.all();
+        var validation = Validator.make(data, {
+            job_application_id: "required|int|exists:job_applications,id",
+            ip_address: "nullable|string",
+            activity_type: "required|string",
+            path: "nullable|string",
+            user_agent: "nullable|string",
+            notes: "nullable|string",
+            activity_date: "required|datetime",
+            status: "required|int"
+        });
+        if (validation.fails()) {
+            return failResponse("Validation failed.", 422, { errors: validation.errors() });
+        }
+
+        return JobApplicationActivity.create(data);
+    }
+
+    show(request, id) {
+        var item = JobApplicationActivity.with([
+            "job_application.company",
+            "job_application_activity_locations"
+        ]).find(id);
+        if (!item) {
+            return failResponse("JobApplicationActivity not found.", 404);
+        }
+
+        return { status: true, code: 200, data: item };
+    }
+
+    update(request, id) {
+        var item = JobApplicationActivity.find(id);
+        if (!item) {
+            return failResponse("JobApplicationActivity not found.", 404);
+        }
+
+        var data = request.all();
+        var validation = Validator.make(data, {
+            job_application_id: "required|int|exists:job_applications,id",
+            ip_address: "nullable|string",
+            activity_type: "required|string",
+            path: "nullable|string",
+            user_agent: "nullable|string",
+            notes: "nullable|string",
+            activity_date: "required|datetime",
+            status: "required|int"
+        });
+        if (validation.fails()) {
+            return failResponse("Validation failed.", 422, { errors: validation.errors() });
+        }
+
+        return item.update(data);
+    }
+
+    destroy(request, id) {
+        var item = JobApplicationActivity.find(id);
+        if (!item) {
+            return failResponse("JobApplicationActivity not found.", 404);
+        }
+
+        return item.delete();
+    }
+
+    restore(request, id) {
+        const jobApplicationActivity = JobApplicationActivity.onlyTrashed().find(id);
+        if (!jobApplicationActivity) {
+            return failResponse("Trashed job application activity not found.", 404);
+        }
+
+        return JobApplicationActivity.restore(jobApplicationActivity.id);
+    }
+
+    forceDelete(request, id) {
+        const jobApplicationActivity = JobApplicationActivity.withTrashed().find(id);
+        if (!id || !jobApplicationActivity) {
+            return failResponse("Job application activity not found.", 404);
+        }
+
+        return JobApplicationActivity.forceDelete(jobApplicationActivity.id);
+    }
+
+    _isBotVisitor(userAgent) {
+        if (!userAgent || typeof userAgent !== "string") return false;
+        return JobApplicationActivityController.BOT_UA_REGEX.test(userAgent.trim());
+    }
+
+    _isPublicIp(ip) {
         if (!ip || typeof ip !== "string") return false;
         var cleanIp = ip.trim();
         if (!cleanIp || cleanIp.toLowerCase() === "unknown") return false;
@@ -40,16 +126,16 @@ var JobApplicationActivityController = (function () {
             var d = parseInt(ipv4Match[4], 10);
 
             if (a > 255 || b > 255 || c > 255 || d > 255) return false;
-            if (a === 0 || a === 10 || a === 127) return false;               // 0.0.0.0/8, 10.0.0.0/8, Loopback
-            if (a === 169 && b === 254) return false;                         // Link-local
-            if (a === 172 && b >= 16 && b <= 31) return false;                // 172.16.0.0/12
-            if (a === 192 && b === 168) return false;                         // 192.168.0.0/16
-            if (a === 100 && b >= 64 && b <= 127) return false;               // 100.64.0.0/10 (Carrier-Grade NAT)
-            if (a >= 224) return false;                                       // Multicast & Reserved
+            if (a === 0 || a === 10 || a === 127) return false;
+            if (a === 169 && b === 254) return false;
+            if (a === 172 && b >= 16 && b <= 31) return false;
+            if (a === 192 && b === 168) return false;
+            if (a === 100 && b >= 64 && b <= 127) return false;
+            if (a >= 224) return false;
             return true;
         }
 
-        // Filter IPv6 loopback, link-local, & unique local (fc00::/7)
+        // Filter IPv6 loopback, link-local, dan unique local (fc00::/7)
         if (cleanIp.indexOf(":") !== -1) {
             var lower = cleanIp.toLowerCase();
             if (lower === "::1" || lower === "::") return false;
@@ -60,34 +146,31 @@ var JobApplicationActivityController = (function () {
         return false;
     }
 
-    function _cleanCellValue(val) {
+    _cleanCellValue(val) {
         return (val === null || val === undefined) ? "" : val;
     }
 
-    function _findRecentIpSnapshot(ip) {
-        var existing = read(IP_LOG_SHEET, {
-            ip_address: ip,
-            with: "none"
-        }, 1, 1, "-id");
+    _findRecentIpSnapshot(ip) {
+        if (!ip) return null;
 
-        if (!existing || !existing.status || !Array.isArray(existing.data) || existing.data.length === 0) {
-            return null;
-        }
+        var latest = JobApplicationActivityLocation
+            .where("ip_address", ip)
+            .latest("id")
+            .first();
 
-        var latest = existing.data[0];
         if (!latest || !latest.created_at) return null;
 
         var lastTime = new Date(latest.created_at).getTime();
         if (isNaN(lastTime)) return null;
 
-        if ((new Date().getTime() - lastTime) < IP_SNAPSHOT_TTL_MS) {
+        if ((new Date().getTime() - lastTime) < JobApplicationActivityController.IP_SNAPSHOT_TTL_MS) {
             return latest;
         }
 
         return null;
     }
 
-    function _fetchIpInfo(ip) {
+    _fetchIpInfo(ip) {
         var url = "https://ip-info.com/json?ip=" + encodeURIComponent(ip);
         var response = UrlFetchApp.fetch(url, {
             method: "get",
@@ -115,35 +198,35 @@ var JobApplicationActivityController = (function () {
         }
     }
 
-    function _buildLocationRecord(activityId, ip, geo, rawText) {
+    _buildLocationRecord(activityId, ip, geo, rawText) {
         return {
             job_application_activity_id: activityId,
-            ip_address: _cleanCellValue(geo.ip || ip),
-            continent: _cleanCellValue(geo.continent),
-            country: _cleanCellValue(geo.country),
-            country_name: _cleanCellValue(geo.country_name),
-            region_code: _cleanCellValue(geo.region_code),
-            region: _cleanCellValue(geo.region),
-            city: _cleanCellValue(geo.city),
-            district: _cleanCellValue(geo.district),
-            postal: _cleanCellValue(geo.postal),
-            latitude: _cleanCellValue(geo.latitude),
-            longitude: _cleanCellValue(geo.longitude),
-            timezone: _cleanCellValue(geo.timezone),
-            asn: _cleanCellValue(geo.asn),
-            as_name: _cleanCellValue(geo.as_name),
-            isp: _cleanCellValue(geo.isp),
-            org: _cleanCellValue(geo.org),
-            connection_type: _cleanCellValue(geo.connection_type),
-            user_type: _cleanCellValue(geo.user_type),
+            ip_address: this._cleanCellValue(geo.ip || ip),
+            continent: this._cleanCellValue(geo.continent),
+            country: this._cleanCellValue(geo.country),
+            country_name: this._cleanCellValue(geo.country_name),
+            region_code: this._cleanCellValue(geo.region_code),
+            region: this._cleanCellValue(geo.region),
+            city: this._cleanCellValue(geo.city),
+            district: this._cleanCellValue(geo.district),
+            postal: this._cleanCellValue(geo.postal),
+            latitude: this._cleanCellValue(geo.latitude),
+            longitude: this._cleanCellValue(geo.longitude),
+            timezone: this._cleanCellValue(geo.timezone),
+            asn: this._cleanCellValue(geo.asn),
+            as_name: this._cleanCellValue(geo.as_name),
+            isp: this._cleanCellValue(geo.isp),
+            org: this._cleanCellValue(geo.org),
+            connection_type: this._cleanCellValue(geo.connection_type),
+            user_type: this._cleanCellValue(geo.user_type),
             is_anycast: typeof geo.is_anycast === "boolean" ? geo.is_anycast : "",
             raw_payload: rawText || JSON.stringify(geo)
         };
     }
 
-    function _recordVisitorIpLog(activityId, ipAddress) {
+    _recordVisitorIpLog(activityId, ipAddress) {
         try {
-            if (!activityId || !_isPublicIp(ipAddress)) {
+            if (!activityId || !this._isPublicIp(ipAddress)) {
                 return { status: false, reason: "non_public_or_empty_ip" };
             }
 
@@ -151,7 +234,7 @@ var JobApplicationActivityController = (function () {
             var locationData = null;
             var source = "api";
 
-            var cachedSnapshot = _findRecentIpSnapshot(cleanIp);
+            var cachedSnapshot = this._findRecentIpSnapshot(cleanIp);
             if (cachedSnapshot) {
                 source = "cache";
                 locationData = Object.assign({}, cachedSnapshot, {
@@ -160,14 +243,14 @@ var JobApplicationActivityController = (function () {
                 delete locationData.id;
                 delete locationData.created_at;
             } else {
-                var apiRes = _fetchIpInfo(cleanIp);
+                var apiRes = this._fetchIpInfo(cleanIp);
                 if (!apiRes.ok) {
                     return { status: false, reason: "api_lookup_failed", message: apiRes.error };
                 }
-                locationData = _buildLocationRecord(activityId, cleanIp, apiRes.parsed, apiRes.rawText);
+                locationData = this._buildLocationRecord(activityId, cleanIp, apiRes.parsed, apiRes.rawText);
             }
 
-            var createRes = create(IP_LOG_SHEET, { data: locationData });
+            var createRes = JobApplicationActivityLocation.create(locationData);
             if (!createRes || !createRes.status) {
                 return {
                     status: false,
@@ -190,116 +273,91 @@ var JobApplicationActivityController = (function () {
         }
     }
 
-    return new Proxy({}, {
-        get: function (_, prop) {
-            if (!_instance) {
-                _instance = BaseController.init({
-                    sheet: "job_application_activities",
-                    with: ['job_application_activity_locations'],
+    hr_view(request) {
+        var payload = request.except(["job_identity_id", "activity_date", "notes"]);
+        var data = (payload && payload.data && typeof payload.data === "object")
+            ? payload.data
+            : payload;
 
-                    // Optional lifecycle hooks (beforeStore, afterStore, beforeUpdate, afterUpdate, beforeDestroy, afterDestroy):
-                    // beforeStore: function (ctx) {
-                    //     return { status: true };
-                    // },
-                    //
-                    // Or override resource methods (index, store, update, destroy, restore, forceDelete):
-                    // store: function (ctx) {
-                    //     return this.superStore(ctx);
-                    // }
-
-                    hrView: function (ctx) {
-                        var payload = ctx.payload;
-                        if (!payload || payload.data === undefined) {
-                            return { status: false, message: "Payload must be filled!" };
-                        }
-
-                        var data = payload.data;
-                        var userAgent = data.user_agent || "";
-
-                        if (_isBotVisitor(userAgent)) {
-                            return {
-                                status: false,
-                                message: "Ignored: Bot or crawler traffic detected."
-                            };
-                        }
-
-                        var jobIdentity = (data.job_identity !== undefined && data.job_identity !== null && String(data.job_identity).trim() !== "")
-                            ? String(data.job_identity).trim().toUpperCase()
-                            : GUEST_JOB_IDENTITY;
-
-                        var jobApplication = read("job_applications", {
-                            job_identity: jobIdentity,
-                            with: []
-                        });
-
-                        if (!jobApplication.status) {
-                            return { status: false, message: "Job Application #" + jobIdentity + " not available!" };
-                        }
-
-                        var jobApplicationId = (jobApplication.data && jobApplication.data[0] && jobApplication.data[0].id)
-                            ? jobApplication.data[0].id
-                            : "";
-
-                        if (!jobApplicationId) {
-                            jobIdentity = GUEST_JOB_IDENTITY;
-                            jobApplication = read("job_applications", { job_identity: jobIdentity, with: [] });
-
-                            if (!jobApplication.status || !jobApplication.data || jobApplication.data.length === 0) {
-                                return { status: false, message: "Job Application not available!" };
-                            }
-                            jobApplicationId = (jobApplication.data[0] && jobApplication.data[0].id)
-                                ? jobApplication.data[0].id
-                                : "";
-                        }
-
-                        var ipAddress = data.ip_address ? String(data.ip_address).trim() : "";
-                        var visitPath = data.path ? String(data.path).trim() : "";
-
-                        var jobApplicationActivity = read("job_application_activities", {
-                            job_application_id: jobApplicationId,
-                            ip_address: ipAddress,
-                            path: visitPath,
-                            with: "none"
-                        });
-
-                        var lastCreatedAt = (jobApplicationActivity.data && jobApplicationActivity.data[0])
-                            ? jobApplicationActivity.data[0].created_at
-                            : null;
-
-                        if (jobApplicationActivity.status && jobApplicationActivity.data && lastCreatedAt) {
-                            var lastRecordTime = new Date(lastCreatedAt).getTime();
-                            var currentTime = new Date().getTime();
-
-                            if ((currentTime - lastRecordTime) < ACTIVITY_TTL_MS) {
-                                return {
-                                    status: false,
-                                    message: "Ignored: Aktivitas pada job ini sudah tercatat kurang dari waktu yang telah ditentukan."
-                                };
-                            }
-                        }
-
-                        payload.data.job_identity = jobIdentity;
-                        payload.data.job_application_id = jobApplicationId;
-                        payload.data.ip_address = ipAddress;
-                        payload.data.path = visitPath;
-                        payload.data.user_agent = userAgent;
-                        payload.data.activity_type = data.activity_type || "PAGE_VISITED";
-                        payload.data.activity_date = new Date();
-                        payload.data.status = (data.status !== undefined) ? data.status : 3;
-
-                        var activityResult = create("job_application_activities", payload);
-
-                        if (activityResult && activityResult.status && activityResult.data && activityResult.data.id) {
-                            var ipLogMeta = _recordVisitorIpLog(activityResult.data.id, ipAddress);
-                            activityResult.ip_log = ipLogMeta;
-                        }
-
-                        return activityResult;
-                    }
-                });
-            }
-            var val = _instance[prop];
-            return typeof val === "function" ? val.bind(_instance) : val;
+        var validation = Validator.make(data, {
+            ip_address: "required|string",
+            activity_type: "required|string",
+            path: "required|string",
+            user_agent: "required|string",
+            status: "required|int"
+        });
+        if (validation.fails()) {
+            return failResponse("Validation failed.", 422, { errors: validation.errors() });
         }
-    });
-})();
+
+        if (!data || typeof data !== "object" || Object.keys(data).length === 0) {
+            return { status: false, message: "Payload must be filled!" };
+        }
+
+        var userAgent = data.user_agent || "";
+        if (this._isBotVisitor(userAgent)) {
+            return {
+                status: false,
+                message: "Ignored: Bot or crawler traffic detected."
+            };
+        }
+
+        var defaultIdentity = JobApplicationActivityController.GUEST_JOB_IDENTITY;
+        var jobIdentity = (data.job_identity !== undefined && data.job_identity !== null && String(data.job_identity).trim() !== "")
+            ? String(data.job_identity).trim().toUpperCase()
+            : defaultIdentity;
+
+        var jobApplication = JobApplication.where("job_identity", jobIdentity).first();
+
+        if (!jobApplication && jobIdentity !== defaultIdentity) {
+            jobIdentity = defaultIdentity;
+            jobApplication = JobApplication.where("job_identity", jobIdentity).first();
+        }
+
+        if (!jobApplication || !jobApplication.id) {
+            return { status: false, message: "Job Application #" + jobIdentity + " not available!" };
+        }
+
+        var jobApplicationId = jobApplication.id;
+        var ipAddress = data.ip_address ? String(data.ip_address).trim() : "";
+        var visitPath = data.path ? String(data.path).trim() : "";
+
+        var latestActivity = JobApplicationActivity.where({
+            job_application_id: jobApplicationId,
+            ip_address: ipAddress,
+            path: visitPath
+        }).latest("id").first();
+
+        if (latestActivity && latestActivity.created_at) {
+            var lastRecordTime = new Date(latestActivity.created_at).getTime();
+            var currentTime = new Date().getTime();
+
+            if (!isNaN(lastRecordTime) && (currentTime - lastRecordTime) < JobApplicationActivityController.ACTIVITY_TTL_MS) {
+                return {
+                    status: false,
+                    message: "Ignored: Activity for this job was already recorded less than the specified time ago."
+                };
+            }
+        }
+
+        var activityData = Object.assign({}, data, {
+            job_identity: jobIdentity,
+            job_application_id: jobApplicationId,
+            ip_address: ipAddress,
+            path: visitPath,
+            user_agent: userAgent,
+            activity_type: data.activity_type || "PAGE_VISITED",
+            activity_date: new Date(),
+            status: (data.status !== undefined) ? data.status : 3
+        });
+
+        var activityResult = JobApplicationActivity.create(activityData);
+
+        if (activityResult && activityResult.status && activityResult.data && activityResult.data.id) {
+            var ipLogMeta = this._recordVisitorIpLog(activityResult.data.id, ipAddress);
+            activityResult.ip_log = ipLogMeta;
+        }
+
+        return activityResult;
+    }
+}

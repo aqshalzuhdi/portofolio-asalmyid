@@ -1,45 +1,33 @@
-var DashboardController = {
-    CONFIG: {
-        sheets: {
-            applications: "job_applications",
-            companies: "companies",
-            activities: "job_application_activities"
-        },
+class DashboardController extends Controller {
+    static STATUS_KEY_MAP = {
+        0: "rejected",
+        1: "applied",
+        2: "under_review",
+        3: "portfolio_review",
+        4: "shortlisted",
+        5: "assessment",
+        6: "interview_hr",
+        7: "interview_user",
+        8: "offering",
+        9: "hired",
+        10: "withdrawn",
+        11: "on_hold"
+    };
 
-        statusKeyMap: {
-            0: "rejected",
-            1: "applied",
-            2: "under_review",
-            3: "portfolio_review",
-            4: "shortlisted",
-            5: "assessment",
-            6: "interview_hr",
-            7: "interview_user",
-            8: "offering",
-            9: "hired",
-            10: "withdrawn",
-            11: "on_hold"
-        },
+    static CV_ACTIVITY_TYPES = [
+        "PAGE_VISITED",
+        "PAGE_VIEW",
+        "CV_VIEW",
+        "CV_ACCESS"
+    ];
 
-        cvActivityTypes: [
-            "PAGE_VISITED",
-            "PAGE_VIEW",
-            "CV_VIEW",
-            "CV_ACCESS"
-        ],
+    static DEFAULT_PER_PAGE = 5;
+    static MAX_PER_PAGE = 100;
 
-        defaultPerPage: 5,
-        maxPerPage: 100
-    },
-
-    /**
-     * GET ?route=dashboard_overview
-     */
-    overview: function () {
-        var cfg = this.CONFIG;
-        var applications = this._getActiveRecords(cfg.sheets.applications);
-        var companies = this._getActiveRecords(cfg.sheets.companies);
-        var activities = this._getActiveRecords(cfg.sheets.activities);
+    overview(request) {
+        var applications = JobApplication.get();
+        var companies = Company.get();
+        var activities = JobApplicationActivity.get();
 
         var applicationStatus = {
             rejected: 0,
@@ -56,56 +44,57 @@ var DashboardController = {
             on_hold: 0
         };
 
-        // Ambil status dari aktivitas terbaru (ID terbesar) per lamaran
+        // Ambil status dari aktivitas dengan ID terbesar pada setiap lamaran
         var latestStatuses = {};
-        activities.forEach(function (activity) {
+        for (var i = 0; i < activities.length; i++) {
+            var activity = activities[i];
             var appId = activity.job_application_id;
             var statusVal = activity.status;
-            if (appId === null || appId === undefined || appId === "") return;
-            if (statusVal === null || statusVal === undefined || statusVal === "") return;
+            if (appId === null || appId === undefined || appId === "") continue;
+            if (statusVal === null || statusVal === undefined || statusVal === "") continue;
 
             var key = String(appId).trim();
             var actId = Number(activity.id) || 0;
             if (!latestStatuses[key] || actId > latestStatuses[key].id) {
                 latestStatuses[key] = { id: actId, status: Number(statusVal) };
             }
-        });
+        }
 
-        applications.forEach(function (app) {
-            var latest = latestStatuses[String(app.id).trim()];
-            if (!latest) return;
+        for (var a = 0; a < applications.length; a++) {
+            var latest = latestStatuses[String(applications[a].id).trim()];
+            if (!latest) continue;
 
-            var statusKey = cfg.statusKeyMap[latest.status];
-            if (statusKey && applicationStatus.hasOwnProperty(statusKey)) {
+            var statusKey = DashboardController.STATUS_KEY_MAP[latest.status];
+            if (statusKey && Object.prototype.hasOwnProperty.call(applicationStatus, statusKey)) {
                 applicationStatus[statusKey]++;
             }
-        });
+        }
 
-        var self = this;
         var uniqueIps = {};
         var lastCvAccessDate = null;
         var totalCvViews = 0;
 
-        activities.forEach(function (activity) {
-            if (!self._isCvActivity(activity)) return;
+        for (var j = 0; j < activities.length; j++) {
+            var act = activities[j];
+            if (!this._isCvActivity(act)) continue;
             totalCvViews++;
 
-            if (activity.ip_address) {
-                uniqueIps[activity.ip_address] = true;
+            if (act.ip_address) {
+                uniqueIps[act.ip_address] = true;
             }
 
-            var actDate = DateHelper.toDate(activity.activity_date);
+            var actDate = DateHelper.toDate(act.activity_date);
             if (actDate && (!lastCvAccessDate || actDate > lastCvAccessDate)) {
                 lastCvAccessDate = actDate;
             }
-        });
+        }
 
         var activeCvLinks = 0;
-        applications.forEach(function (app) {
-            if (app.cv_url && String(app.cv_url).trim() !== "") {
+        for (var c = 0; c < applications.length; c++) {
+            if (applications[c].cv_url && String(applications[c].cv_url).trim() !== "") {
                 activeCvLinks++;
             }
-        });
+        }
 
         return {
             status: true,
@@ -120,22 +109,26 @@ var DashboardController = {
                 last_cv_access: lastCvAccessDate ? lastCvAccessDate.toISOString() : null
             }
         };
-    },
+    }
 
-    /**
-     * GET ?route=dashboard_latest_activities
-     */
-    latestActivities: function (ctx) {
-        var cfg = this.CONFIG;
-        var params = ctx.params || {};
-        var queryFilters = Object.assign({}, params, params);
-
+    latestActivity(request) {
+        var params = this._extractParams(request);
         var page = PaginationHelper.parsePage(params);
-        var perPage = PaginationHelper.parsePerPage(params, cfg.defaultPerPage, cfg.maxPerPage);
+        var perPage = PaginationHelper.parsePerPage(
+            params,
+            DashboardController.DEFAULT_PER_PAGE,
+            DashboardController.MAX_PER_PAGE
+        );
 
-        var sort = "-activity_date";
+        var sortField = "activity_date";
+        var sortDir = "desc";
         var orderColIndex = params["order[0][column]"];
         var orderDir = params["order[0][dir]"] || "desc";
+
+        var dtParams = Object.assign({}, params, {
+            page: page,
+            per_page: perPage
+        });
 
         if (orderColIndex !== undefined && orderColIndex !== null && orderColIndex !== "") {
             var fieldMapping = {
@@ -143,24 +136,29 @@ var DashboardController = {
                 3: "activity_date",
                 4: "status"
             };
-            var targetField = fieldMapping[parseInt(orderColIndex, 10)];
-            if (targetField) {
-                sort = (String(orderDir).toLowerCase() === "desc" ? "-" : "") + targetField;
+            var mappedField = fieldMapping[parseInt(orderColIndex, 10)];
+            if (mappedField) {
+                sortField = mappedField;
+                sortDir = String(orderDir).toLowerCase() === "asc" ? "asc" : "desc";
+                delete dtParams["order[0][column]"];
+                delete dtParams["order[0][dir]"];
+                delete dtParams["order[0][name]"];
             }
         }
 
-        queryFilters.activity_type = { operator: "!=", value: "JOB_CREATED" };
-        queryFilters.group_by = "job_application.job_identity";
-        queryFilters.with = ["job_application", "job_application.company"];
-        queryFilters.sort = sort;
+        var result = JobApplicationActivity
+            .where("activity_type", "!=", "JOB_CREATED")
+            .groupBy("job_application.job_identity")
+            .with(["job_application", "job_application.company"])
+            .orderBy(sortField, sortDir)
+            .datatable(dtParams);
 
-        var result = read(cfg.sheets.activities, queryFilters, page, perPage, sort);
         if (!result || result.status === false) {
             return result || { status: false, message: "Failed to retrieve latest activities" };
         }
 
         var data = (result.data || []).map(function (activity) {
-            var itemsArray = activity.items || [];
+            var itemsArray = Array.isArray(activity.items) ? activity.items.slice() : [];
             itemsArray.sort(function (a, b) {
                 var dateA = DateHelper.parseTimestamp(a.activity_date) || 0;
                 var dateB = DateHelper.parseTimestamp(b.activity_date) || 0;
@@ -185,25 +183,33 @@ var DashboardController = {
             recordsFiltered: result.recordsFiltered || 0,
             meta: result.meta
         };
-    },
+    }
 
-    /**
-     * GET ?route=dashboard_recent_cv_access
-     */
-    recentCvAccess: function (ctx) {
-        var cfg = this.CONFIG;
-        var params = ctx.params || {};
-        var queryFilters = params;
-
+    recentCvAccess(request) {
+        var params = this._extractParams(request);
         var page = PaginationHelper.parsePage(params);
-        var perPage = PaginationHelper.parsePerPage(params, cfg.defaultPerPage, cfg.maxPerPage);
+        var perPage = PaginationHelper.parsePerPage(
+            params,
+            DashboardController.DEFAULT_PER_PAGE,
+            DashboardController.MAX_PER_PAGE
+        );
 
-        var sort = String(params.sort || queryFilters.sort || "-id").trim();
-        queryFilters.sort = sort;
-        queryFilters.activity_type = "PAGE_VIEW";
-        queryFilters.with = ["job_application", "job_application.company"];
+        var rawSort = String(params.sort || "-id").trim();
+        var sortDir = rawSort.charAt(0) === "-" ? "desc" : "asc";
+        var sortField = rawSort.replace(/^[+-]/, "") || "id";
 
-        var result = read(cfg.sheets.activities, queryFilters, page, perPage, sort);
+        var dtParams = Object.assign({}, params, {
+            page: page,
+            per_page: perPage
+        });
+        delete dtParams.sort;
+
+        var result = JobApplicationActivity
+            .where("activity_type", "PAGE_VIEW")
+            .with(["job_application", "job_application.company"])
+            .orderBy(sortField, sortDir)
+            .datatable(dtParams);
+
         if (!result || result.status === false) {
             return result || { status: false, message: "Failed to retrieve recent CV access" };
         }
@@ -230,46 +236,23 @@ var DashboardController = {
             data: data,
             recordsTotal: result.recordsTotal || 0,
             recordsFiltered: result.recordsFiltered || 0,
-            meta: Object.assign({}, result.meta || {}, { sort: sort })
+            meta: Object.assign({}, result.meta || {}, { sort: rawSort })
         };
-    },
-
-    /**
-     * ==========================================================================
-     * PRIVATE HELPERS
-     * ==========================================================================
-     */
-    _getActiveRecords: function (sheetName) {
-        var rows = sheetRowsCached(sheetName);
-        if (!rows || rows.length <= 1) return [];
-
-        var headers = rows[0];
-        var deletedIdx = headers.indexOf("deleted_at");
-        var records = [];
-
-        for (var r = 1; r < rows.length; r++) {
-            var row = rows[r];
-            if (
-                deletedIdx !== -1 &&
-                row[deletedIdx] !== "" &&
-                row[deletedIdx] !== null &&
-                row[deletedIdx] !== undefined
-            ) {
-                continue;
-            }
-
-            var item = {};
-            for (var c = 0; c < headers.length; c++) {
-                item[headers[c]] = row[c];
-            }
-            records.push(item);
-        }
-
-        return records;
-    },
-
-    _isCvActivity: function (activity) {
-        var type = String(activity.activity_type || "").toUpperCase();
-        return this.CONFIG.cvActivityTypes.indexOf(type) !== -1;
     }
-};
+
+    _extractParams(request) {
+        if (!request || typeof request !== "object") return {};
+        if (typeof request.all === "function") {
+            return Object.assign({}, request.params || {}, request.all());
+        }
+        if (request.params && typeof request.params === "object") {
+            return Object.assign({}, request.params);
+        }
+        return Object.assign({}, request);
+    }
+
+    _isCvActivity(activity) {
+        var type = String(activity.activity_type || "").toUpperCase();
+        return DashboardController.CV_ACTIVITY_TYPES.indexOf(type) !== -1;
+    }
+}

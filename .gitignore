@@ -7,3 +7,4 @@ local/storage/*.json
 .DS_Store
 src/core/Core_Views_Compiled.js
 .clasprc.json
+src/core/CompiledViews.js

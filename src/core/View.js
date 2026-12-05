@@ -227,6 +227,46 @@ var View = (function () {
         };
     }
 
+    function findClosingDelimiter(src, startIdx, closingSeq) {
+        var inSingle = false;
+        var inDouble = false;
+        var inTemplate = false;
+        var escaped = false;
+        var seqLen = closingSeq.length;
+
+        for (var i = startIdx; i <= src.length - seqLen; i++) {
+            var ch = src.charAt(i);
+            if (escaped) {
+                escaped = false;
+                continue;
+            }
+            if (ch === "\\") {
+                escaped = true;
+                continue;
+            }
+            if (inSingle) {
+                if (ch === "'") inSingle = false;
+                continue;
+            }
+            if (inDouble) {
+                if (ch === '"') inDouble = false;
+                continue;
+            }
+            if (inTemplate) {
+                if (ch === "`") inTemplate = false;
+                continue;
+            }
+            if (ch === "'") { inSingle = true; continue; }
+            if (ch === '"') { inDouble = true; continue; }
+            if (ch === "`") { inTemplate = true; continue; }
+
+            if (src.slice(i, i + seqLen) === closingSeq) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     function compileTemplate(viewName, source) {
         var cleaned = String(source || "").replace(/\{\{--[\s\S]*?--\}\}/g, "");
         var code = [
@@ -254,16 +294,16 @@ var View = (function () {
         }
 
         while (pos < len) {
-            // 1. Escaped blade literal: @{{ ... }}
+            // Escaped blade literal: @{{ ... }}
             if (cleaned.slice(pos, pos + 3) === "@{{") {
                 textBuffer += "{{";
                 pos += 3;
                 continue;
             }
 
-            // 2. Raw unescaped echo: {!! ... !!}
+            // Raw unescaped echo: {!! ... !!}
             if (cleaned.slice(pos, pos + 3) === "{!!") {
-                var rawEnd = cleaned.indexOf("!!}", pos + 3);
+                var rawEnd = findClosingDelimiter(cleaned, pos + 3, "!!}");
                 if (rawEnd !== -1) {
                     flushText();
                     var rawExpr = cleaned.slice(pos + 3, rawEnd).trim();
@@ -273,9 +313,9 @@ var View = (function () {
                 }
             }
 
-            // 3. Auto-escaped echo: {{ ... }}
+            // Auto-escaped echo: {{ ... }}
             if (cleaned.slice(pos, pos + 2) === "{{") {
-                var escEnd = cleaned.indexOf("}}", pos + 2);
+                var escEnd = findClosingDelimiter(cleaned, pos + 2, "}}");
                 if (escEnd !== -1) {
                     flushText();
                     var escExpr = cleaned.slice(pos + 2, escEnd).trim();
@@ -285,10 +325,9 @@ var View = (function () {
                 }
             }
 
-            // 4. Blade directives: @directive
+            // Blade directives: @directive
             if (cleaned.charAt(pos) === "@") {
                 var prevChar = pos > 0 ? cleaned.charAt(pos - 1) : "";
-                // Abaikan email seperti user@domain.com
                 if (/[a-zA-Z0-9._-]/.test(prevChar)) {
                     textBuffer += "@";
                     pos++;
@@ -563,6 +602,17 @@ var View = (function () {
         return output;
     }
 
+    var rootScope = typeof globalThis !== "undefined" ? globalThis : this;
+    if (Array.isArray(rootScope.__PENDING_COMPILED_VIEWS__)) {
+        for (var pv = 0; pv < rootScope.__PENDING_COMPILED_VIEWS__.length; pv++) {
+            var item = rootScope.__PENDING_COMPILED_VIEWS__[pv];
+            if (item && item.name) {
+                _templates[normalizeName(item.name)] = String(item.content || "");
+            }
+        }
+        delete rootScope.__PENDING_COMPILED_VIEWS__;
+    }
+
     return {
         register: function (name, templateContent) {
             var key = normalizeName(name);
@@ -586,9 +636,14 @@ var View = (function () {
 
         render: function (name, data) {
             var key = normalizeName(name);
-            var appName = (typeof CONFIG !== "undefined" && typeof CONFIG.getOptional === "function")
-                ? CONFIG.getOptional("APP_NAME", "Asal-GAS")
-                : "Asal-GAS";
+            var appName = "Asal-GAS";
+            if (typeof CONFIG !== "undefined") {
+                if (CONFIG.APP_NAME) {
+                    appName = String(CONFIG.APP_NAME);
+                } else if (typeof CONFIG.getOptional === "function") {
+                    appName = CONFIG.getOptional("APP_NAME", "Asal-GAS");
+                }
+            }
 
             var ctx = Object.assign({
                 appName: appName
@@ -598,9 +653,14 @@ var View = (function () {
         },
 
         make: function (name, data, statusCode) {
-            var appMode = (typeof CONFIG !== "undefined" && typeof CONFIG.getOptional === "function")
-                ? String(CONFIG.getOptional("APP_MODE", "web") || "web").trim().toLowerCase()
-                : "web";
+            var appMode = "web";
+            if (typeof CONFIG !== "undefined") {
+                if (CONFIG.APP_MODE) {
+                    appMode = String(CONFIG.APP_MODE).trim().toLowerCase();
+                } else if (typeof CONFIG.getOptional === "function") {
+                    appMode = String(CONFIG.getOptional("APP_MODE", "web") || "web").trim().toLowerCase();
+                }
+            }
 
             if (appMode !== "web") {
                 return {
