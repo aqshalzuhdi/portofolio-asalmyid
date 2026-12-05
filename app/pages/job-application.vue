@@ -1210,7 +1210,8 @@ const handleFormSubmit = async () => {
         const companyOptionSelected = companyOptions.value.find(item => item.id == companyIdSelected);
         const companyTextSelected = companyOptionSelected ? companyOptionSelected.text : '';
 
-        const response = await apiFetch(`/job-application`, {
+        const id = (action == 'update') ? `/${form.value.id}` : '';
+        const response = await apiFetch(`/job-application${id}`, {
             method: 'POST',
             body: {
                 action: action,
@@ -1285,7 +1286,8 @@ const jobApplicationSectionHandleFormSubmit = async () => {
     const action = jobApplicationSectionFormModalAction.value;
 
     try {
-        const response = await apiFetch(`/job-application/section`, {
+        const id = (action == 'update') ? `/${formSection.value.id}` : '';
+        const response = await apiFetch(`/job-application/section${id}`, {
             method: 'POST',
             body: {
                 action: action,
@@ -1345,12 +1347,12 @@ const jobApplicationSectionItemHandleFormSubmit = async () => {
     isLoading.value = true
 
     const action = jobApplicationSectionItemFormModalAction.value;
-
-    const jobApplicationSectionId = formSectionItem.value.job_application_section_id;
-    if (config.public.appEnv != 'production') console.log('jobApplicationSectionId', jobApplicationSectionId);
-
+    
     try {
-        const response = await apiFetch(`/job-application/section/item`, {
+        const jobApplicationSectionId = formSectionItem.value.job_application_section_id;
+
+        const id = (action == 'update') ? `/${formSectionItem.value.id}` : '';
+        const response = await apiFetch(`/job-application/section/item${id}`, {
             method: 'POST',
             body: {
                 action: action,
@@ -1407,11 +1409,14 @@ const jobApplicationSectionItemHandleFormSubmit = async () => {
 const activityHandleFormSubmit = async (showMsgBox = true) => {
     isLoading.value = true
 
+    const action = jobApplicationActivityModalAction.value;
+
     try {
-        const response = await apiFetch(`/job-application/activity`, {
+        const id = (action == 'update') ? `/${formActivity.value.id}` : '';
+        const response = await apiFetch(`/job-application/activity${id}`, {
             method: 'POST',
             body: {
-                action: jobApplicationActivityModalAction.value,
+                action: action,
                 data: formActivity.value
             }
         })
@@ -1477,11 +1482,10 @@ const handleDelete = async (id) => {
         preConfirm: async () => {
             try {
                 const payload = {
-                    action: 'delete',
-                    id: id
+                    action: 'delete'
                 }
 
-                const response = await apiFetch(`/job-application`, {
+                const response = await apiFetch(`/job-application/${id}`, {
                     method: 'POST',
                     body: payload
                 })
@@ -1544,11 +1548,10 @@ const jobApplicationSectionHandleDelete = async (id) => {
         preConfirm: async () => {
             try {
                 const payload = {
-                    action: 'delete',
-                    id: id
+                    action: 'delete'
                 }
 
-                const response = await apiFetch(`/job-application/section`, {
+                const response = await apiFetch(`/job-application/section/${id}`, {
                     method: 'POST',
                     body: payload
                 })
@@ -1611,11 +1614,10 @@ const jobApplicationSectionItemHandleDelete = async (id) => {
         preConfirm: async () => {
             try {
                 const payload = {
-                    action: 'delete',
-                    id: id
+                    action: 'delete'
                 }
 
-                const response = await apiFetch(`/job-application/section/item`, {
+                const response = await apiFetch(`/job-application/section/item/${id}`, {
                     method: 'POST',
                     body: payload
                 })
