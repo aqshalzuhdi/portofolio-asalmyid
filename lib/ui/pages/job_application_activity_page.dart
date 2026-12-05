@@ -35,6 +35,7 @@ class _JobApplicationActivityPageState
     return BlocBuilder<JobApplicationFindCubit, JobApplicationFindState>(
       builder: (context, state) {
         return InitialPage(
+          state: state,
           onRefresh: _refreshData,
           title: Text(
             'Job Application Detail',
@@ -662,6 +663,7 @@ class _JobActivityRecruitmentPipelineWidget extends StatelessWidget {
 
               return _JobApplicationActivityPipelineDetailWidget(
                 activityType: item.activityType ?? '',
+                path: item.path,
                 status: status,
                 date: Utils.formatDateTime(item.activityDate),
                 notes: item.notes,
@@ -682,6 +684,7 @@ class _JobActivityRecruitmentPipelineWidget extends StatelessWidget {
 
 class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
   final String activityType;
+  final String? path;
   final JobApplicationStatus status;
   final String date;
   final String? notes;
@@ -693,6 +696,7 @@ class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
 
   const _JobApplicationActivityPipelineDetailWidget({
     required this.activityType,
+    this.path,
     required this.status,
     required this.date,
     this.notes,
@@ -867,6 +871,7 @@ class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
                     _VisitorLocationCardWidget(
                       location: validLocation,
                       fallbackIp: ipAddress,
+                      path: path,
                     ),
                     // )
                     // }),
@@ -884,8 +889,9 @@ class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
 class _VisitorLocationCardWidget extends StatelessWidget {
   final JobApplicationActivityLocationModel location;
   final String? fallbackIp;
+  final String? path;
 
-  const _VisitorLocationCardWidget({required this.location, this.fallbackIp});
+  const _VisitorLocationCardWidget({required this.location, this.fallbackIp, this.path});
 
   String _capitalize(String value) {
     final trimmed = value.trim();
@@ -1021,7 +1027,7 @@ class _VisitorLocationCardWidget extends StatelessWidget {
     final subLocationParts = <String>[
       if ((location.district ?? '').trim().isNotEmpty)
         location.district!.trim(),
-      if ((Utils.toIntSafe(location.postal)).toString().trim().isNotEmpty)
+      if (Utils.toIntSafe(location.postal) != null)
         'Postal ${location.postal?.toString().trim()}',
       if ((location.continent ?? '').trim().isNotEmpty)
         location.continent!.trim(),
@@ -1033,6 +1039,7 @@ class _VisitorLocationCardWidget extends StatelessWidget {
       if ((location.userType ?? '').trim().isNotEmpty)
         _capitalize(location.userType!),
       if (location.isAnycast ?? false) 'Anycast',
+      ?path,
     ];
 
     final hasCoordinates =
