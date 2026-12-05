@@ -12,7 +12,7 @@ part of 'model.dart';
 //   "status": 2,
 //   "created_at": "2026-11-11T08:21:47.614Z",
 //   "updated_at": "2026-11-11T08:21:47.614Z",
-//   "job_application_activity_locations": [],
+//   "job_application_activity_location": {},
 // }
 
 class JobApplicationActivityModel extends Equatable {
@@ -58,10 +58,9 @@ class JobApplicationActivityModel extends Equatable {
         createdAt: Utils.toStringSafe(data['created_at']),
         updatedAt: Utils.toStringSafe(data['updated_at']),
         jobApplicationActivityLocation:
-            (data['job_application_activity_locations'] != null &&
-                data['job_application_activity_locations'].length != 0)
+            (data['job_application_activity_location'] != null)
             ? JobApplicationActivityLocationModel.fromJson(
-                data['job_application_activity_locations'][0],
+                data['job_application_activity_location'],
               )
             : null,
       );
