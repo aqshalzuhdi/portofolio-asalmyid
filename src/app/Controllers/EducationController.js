@@ -1,25 +1,84 @@
-var EducationController = (function () {
-    var _instance;
-    return new Proxy({}, {
-        get: function (_, prop) {
-            if (!_instance) {
-                _instance = BaseController.init({
-                    sheet: "educations",
-                    with: [],
+class EducationController extends Controller {
+    index(request) {
+        return Education.datatable(request);
+    }
 
-                    // Optional lifecycle hooks (beforeStore, afterStore, beforeUpdate, afterUpdate, beforeDestroy, afterDestroy):
-                    // beforeStore: function (ctx) {
-                    //     return { status: true };
-                    // },
-                    //
-                    // Or override resource methods (index, store, update, destroy, restore, forceDelete):
-                    // store: function (ctx) {
-                    //     return this.superStore(ctx);
-                    // }
-                });
-            }
-            var val = _instance[prop];
-            return typeof val === "function" ? val.bind(_instance) : val;
+    store(request) {
+        var data = request.all();
+        var validation = Validator.make(data, {
+            institution: "required|string|max:255",
+            degree: "required|string|max:255",
+            major: "nullable|string|max:255",
+            location: "required|string|max:255",
+            start_date: "required|string|max:50",
+            end_date: "required|string|max:50",
+            gpa: "required|num|max:50",
+            description: "nullable|string",
+        });
+        if (validation.fails()) {
+            return failResponse("Validation failed.", 422, { errors: validation.errors() });
         }
-    });
-})();
+
+        return Education.create(data);
+    }
+
+    show(request, id) {
+        var item = Education.find(id);
+        if (!item) {
+            return failResponse("Education not found.", 404);
+        }
+
+        return { status: true, code: 200, data: item };
+    }
+
+    update(request, id) {
+        var item = Education.find(id);
+        if (!item) {
+            return failResponse("Education not found.", 404);
+        }
+
+        var data = request.all();
+        var validation = Validator.make(data, {
+            institution: "required|string|max:255",
+            degree: "required|string|max:255",
+            major: "nullable|string|max:255",
+            location: "required|string|max:255",
+            start_date: "required|string|max:50",
+            end_date: "required|string|max:50",
+            gpa: "required|num|max:50",
+            description: "nullable|string",
+        });
+        if (validation.fails()) {
+            return failResponse("Validation failed.", 422, { errors: validation.errors() });
+        }
+
+        return item.update(data);
+    }
+
+    destroy(request, id) {
+        var item = Education.find(id);
+        if (!item) {
+            return failResponse("Education not found.", 404);
+        }
+
+        return item.delete();
+    }
+
+    restore(request, id) {
+        const education = Education.onlyTrashed().find(id);
+        if (!education) {
+            return failResponse("Trashed education not found.", 404);
+        }
+
+        return Education.restore(education.id);
+    }
+
+    forceDelete(request, id) {
+        const education = Education.withTrashed().find(id);
+        if (!id || !education) {
+            return failResponse("Education not found.", 404);
+        }
+
+        return Education.forceDelete(education.id);
+    }
+}

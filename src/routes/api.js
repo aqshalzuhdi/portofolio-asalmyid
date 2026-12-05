@@ -1,5 +1,4 @@
 function registerRoutes() {
-    // Public routes
     Route.get("", function () {
         return {
             status: true,
@@ -12,42 +11,67 @@ function registerRoutes() {
         Route.post("login", "AuthController@login");
     });
 
-    Route.post("job_application_activities", "JobApplicationActivityController@hrView", {
+    Route.get("company", "CompanyController@index");
+    Route.get("skill", "SkillController@index");
+    Route.get("education", "EducationController@index");
+    Route.get("work_experience", "WorkExperienceController@index");
+    Route.get("work_experience_detail", "WorkExperienceDetailController@index");
+
+    Route.post("job_application_activity", "JobApplicationActivityController@hr_view", {
         action: "hr_view"
     });
 
-    Route.resource("companies", "CompanyController", { only: ["index"] });
-    Route.resource("skills", "SkillController", { only: ["index"] });
-    Route.resource("educations", "EducationController", { only: ["index"] });
-    Route.resource("work_experiences", "WorkExperienceController", { only: ["index"] });
-    Route.resource("work_experience_details", "WorkExperienceDetailController", { only: ["index"] });
-
     // Authenticated routes (requires `session` parameter or payload)
     Route.middleware("auth", function () {
-        // Auth Session Management
         Route.post("logout", "AuthController@logout");
         Route.post("verify_session", "AuthController@verifySession");
 
-        // Dashboard Endpoints (GET Only)
         Route.get("dashboard_overview", "DashboardController@overview");
-        Route.get("dashboard_latest_activities", "DashboardController@latestActivities");
+        Route.get("dashboard_latest_activity", "DashboardController@latestActivity");
         Route.get("dashboard_recent_cv_access", "DashboardController@recentCvAccess");
 
-        // Protected Mutations (store, update, destroy) untuk Resource Publik
-        Route.resource("companies", "CompanyController", { except: ["index"] });
-        Route.resource("skills", "SkillController", { except: ["index"] });
-        Route.resource("educations", "EducationController", { except: ["index"] });
-        Route.resource("work_experiences", "WorkExperienceController", { except: ["index"] });
-        Route.resource("work_experience_details", "WorkExperienceDetailController", { except: ["index"] });
+        Route.apiResource("company", "CompanyController", { except: ["index"] });
+        Route.match(["POST", "PUT", "PATCH"], "company/{id}/restore", "CompanyController@restore");
+        Route.match(["POST", "DELETE"], "company/{id}/force-delete", "CompanyController@forceDelete");
 
-        // Full Protected Resources (index, store, update, destroy)
-        Route.resource("users", "UserController");
-        Route.get("job_applications/find", "JobApplicationController@find");
-        Route.resource("job_applications", "JobApplicationController", { except: ["find"] });
-        Route.resource("job_application_sections", "JobApplicationSectionController");
-        Route.resource("job_application_section_items", "JobApplicationSectionItemController");
-        Route.resource("job_application_activities", "JobApplicationActivityController");
-        Route.get("job_application_activity_locations", "JobApplicationActivityLocationController@index");
-        Route.get("job_application_activity_locations/detail", "JobApplicationActivityLocationController@detail");
+        Route.apiResource("skill", "SkillController", { except: ["index"] });
+        Route.match(["POST", "PUT", "PATCH"], "skill/{id}/restore", "SkillController@restore");
+        Route.match(["POST", "DELETE"], "skill/{id}/force-delete", "SkillController@forceDelete");
+
+        Route.apiResource("education", "EducationController", { except: ["index"] });
+        Route.match(["POST", "PUT", "PATCH"], "education/{id}/restore", "EducationController@restore");
+        Route.match(["POST", "DELETE"], "education/{id}/force-delete", "EducationController@forceDelete");
+
+        Route.apiResource("work_experience", "WorkExperienceController", { except: ["index"] });
+        Route.match(["POST", "PUT", "PATCH"], "work_experience/{id}/restore", "WorkExperienceController@restore");
+        Route.match(["POST", "DELETE"], "work_experience/{id}/force-delete", "WorkExperienceController@forceDelete");
+
+        Route.apiResource("work_experience_detail", "WorkExperienceDetailController", { except: ["index"] });
+        Route.match(["POST", "PUT", "PATCH"], "work_experience_detail/{id}/restore", "WorkExperienceDetailController@restore");
+        Route.match(["POST", "DELETE"], "work_experience_detail/{id}/force-delete", "WorkExperienceDetailController@forceDelete");
+
+        Route.apiResource("user", "UserController");
+        Route.match(["POST", "PUT", "PATCH"], "user/{id}/restore", "UserController@restore");
+        Route.match(["POST", "DELETE"], "user/{id}/force-delete", "UserController@forceDelete");
+
+        // Route.get("job_application/find", "JobApplicationController@find");
+        Route.apiResource("job_application", "JobApplicationController");
+        Route.match(["POST", "PUT", "PATCH"], "job_application/{id}/restore", "JobApplicationController@restore");
+        Route.match(["POST", "DELETE"], "job_application/{id}/force-delete", "JobApplicationController@forceDelete");
+
+        Route.apiResource("job_application_section", "JobApplicationSectionController");
+        Route.match(["POST", "PUT", "PATCH"], "job_application_section/{id}/restore", "JobApplicationSectionController@restore");
+        Route.match(["POST", "DELETE"], "job_application_section/{id}/force-delete", "JobApplicationSectionController@forceDelete");
+
+        Route.apiResource("job_application_section_item", "JobApplicationSectionItemController");
+        Route.match(["POST", "PUT", "PATCH"], "job_application_section_item/{id}/restore", "JobApplicationSectionItemController@restore");
+        Route.match(["POST", "DELETE"], "job_application_section_item/{id}/force-delete", "JobApplicationSectionItemController@forceDelete");
+
+        Route.apiResource("job_application_activity", "JobApplicationActivityController");
+        Route.match(["POST", "PUT", "PATCH"], "job_application_activity/{id}/restore", "JobApplicationActivityController@restore");
+        Route.match(["POST", "DELETE"], "job_application_activity/{id}/force-delete", "JobApplicationActivityController@forceDelete");
+
+        Route.apiResource("job_application_activity_location", "JobApplicationActivityLocationController");
+        Route.get("job_application_activity_location/detail", "JobApplicationActivityLocationController@detail");
     });
 }
