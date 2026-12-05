@@ -87,7 +87,7 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
                   onEditingComplete: () {
                     var value = _searchTextController.text;
                     Utils.log('search: $value');
-                    
+
                     context.read<JobApplicationCubit>().fetch(search: value);
                   },
                   // onEditingComplete: (value) {
@@ -313,7 +313,7 @@ class _JobApplicationWidget extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
               child: InkWell(
                 onTap: () {
-                  Get.to(JobApplicationActivityPage(jobApplicationId: id,));
+                  Get.to(JobApplicationActivityPage(jobApplicationId: id));
                 },
                 borderRadius: BorderRadius.circular(14),
                 child: Padding(
