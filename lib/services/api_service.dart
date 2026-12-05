@@ -62,7 +62,12 @@ class ApiService {
       number = 9;
       var result = jsonDecode(request.body);
 
-      if (request.statusCode == 400) {
+      final int statusCode =
+          (result is Map<String, dynamic> && result['code'] != null)
+          ? int.tryParse(result['code'].toString()) ?? request.statusCode
+          : request.statusCode;
+
+      if (statusCode == 400) {
         number = 10;
         return buildErrorResponse(
           type: 'HttpException',
@@ -74,7 +79,7 @@ class ApiService {
           checkpoint: number,
         );
       }
-      if (request.statusCode == 401 || request.statusCode == 405) {
+      if (statusCode == 401 || statusCode == 405) {
         number = 11;
         return buildErrorResponse(
           type: 'HttpException',
@@ -86,7 +91,7 @@ class ApiService {
           checkpoint: number,
         );
       }
-      if (request.statusCode == 403) {
+      if (statusCode == 403) {
         number = 12;
         return buildErrorResponse(
           type: 'HttpException',
@@ -99,7 +104,7 @@ class ApiService {
           checkpoint: number,
         );
       }
-      if (request.statusCode == 404) {
+      if (statusCode == 404) {
         number = 13;
         return buildErrorResponse(
           type: 'HttpException',
