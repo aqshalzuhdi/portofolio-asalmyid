@@ -1,44 +1,50 @@
-var UserController = BaseController.init({
-    sheet: "users",
-    with: [],
+class UserController extends Controller {
+    _extractInput(request) {
+        const nested = request.input("data");
+        const raw = (nested && typeof nested === "object")
+            ? Object.assign({}, nested)
+            : request.only(["id", "name", "username", "email", "password"]);
 
-    beforeStore: function (ctx) {
-        return this._validateAndHashPassword(ctx, "create");
-    },
-
-    beforeUpdate: function (ctx) {
-        return this._validateAndHashPassword(ctx, "update");
-    },
-
-    _validateAndHashPassword: function (ctx, mode) {
-        var payload = ctx.payload || {};
-        var data = payload.data;
-
-        if (!data || typeof data !== "object") {
-            return { status: false, message: "Payload data is required." };
+        if (raw.name !== undefined && raw.name !== null) {
+            raw.name = String(raw.name).trim();
+        }
+        if (raw.username !== undefined && raw.username !== null) {
+            raw.username = String(raw.username).trim();
+        }
+        if (raw.email !== undefined && raw.email !== null) {
+            raw.email = String(raw.email).trim().toLowerCase();
         }
 
-        if (data.username !== undefined) {
-            data.username = String(data.username).trim();
+        delete raw.session;
+        delete raw.session_expires_at;
+
+        return raw;
+    }
+
+    _resolveTargetId(request, routeId, inputData) {
+        if (routeId !== undefined && routeId !== null && routeId !== "") {
+            return routeId;
         }
+        if (inputData && inputData.id !== undefined && inputData.id !== null && inputData.id !== "") {
+            return inputData.id;
+        }
+        return request.input("id");
+    }
 
-        var exceptId = mode === "update" && data.id !== undefined ? data.id : "";
-        var rules = mode === "create"
-            ? {
-                name: "nullable|string|max:100",
-                username: "required|string|min:3|max:50|unique:users,username",
-                email: "nullable|email",
-                password: "required|string|min:6"
-            }
-            : {
-                id: "required",
-                name: "nullable|string|max:100",
-                username: "nullable|string|min:3|max:50|unique:users,username," + exceptId,
-                email: "nullable|email",
-                password: "nullable|string|min:6"
-            };
+    index(request) {
+        return User.datatable(request);
+    }
 
-        var validation = Validator.make(data, rules);
+    store(request) {
+        const data = this._extractInput(request);
+
+        const validation = Validator.make(data, {
+            name: "nullable|string|max:100",
+            username: "required|string|min:3|max:50|unique:users,username",
+            email: "nullable|email|unique:users,email",
+            password: "required|string|min:6"
+        });
+
         if (validation.fails()) {
             return {
                 status: false,
@@ -48,10 +54,55 @@ var UserController = BaseController.init({
             };
         }
 
-        if (mode === "create") {
-            delete data.session;
-            delete data.session_expires_at;
+        data.password = Hash.make(String(data.password));
+        return User.create(data);
+    }
+
+    show(request, id) {
+        const targetId = this._resolveTargetId(request, id, null);
+        const user = User.find(targetId);
+
+        if (!user) {
+            return failResponse("User not found.", 404);
         }
+
+        return {
+            status: true,
+            code: 200,
+            data: user
+        };
+    }
+
+    update(request, id) {
+        const data = this._extractInput(request);
+        const targetId = this._resolveTargetId(request, id, data);
+
+        if (targetId === undefined || targetId === null || targetId === "") {
+            return failResponse("User ID is required.", 422);
+        }
+
+        const user = User.find(targetId);
+        if (!user) {
+            return failResponse("User not found.", 404);
+        }
+
+        const validation = Validator.make(data, {
+            name: "nullable|string|max:100",
+            username: "nullable|string|min:3|max:50|unique:users,username," + user.id,
+            email: "nullable|email|unique:users,email," + user.id,
+            password: "nullable|string|min:6"
+        });
+
+        if (validation.fails()) {
+            return {
+                status: false,
+                code: 422,
+                message: validation.firstError(),
+                errors: validation.errors()
+            };
+        }
+
+        delete data.id;
 
         if (data.password !== undefined && data.password !== null && String(data.password).trim() !== "") {
             data.password = Hash.make(String(data.password));
@@ -59,6 +110,54 @@ var UserController = BaseController.init({
             delete data.password;
         }
 
-        return { status: true };
+        return User.update(user.id, data);
     }
-});
+
+    destroy(request, id) {
+        const nested = request.input("data");
+        const targetId = this._resolveTargetId(request, id, nested);
+
+        if (targetId === undefined || targetId === null || targetId === "") {
+            return failResponse("User ID is required.", 422);
+        }
+
+        const user = User.find(targetId);
+        if (!user) {
+            return failResponse("User not found.", 404);
+        }
+
+        return User.destroy(user.id);
+    }
+
+    restore(request, id) {
+        const nested = request.input("data");
+        const targetId = this._resolveTargetId(request, id, nested);
+
+        if (targetId === undefined || targetId === null || targetId === "") {
+            return failResponse("User ID is required.", 422);
+        }
+
+        const user = User.onlyTrashed().find(targetId);
+        if (!user) {
+            return failResponse("Trashed user not found.", 404);
+        }
+
+        return User.restore(user.id);
+    }
+
+    forceDelete(request, id) {
+        const nested = request.input("data");
+        const targetId = this._resolveTargetId(request, id, nested);
+
+        if (targetId === undefined || targetId === null || targetId === "") {
+            return failResponse("User ID is required.", 422);
+        }
+
+        const user = User.withTrashed().find(targetId);
+        if (!user) {
+            return failResponse("User not found.", 404);
+        }
+
+        return User.forceDelete(user.id);
+    }
+}
