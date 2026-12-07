@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:get/route_manager.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/cubit/analytics_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/auth_login_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/dashboard_latest_activity_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/dashboard_overview_cubit.dart';
@@ -125,6 +126,7 @@ class MyApp extends StatelessWidget {
         BlocProvider(create: (_) => DashboardLatestActivityCubit()),
         BlocProvider(create: (_) => JobApplicationCubit()),
         BlocProvider(create: (_) => JobApplicationFindCubit()),
+        BlocProvider(create: (_) => AnalyticsCubit()),
       ],
       child: GetMaterialApp(
         debugShowCheckedModeBanner: (kDebugMode || Config.isDebug || Config.environment != 'production'),
