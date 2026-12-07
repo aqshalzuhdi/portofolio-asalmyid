@@ -4,6 +4,7 @@ class AnalyticsModel extends Equatable {
   final AnalyticsSummaryModel? summary;
   final AnalyticsFunnelModel? funnel;
   final AnalyticsRejectionInsightsModel? rejectionInsights;
+  final AnalyticsApplicationsBreakdownModel? applicationsBreakdown;
   final AnalyticsChannelEffectivenessModel? channelEffectiveness;
   final AnalyticsIndustryDistributionModel? industryDistribution;
   final AnalyticsLocationDistributionModel? locationDistribution;
@@ -13,6 +14,7 @@ class AnalyticsModel extends Equatable {
     this.summary,
     this.funnel,
     this.rejectionInsights,
+    this.applicationsBreakdown,
     this.channelEffectiveness,
     this.industryDistribution,
     this.locationDistribution,
@@ -28,6 +30,12 @@ class AnalyticsModel extends Equatable {
         : null,
     rejectionInsights: (data['rejection_insights'] is Map<String, dynamic>)
         ? AnalyticsRejectionInsightsModel.fromJson(data['rejection_insights'])
+        : null,
+    applicationsBreakdown:
+        (data['applications_breakdown'] is Map<String, dynamic>)
+        ? AnalyticsApplicationsBreakdownModel.fromJson(
+            data['applications_breakdown'],
+          )
         : null,
     channelEffectiveness:
         (data['channel_effectiveness'] is Map<String, dynamic>)
@@ -56,6 +64,7 @@ class AnalyticsModel extends Equatable {
     AnalyticsSummaryModel? summary,
     AnalyticsFunnelModel? funnel,
     AnalyticsRejectionInsightsModel? rejectionInsights,
+    AnalyticsApplicationsBreakdownModel? applicationsBreakdown,
     AnalyticsChannelEffectivenessModel? channelEffectiveness,
     AnalyticsIndustryDistributionModel? industryDistribution,
     AnalyticsLocationDistributionModel? locationDistribution,
@@ -65,6 +74,8 @@ class AnalyticsModel extends Equatable {
       summary: summary ?? this.summary,
       funnel: funnel ?? this.funnel,
       rejectionInsights: rejectionInsights ?? this.rejectionInsights,
+      applicationsBreakdown:
+          applicationsBreakdown ?? this.applicationsBreakdown,
       channelEffectiveness: channelEffectiveness ?? this.channelEffectiveness,
       industryDistribution: industryDistribution ?? this.industryDistribution,
       locationDistribution: locationDistribution ?? this.locationDistribution,
@@ -77,6 +88,7 @@ class AnalyticsModel extends Equatable {
     summary,
     funnel,
     rejectionInsights,
+    applicationsBreakdown,
     channelEffectiveness,
     industryDistribution,
     locationDistribution,
@@ -757,6 +769,7 @@ class AnalyticsChannelItemModel extends Equatable {
   final int? rejectedCount;
   final int? passiveCount;
   final double? passiveRate;
+  final double? effectivenessScore;
 
   const AnalyticsChannelItemModel({
     this.channel,
@@ -771,6 +784,7 @@ class AnalyticsChannelItemModel extends Equatable {
     this.rejectedCount,
     this.passiveCount,
     this.passiveRate,
+    this.effectivenessScore,
   });
 
   factory AnalyticsChannelItemModel.fromJson(Map<String, dynamic> data) =>
@@ -793,6 +807,7 @@ class AnalyticsChannelItemModel extends Equatable {
         rejectedCount: Utils.toIntSafe(data['rejected_count']),
         passiveCount: Utils.toIntSafe(data['passive_count']),
         passiveRate: Utils.toDoubleSafe(data['passive_rate']),
+        effectivenessScore: Utils.toDoubleSafe(data['effectiveness_score']),
       );
 
   AnalyticsChannelItemModel copyWith({
@@ -808,6 +823,7 @@ class AnalyticsChannelItemModel extends Equatable {
     int? rejectedCount,
     int? passiveCount,
     double? passiveRate,
+    double? effectivenessScore,
   }) {
     return AnalyticsChannelItemModel(
       channel: channel ?? this.channel,
@@ -825,6 +841,7 @@ class AnalyticsChannelItemModel extends Equatable {
       rejectedCount: rejectedCount ?? this.rejectedCount,
       passiveCount: passiveCount ?? this.passiveCount,
       passiveRate: passiveRate ?? this.passiveRate,
+      effectivenessScore: effectivenessScore ?? this.effectivenessScore,
     );
   }
 
@@ -842,6 +859,7 @@ class AnalyticsChannelItemModel extends Equatable {
     rejectedCount,
     passiveCount,
     passiveRate,
+    effectivenessScore,
   ];
 }
 
@@ -1390,6 +1408,8 @@ class AnalyticsApplicationBriefModel extends Equatable {
   final String? jobIdentity;
   final String? companyName;
   final String? position;
+  final int? latestStatus;
+  final String? latestStatusLabel;
   final String? appliedAt;
   final String? notes;
 
@@ -1398,6 +1418,8 @@ class AnalyticsApplicationBriefModel extends Equatable {
     this.jobIdentity,
     this.companyName,
     this.position,
+    this.latestStatus,
+    this.latestStatusLabel,
     this.appliedAt,
     this.notes,
   });
@@ -1408,6 +1430,8 @@ class AnalyticsApplicationBriefModel extends Equatable {
         jobIdentity: Utils.toStringSafe(data['job_identity']),
         companyName: Utils.toStringSafe(data['company_name']),
         position: Utils.toStringSafe(data['position']),
+        latestStatus: Utils.toIntSafe(data['latest_status']),
+        latestStatusLabel: Utils.toStringSafe(data['latest_status_label']),
         appliedAt: Utils.toStringSafe(data['applied_at']),
         notes: Utils.toStringSafe(data['notes']),
       );
@@ -1417,6 +1441,8 @@ class AnalyticsApplicationBriefModel extends Equatable {
     String? jobIdentity,
     String? companyName,
     String? position,
+    int? latestStatus,
+    String? latestStatusLabel,
     String? appliedAt,
     String? notes,
   }) {
@@ -1425,6 +1451,8 @@ class AnalyticsApplicationBriefModel extends Equatable {
       jobIdentity: jobIdentity ?? this.jobIdentity,
       companyName: companyName ?? this.companyName,
       position: position ?? this.position,
+      latestStatus: latestStatus ?? this.latestStatus,
+      latestStatusLabel: latestStatusLabel ?? this.latestStatusLabel,
       appliedAt: appliedAt ?? this.appliedAt,
       notes: notes ?? this.notes,
     );
@@ -1436,7 +1464,173 @@ class AnalyticsApplicationBriefModel extends Equatable {
     jobIdentity,
     companyName,
     position,
+    latestStatus,
+    latestStatusLabel,
     appliedAt,
     notes,
+  ];
+}
+
+class AnalyticsApplicationsBreakdownModel extends Equatable {
+  final int? totalApplications;
+  final int? totalRejected;
+  final int? nonRejectedCount;
+  final int? totalReasonMentions;
+  final int? activePipelineCount;
+  final int? rejectedAndClosedCount;
+  final List<AnalyticsApplicationBreakdownItemModel>? items;
+
+  const AnalyticsApplicationsBreakdownModel({
+    this.totalApplications,
+    this.totalRejected,
+    this.nonRejectedCount,
+    this.totalReasonMentions,
+    this.activePipelineCount,
+    this.rejectedAndClosedCount,
+    this.items,
+  });
+
+  factory AnalyticsApplicationsBreakdownModel.fromJson(
+    Map<String, dynamic> json,
+  ) {
+    return AnalyticsApplicationsBreakdownModel(
+      totalApplications: Utils.toIntSafe(json['total_applications']),
+      totalRejected: Utils.toIntSafe(json['total_rejected']),
+      nonRejectedCount: Utils.toIntSafe(json['non_rejected_count']),
+      totalReasonMentions: Utils.toIntSafe(json['total_reason_mentions']),
+      activePipelineCount: Utils.toIntSafe(json['active_pipeline_count']),
+      rejectedAndClosedCount: Utils.toIntSafe(
+        json['rejected_and_closed_count'],
+      ),
+      items: (json['items'] is List)
+          ? List<AnalyticsApplicationBreakdownItemModel>.from(
+              (json['items'] as List).map(
+                (e) => AnalyticsApplicationBreakdownItemModel.fromJson(
+                  Map<String, dynamic>.from(e),
+                ),
+              ),
+            )
+          : null,
+    );
+  }
+
+  AnalyticsApplicationsBreakdownModel copyWith({
+    int? totalApplications,
+    int? totalRejected,
+    int? nonRejectedCount,
+    int? totalReasonMentions,
+    int? activePipelineCount,
+    int? rejectedAndClosedCount,
+    List<AnalyticsApplicationBreakdownItemModel>? items,
+  }) {
+    return AnalyticsApplicationsBreakdownModel(
+      totalApplications: totalApplications ?? this.totalApplications,
+      totalRejected: totalRejected ?? this.totalRejected,
+      nonRejectedCount: nonRejectedCount ?? this.nonRejectedCount,
+      totalReasonMentions: totalReasonMentions ?? this.totalReasonMentions,
+      activePipelineCount: activePipelineCount ?? this.activePipelineCount,
+      rejectedAndClosedCount:
+          rejectedAndClosedCount ?? this.rejectedAndClosedCount,
+      items: items ?? this.items,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    totalApplications,
+    totalRejected,
+    nonRejectedCount,
+    totalReasonMentions,
+    activePipelineCount,
+    rejectedAndClosedCount,
+    items,
+  ];
+}
+
+class AnalyticsApplicationBreakdownItemModel extends Equatable {
+  final String? key;
+  final String? source;
+  final String? code;
+  final int? statusId;
+  final String? label;
+  final bool? isActionable;
+  final int? count;
+  final double? percentage;
+  final List<AnalyticsApplicationBriefModel>? applications;
+
+  const AnalyticsApplicationBreakdownItemModel({
+    this.key,
+    this.source,
+    this.code,
+    this.statusId,
+    this.label,
+    this.isActionable,
+    this.count,
+    this.percentage,
+    this.applications,
+  });
+
+  factory AnalyticsApplicationBreakdownItemModel.fromJson(
+    Map<String, dynamic> json,
+  ) {
+    return AnalyticsApplicationBreakdownItemModel(
+      key: Utils.toStringSafe(json['key']),
+      source: Utils.toStringSafe(json['source']),
+      code: Utils.toStringSafe(json['code']),
+      statusId: Utils.toIntSafe(json['status_id']),
+      label: Utils.toStringSafe(json['label']),
+      isActionable: json['is_actionable'] is bool
+          ? json['is_actionable']
+          : (json['is_actionable']?.toString().toLowerCase() == 'true' ||
+                json['is_actionable'] == 1),
+      count: Utils.toIntSafe(json['count']),
+      percentage: Utils.toDoubleSafe(json['percentage']),
+      applications: (json['applications'] is List)
+          ? List<AnalyticsApplicationBriefModel>.from(
+              (json['applications'] as List).map(
+                (e) => AnalyticsApplicationBriefModel.fromJson(
+                  Map<String, dynamic>.from(e),
+                ),
+              ),
+            )
+          : null,
+    );
+  }
+
+  AnalyticsApplicationBreakdownItemModel copyWith({
+    String? key,
+    String? source,
+    String? code,
+    int? statusId,
+    String? label,
+    bool? isActionable,
+    int? count,
+    double? percentage,
+    List<AnalyticsApplicationBriefModel>? applications,
+  }) {
+    return AnalyticsApplicationBreakdownItemModel(
+      key: key ?? this.key,
+      source: source ?? this.source,
+      code: code ?? this.code,
+      statusId: statusId ?? this.statusId,
+      label: label ?? this.label,
+      isActionable: isActionable ?? this.isActionable,
+      count: count ?? this.count,
+      percentage: percentage ?? this.percentage,
+      applications: applications ?? this.applications,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    key,
+    source,
+    code,
+    statusId,
+    label,
+    isActionable,
+    count,
+    percentage,
+    applications,
   ];
 }
