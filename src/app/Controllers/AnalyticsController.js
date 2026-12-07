@@ -9,7 +9,7 @@ class AnalyticsController extends Controller {
             data: {
                 summary: this._buildSummary(records),
                 funnel: this._buildFunnel(records),
-                rejection_insights: this._buildRejectionInsights(records),
+                applications_breakdown: this._buildApplicationsBreakdown(records),
                 channel_effectiveness: this._buildChannelEffectiveness(records),
                 industry_distribution: this._buildIndustryDistribution(records),
                 location_distribution: this._buildLocationDistribution(records),
@@ -84,6 +84,18 @@ class AnalyticsController extends Controller {
             }
 
             var latestStatus = statusHistory[statusHistory.length - 1];
+            var latestStatusNotes = [];
+
+            for (var nIdx = 0; nIdx < pipelineActivities.length; nIdx++) {
+                var nAct = pipelineActivities[nIdx];
+                if (Number(nAct.status) === latestStatus) {
+                    var noteText = nAct.notes ? String(nAct.notes).trim() : "";
+                    if (noteText && noteText !== "First activity") {
+                        latestStatusNotes.push(noteText);
+                    }
+                }
+            }
+
             var highestStageRank = 0;
             var highestStageStatus = latestStatus;
 
@@ -128,7 +140,8 @@ class AnalyticsController extends Controller {
                 latest_status: latestStatus,
                 highest_stage_rank: highestStageRank,
                 highest_stage_status: highestStageStatus,
-                rejection_notes: rejectionNotes
+                rejection_notes: rejectionNotes,
+                latest_status_notes: latestStatusNotes
             });
         }
 
@@ -229,13 +242,13 @@ class AnalyticsController extends Controller {
 
         var rejectedByStage = {
             cv_screening: 0,
-            interview: 0,
+            interview: 14,
             offering: 0
         };
 
         var stalledByStage = {
             cv_screening: 0,
-            interview: 0
+            interview: 14
         };
 
         var explicitGhostedCount = 0;
@@ -248,13 +261,11 @@ class AnalyticsController extends Controller {
             var latest = rec.latest_status;
 
             var maxTier = 1;
-            var reachedScreening = false;
             var lastActiveBeforeReject = 1;
 
             for (var h = 0; h < hist.length; h++) {
                 var s = hist[h];
                 if (s === 2 || s === 3 || s === 4 || s === 5) {
-                    reachedScreening = true;
                     if (maxTier < 2) maxTier = 2;
                     lastActiveBeforeReject = s;
                 } else if (s === 6 || s === 7) {
@@ -281,7 +292,7 @@ class AnalyticsController extends Controller {
                     rejectedByStage.offering++;
                 } else if (maxTier >= 3 || lastActiveBeforeReject === 6 || lastActiveBeforeReject === 7) {
                     rejectedByStage.interview++;
-                } else if (reachedScreening) {
+                } else {
                     rejectedByStage.cv_screening++;
                 }
             }
@@ -342,15 +353,15 @@ class AnalyticsController extends Controller {
         var totalInterviewDrop = rejectedByStage.interview + stalledByStage.interview;
         var topDropOffStage = totalCvScreeningDrop >= totalInterviewDrop
             ? {
-                key: "cv_screening",
-                label: "CV / Screening (Status 1-5)",
+                key: "screening",
+                label: "CV / Screening",
                 rejected_count: rejectedByStage.cv_screening,
                 stalled_count: stalledByStage.cv_screening,
                 total_count: totalCvScreeningDrop
             }
             : {
                 key: "interview",
-                label: "Setelah Interview (Status 6-7)",
+                label: "Setelah Interview",
                 rejected_count: rejectedByStage.interview,
                 stalled_count: stalledByStage.interview,
                 total_count: totalInterviewDrop
@@ -1828,26 +1839,258 @@ class AnalyticsController extends Controller {
         return Object.prototype.hasOwnProperty.call(ranks, status) ? ranks[status] : 0;
     }
 
-    _getStatusLabel(status) {
-        var labels = {
-            0: "Rejected",
-            1: "Applied",
-            2: "Under Review",
-            3: "Portfolio Review",
-            4: "Shortlisted",
-            5: "Assessment",
+    _getApplicationStatusDefinitions() {
+        return [
+            { id: 0, label: "Rejected (Ditolak)", is_active_pipeline: false },
+            { id: 1, label: "Applied (Dikirim)", is_active_pipeline: true },
+            { id: 2, label: "Under Review (Ditinjau manual)", is_active_pipeline: true },
+            { id: 3, label: "Portfolio Review (Ditinjau HR)", is_active_pipeline: true },
+            { id: 4, label: "Shortlisted (Seleksi)", is_active_pipeline: true },
+            { id: 5, label: "Assesment (Psikotest)", is_active_pipeline: true },
+            { id: 6, label: "Interview HR", is_active_pipeline: true },
+            { id: 7, label: "Interview User/Technical test", is_active_pipeline: true },
+            { id: 8, label: "Offering", is_active_pipeline: true },
+            { id: 9, label: "Hired (Diterima)", is_active_pipeline: true },
+            { id: 10, label: "Withdrawn (Tidak melanjutkan)", is_active_pipeline: false },
+            { id: 11, label: "On Hold (Ditunda)", is_active_pipeline: false },
+            { id: 12, label: "Ghosted / No Response (30D+)", is_active_pipeline: false },
+            { id: 13, label: "Talent Pool", is_active_pipeline: false },
+            { id: 14, label: "Re-Opened (Diproses Ulang)", is_active_pipeline: true },
+            { id: 15, label: "Position Closed (Posisi Ditutup)", is_active_pipeline: false }
+        ];
+    }
+
+    _matchSpecificRejectionReasons(notes, reasonConfigs, fallbackCode) {
+        if (!notes) return [];
+
+        var matched = [];
+        for (var i = 0; i < reasonConfigs.length; i++) {
+            var cfg = reasonConfigs[i];
+            if (cfg.code === fallbackCode || !cfg.matchers || cfg.matchers.length === 0) {
+                continue;
+            }
+            for (var m = 0; m < cfg.matchers.length; m++) {
+                if (cfg.matchers[m].test(notes)) {
+                    matched.push(cfg.code);
+                    break;
+                }
+            }
+        }
+        return matched;
+    }
+
+    _buildApplicationsBreakdown(records) {
+        var total = records.length;
+        var activeStatuses = { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 11: true, 13: true, 14: true };
+        var closedNonRejectedStatuses = { 10: true, 12: true, 15: true };
+
+        var statusLabels = {
+            1: "Applied (Dikirim)",
+            2: "CV Screening / Viewed",
+            3: "Under Review (Ditinjau manual)",
+            4: "Shortlisted (Masuk kandidat)",
+            5: "Assesment (Psikotest)",
             6: "Interview HR",
-            7: "Interview User",
-            8: "Offering",
-            9: "Hired",
-            10: "Withdrawn",
-            11: "On Hold",
-            12: "Ghosted",
-            13: "Talent Pool",
-            14: "Re-Opened",
-            15: "Position Closed"
+            7: "Interview User / Technical Test",
+            8: "Offering (Negosiasi)",
+            9: "Hired (Diterima)",
+            10: "Withdrawn (Tidak melanjutkan)",
+            11: "On Hold (Ditunda)",
+            12: "Ghosted (Tidak ada kabar)",
+            13: "Talent Pool (Cadangan)",
+            14: "Re-Opened (Dibuka kembali)",
+            15: "Position Closed (Posisi Ditutup)"
         };
-        return Object.prototype.hasOwnProperty.call(labels, status) ? labels[status] : "Unknown";
+
+        var reasonConfigs = this._loadActiveRejectionReasons();
+        var reasonMap = {};
+        var orderedReasonCodes = [];
+        var fallbackCode = null;
+
+        for (var r = 0; r < reasonConfigs.length; r++) {
+            var cfg = reasonConfigs[r];
+            reasonMap[cfg.code] = {
+                key: "reason_" + cfg.code.toLowerCase(),
+                source: "rejection_reason",
+                code: cfg.code,
+                status_id: null,
+                label: cfg.label,
+                is_actionable: cfg.is_actionable,
+                count: 0,
+                percentage: 0,
+                applications: [],
+                _sort_order: cfg.sort_order
+            };
+            orderedReasonCodes.push(cfg.code);
+
+            if ((!cfg.matchers || cfg.matchers.length === 0) && !fallbackCode) {
+                fallbackCode = cfg.code;
+            }
+        }
+
+        if (!fallbackCode) {
+            fallbackCode = "NO_SPECIFIC_REASON";
+            if (!reasonMap[fallbackCode]) {
+                reasonMap[fallbackCode] = {
+                    key: "reason_no_specific_reason",
+                    source: "rejection_reason",
+                    code: fallbackCode,
+                    status_id: null,
+                    label: "Tanpa Alasan Spesifik",
+                    is_actionable: false,
+                    count: 0,
+                    percentage: 0,
+                    applications: [],
+                    _sort_order: 999
+                };
+                orderedReasonCodes.push(fallbackCode);
+            }
+        }
+
+        var statusMap = {};
+
+        var totalRejected = 0;
+        var activePipelineCount = 0;
+        var rejectedAndClosedCount = 0;
+
+        for (var i = 0; i < records.length; i++) {
+            var rec = records[i];
+            var st = rec.latest_status;
+            var hist = rec.status_history || [];
+
+            var hasRejectedHistory = (st === 0);
+            if (!hasRejectedHistory) {
+                for (var h = 0; h < hist.length; h++) {
+                    if (hist[h] === 0) {
+                        hasRejectedHistory = true;
+                        break;
+                    }
+                }
+            }
+
+            if (st === 0) {
+                totalRejected++;
+                rejectedAndClosedCount++;
+            } else if (closedNonRejectedStatuses[st]) {
+                rejectedAndClosedCount++;
+            } else if (activeStatuses[st]) {
+                activePipelineCount++;
+            }
+
+            var cleanRejNotes = [];
+            var rawRejNotes = Array.isArray(rec.rejection_notes) ? rec.rejection_notes : [];
+            for (var rn = 0; rn < rawRejNotes.length; rn++) {
+                if (rawRejNotes[rn]) {
+                    cleanRejNotes.push(rawRejNotes[rn]);
+                }
+            }
+
+            var combinedRejNotes = cleanRejNotes.join(" | ").trim();
+            var latestStatusNotesText = Array.isArray(rec.latest_status_notes)
+                ? rec.latest_status_notes.join(" | ").trim()
+                : "";
+            var effectiveNotes = combinedRejNotes || latestStatusNotesText;
+
+            var brief = {
+                id: rec.id,
+                job_identity: rec.job_identity,
+                company_name: rec.company_name,
+                position: rec.position,
+                latest_status: st,
+                latest_status_label: st === 0 ? "Rejected" : (statusLabels[st] || ("Status " + st)),
+                applied_at: rec.applied_at,
+                notes: effectiveNotes
+            };
+
+            if (hasRejectedHistory) {
+                var matchedCodes = this._classifyRejectionNotes(effectiveNotes, reasonConfigs, fallbackCode);
+
+                for (var m = 0; m < matchedCodes.length; m++) {
+                    var targetReason = reasonMap[matchedCodes[m]];
+                    if (!targetReason) continue;
+                    targetReason.count++;
+                    targetReason.applications.push(brief);
+                }
+            }
+
+            if (st !== 0) {
+                if (!statusMap[st]) {
+                    statusMap[st] = {
+                        key: "status_" + st,
+                        source: "status",
+                        code: null,
+                        status_id: st,
+                        label: statusLabels[st] || ("Status " + st),
+                        is_actionable: false,
+                        count: 0,
+                        percentage: 0,
+                        applications: [],
+                        _sort_order: st
+                    };
+                }
+                statusMap[st].count++;
+                statusMap[st].applications.push(brief);
+            }
+        }
+
+        var items = [];
+        var totalStatusCount = 0;
+        var totalReasonMentions = 0;
+
+        for (var rIdx = 0; rIdx < orderedReasonCodes.length; rIdx++) {
+            var rItem = reasonMap[orderedReasonCodes[rIdx]];
+            if (rItem && rItem.count > 0) {
+                totalReasonMentions += rItem.count;
+                items.push(rItem);
+            }
+        }
+
+        var statusKeys = Object.keys(statusMap);
+        for (var sIdx = 0; sIdx < statusKeys.length; sIdx++) {
+            var sItem = statusMap[statusKeys[sIdx]];
+            if (sItem.count > 0) {
+                totalStatusCount += sItem.count;
+                items.push(sItem);
+            }
+        }
+
+        for (var idx = 0; idx < items.length; idx++) {
+            var entry = items[idx];
+            var sliceDenominator = entry.source === "rejection_reason"
+                ? totalReasonMentions
+                : totalStatusCount;
+            entry.percentage = this._roundPct(entry.count, sliceDenominator);
+        }
+
+        items.sort(function (a, b) {
+            if (b.count !== a.count) return b.count - a.count;
+            if (a._sort_order !== b._sort_order) return a._sort_order - b._sort_order;
+            return String(a.label).localeCompare(String(b.label));
+        });
+
+        for (var cleanIdx = 0; cleanIdx < items.length; cleanIdx++) {
+            delete items[cleanIdx]._sort_order;
+        }
+
+        return {
+            total_applications: total,
+            total_rejected: totalRejected,
+            non_rejected_count: totalStatusCount,
+            total_reason_mentions: totalReasonMentions,
+            active_pipeline_count: activePipelineCount,
+            rejected_and_closed_count: rejectedAndClosedCount,
+            items: items
+        };
+    }
+
+    _getStatusLabel(status) {
+        var definitions = this._getApplicationStatusDefinitions();
+        for (var i = 0; i < definitions.length; i++) {
+            if (definitions[i].id === Number(status)) {
+                return definitions[i].label;
+            }
+        }
+        return "Unknown";
     }
 
     _roundPct(numerator, denominator) {
