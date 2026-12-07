@@ -11,7 +11,7 @@ class DashboardController extends Controller {
             portfolio_review: 0,
             shortlisted: 0,
             assessment: 0,
-            interview_hr: 14,
+            interview_hr: 0,
             interview_user: 0,
             offering: 0,
             hired: 0,
@@ -19,29 +19,36 @@ class DashboardController extends Controller {
             on_hold: 0
         };
 
-        // Ambil status dari aktivitas dengan ID terbesar pada setiap lamaran
-        var latestStatuses = {};
+        var appStatusHistory = {};
         for (var i = 0; i < activities.length; i++) {
             var activity = activities[i];
+            if (this._isCvActivity(activity)) continue;
+
             var appId = activity.job_application_id;
             var statusVal = activity.status;
             if (appId === null || appId === undefined || appId === "") continue;
             if (statusVal === null || statusVal === undefined || statusVal === "") continue;
 
             var key = String(appId).trim();
-            var actId = Number(activity.id) || 0;
-            if (!latestStatuses[key] || actId > latestStatuses[key].id) {
-                latestStatuses[key] = { id: actId, status: Number(statusVal) };
+            var statusNum = Number(statusVal);
+            if (isNaN(statusNum)) continue;
+
+            if (!appStatusHistory[key]) {
+                appStatusHistory[key] = {};
             }
+            appStatusHistory[key][statusNum] = true;
         }
 
         for (var a = 0; a < applications.length; a++) {
-            var latest = latestStatuses[String(applications[a].id).trim()];
-            if (!latest) continue;
+            var statuses = appStatusHistory[String(applications[a].id).trim()];
+            if (!statuses) continue;
 
-            var statusKey = DashboardController.STATUS_KEY_MAP[latest.status];
-            if (statusKey && Object.prototype.hasOwnProperty.call(applicationStatus, statusKey)) {
-                applicationStatus[statusKey]++;
+            var statusCodes = Object.keys(statuses);
+            for (var s = 0; s < statusCodes.length; s++) {
+                var statusKey = DashboardController.STATUS_KEY_MAP[Number(statusCodes[s])];
+                if (statusKey && Object.prototype.hasOwnProperty.call(applicationStatus, statusKey)) {
+                    applicationStatus[statusKey]++;
+                }
             }
         }
 
