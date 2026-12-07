@@ -154,7 +154,7 @@ class AnalyticsController extends Controller {
         var noResponseStatuses = { 1: true, 11: true, 12: true, 13: true };
 
         var respondedCount = 0;
-        var interviewPoolCount = 14;
+        var interviewPoolCount = 0;
         var interviewPassedCount = 0;
         var noResponseCount = 0;
         var noResponseBreakdown = {
@@ -235,20 +235,20 @@ class AnalyticsController extends Controller {
         var stageCounts = {
             applied: total,
             screening: 0,
-            interview: 14,
+            interview: 0,
             offering: 0,
             hired: 0
         };
 
         var rejectedByStage = {
             cv_screening: 0,
-            interview: 14,
+            interview: 0,
             offering: 0
         };
 
         var stalledByStage = {
             cv_screening: 0,
-            interview: 14
+            interview: 0
         };
 
         var explicitGhostedCount = 0;
