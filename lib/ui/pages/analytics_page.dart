@@ -49,9 +49,9 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                   _AnalyticsKpiGrid(
                     summary:
                         state.data.summary ?? const AnalyticsSummaryModel(),
-                    rejectionInsights:
-                        state.data.rejectionInsights ??
-                        const AnalyticsRejectionInsightsModel(),
+                    applicationsBreakdown:
+                        state.data.applicationsBreakdown ??
+                        const AnalyticsApplicationsBreakdownModel(),
                   ),
                   const SizedBox(height: 16),
                   _ApplicationFunnelCard(
@@ -59,16 +59,16 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                     summary:
                         state.data.summary ?? const AnalyticsSummaryModel(),
                     funnel: state.data.funnel ?? const AnalyticsFunnelModel(),
-                    rejectionInsights:
-                        state.data.rejectionInsights ??
-                        const AnalyticsRejectionInsightsModel(),
+                    applicationsBreakdown:
+                        state.data.applicationsBreakdown ??
+                        const AnalyticsApplicationsBreakdownModel(),
                   ),
                   const SizedBox(height: 16),
-                  _RejectionBreakdownCard(
+                  _ApplicationsBreakdownCard(
                     funnel: state.data.funnel ?? const AnalyticsFunnelModel(),
-                    insights:
-                        state.data.rejectionInsights ??
-                        const AnalyticsRejectionInsightsModel(),
+                    breakdown:
+                        state.data.applicationsBreakdown ??
+                        const AnalyticsApplicationsBreakdownModel(),
                   ),
                   const SizedBox(height: 16),
                   _ChannelEffectivenessCard(
@@ -206,11 +206,11 @@ class _ExpandableListToggle extends StatelessWidget {
 
 class _AnalyticsKpiGrid extends StatelessWidget {
   final AnalyticsSummaryModel summary;
-  final AnalyticsRejectionInsightsModel rejectionInsights;
+  final AnalyticsApplicationsBreakdownModel applicationsBreakdown;
 
   const _AnalyticsKpiGrid({
     required this.summary,
-    required this.rejectionInsights,
+    required this.applicationsBreakdown,
   });
 
   @override
@@ -220,7 +220,7 @@ class _AnalyticsKpiGrid extends StatelessWidget {
         summary.responseRate ?? const AnalyticsResponseRateModel();
     final interviewPassRate =
         summary.interviewPassRate ?? const AnalyticsInterviewPassRateModel();
-    final totalRejected = rejectionInsights.totalRejected ?? 0;
+    final totalRejected = applicationsBreakdown.totalRejected ?? 0;
 
     final responsePercent = responseRate.percentage ?? 0;
     final interviewPercent = interviewPassRate.percentage ?? 0;
@@ -361,13 +361,13 @@ class _ApplicationFunnelCard extends StatelessWidget {
   final int totalApplications;
   final AnalyticsSummaryModel summary;
   final AnalyticsFunnelModel funnel;
-  final AnalyticsRejectionInsightsModel rejectionInsights;
+  final AnalyticsApplicationsBreakdownModel applicationsBreakdown;
 
   const _ApplicationFunnelCard({
     required this.totalApplications,
     required this.summary,
     required this.funnel,
-    required this.rejectionInsights,
+    required this.applicationsBreakdown,
   });
 
   @override
@@ -399,13 +399,13 @@ class _ApplicationFunnelCard extends StatelessWidget {
             final isLast = index == stages.length - 1;
             final percentage = stage.percentageOfTotal ?? 0;
             final ratio = (percentage / 100).clamp(0.0, 1.0);
-            final isMaxDropOff =
-                (topStage.key != null &&
-                    topStage.key!.isNotEmpty &&
-                    topStage.key == stage.key) ||
-                (topStage.label != null &&
-                    topStage.label!.isNotEmpty &&
-                    topStage.label == stage.label);
+            final isMaxDropOff = false; // DISABLED MAX DROP-OFF
+            // (topStage.key != null &&
+            //     topStage.key!.isNotEmpty &&
+            //     topStage.key == stage.key) ||
+            // (topStage.label != null &&
+            //     topStage.label!.isNotEmpty &&
+            //     topStage.label == stage.label);
 
             final barColor = isLast && index > 0 ? kRedColor : kBlackColor;
 
@@ -428,7 +428,7 @@ class _ApplicationFunnelCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                          if (isMaxDropOff) ...[
+                          if (isMaxDropOff == true) ...[
                             const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -505,7 +505,7 @@ class _ApplicationFunnelCard extends StatelessWidget {
 
             return Padding(
               padding: EdgeInsets.only(bottom: isLast ? 0 : 14),
-              child: isMaxDropOff
+              child: isMaxDropOff == true
                   ? Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(10),
@@ -560,7 +560,7 @@ class _ApplicationFunnelCard extends StatelessWidget {
                     Expanded(
                       child: _InlineStatCell(
                         label: 'Reject:',
-                        value: '${rejectionInsights.totalRejected ?? 0}',
+                        value: '${applicationsBreakdown.totalRejected ?? 0}',
                         valueColor: kRedColor,
                       ),
                     ),
@@ -662,96 +662,195 @@ class _InlineStatCell extends StatelessWidget {
   }
 }
 
-class _RejectionBreakdownCard extends StatefulWidget {
+class _ApplicationsBreakdownCard extends StatefulWidget {
   final AnalyticsFunnelModel funnel;
-  final AnalyticsRejectionInsightsModel insights;
+  final AnalyticsApplicationsBreakdownModel breakdown;
 
-  const _RejectionBreakdownCard({required this.funnel, required this.insights});
+  const _ApplicationsBreakdownCard({
+    required this.funnel,
+    required this.breakdown,
+  });
 
   @override
-  State<_RejectionBreakdownCard> createState() =>
-      _RejectionBreakdownCardState();
+  State<_ApplicationsBreakdownCard> createState() =>
+      _ApplicationsBreakdownCardState();
 }
 
-class _RejectionBreakdownCardState extends State<_RejectionBreakdownCard> {
-  final Set<String> _expandedReasonCodes = <String>{};
+class _ApplicationsBreakdownCardState
+    extends State<_ApplicationsBreakdownCard> {
+  final Set<String> _expandedKeys = <String>{};
+  String _selectedSlice = 'all';
   bool _showAll = false;
 
-  void _toggleReason(String key) {
+  void _toggleItem(String itemKey) {
     setState(() {
-      if (_expandedReasonCodes.contains(key)) {
-        _expandedReasonCodes.remove(key);
+      if (_expandedKeys.contains(itemKey)) {
+        _expandedKeys.remove(itemKey);
       } else {
-        _expandedReasonCodes.add(key);
+        _expandedKeys.add(itemKey);
       }
+    });
+  }
+
+  void _switchSlice(String slice) {
+    if (_selectedSlice == slice) return;
+    setState(() {
+      _selectedSlice = slice;
+      _showAll = false;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final reasons =
-        widget.insights.reasons ?? const <AnalyticsRejectionReasonModel>[];
-    final visibleReasons = _showAll ? reasons : reasons.take(5).toList();
-    final hasMore = reasons.length > 5;
+    final allItems =
+        widget.breakdown.items ??
+        const <AnalyticsApplicationBreakdownItemModel>[];
+
+    final statusSliceTotal =
+        widget.breakdown.nonRejectedCount ??
+        allItems
+            .where((e) => (e.source ?? '').toLowerCase() != 'rejection_reason')
+            .fold<int>(0, (sum, e) => sum + (e.count ?? 0));
+
+    final reasonSliceTotal =
+        widget.breakdown.totalReasonMentions ??
+        allItems
+            .where((e) => (e.source ?? '').toLowerCase() == 'rejection_reason')
+            .fold<int>(0, (sum, e) => sum + (e.count ?? 0));
+
+    final filteredItems = allItems.where((item) {
+      final isReason = (item.source ?? '').toLowerCase() == 'rejection_reason';
+      if (_selectedSlice == 'status') return !isReason;
+      if (_selectedSlice == 'reason') return isReason;
+      return true;
+    }).toList();
+
+    final visibleItems = _showAll
+        ? filteredItems
+        : filteredItems.take(5).toList();
+    final hasMore = filteredItems.length > 5;
+
+    final totalApplications = widget.breakdown.totalApplications ?? 0;
+    final activePipelineCount = widget.breakdown.activePipelineCount ?? 0;
+    final totalRejected = widget.breakdown.totalRejected ?? 0;
+    final rejectedAndClosedCount = widget.breakdown.rejectedAndClosedCount ?? 0;
+
     final rejectedBreakdown =
         widget.funnel.dropOff?.rejectedBreakdown ??
         const AnalyticsRejectedBreakdownModel();
-
     final atScreening = rejectedBreakdown.cvScreening ?? 0;
     final postInterview =
         (rejectedBreakdown.interview ?? 0) + (rejectedBreakdown.offering ?? 0);
-    final stageTotal = atScreening + postInterview;
 
-    final atScreeningPct = stageTotal > 0
-        ? (atScreening / stageTotal) * 100
+    final activePct = totalApplications > 0
+        ? (activePipelineCount / totalApplications) * 100
         : 0.0;
-    final postInterviewPct = stageTotal > 0
-        ? (postInterview / stageTotal) * 100
+    final rejectedPct = totalApplications > 0
+        ? (totalRejected / totalApplications) * 100
         : 0.0;
+    final closedTotalPct = totalApplications > 0
+        ? (rejectedAndClosedCount / totalApplications) * 100
+        : 0.0;
+
+    final sliceCaption = _selectedSlice == 'status'
+        ? 'Percentage calculated within non-rejected statuses ($statusSliceTotal applications = 100%)'
+        : (_selectedSlice == 'reason'
+              ? 'Percentage calculated within rejection reason tags ($reasonSliceTotal mentions = 100%)'
+              : 'Each badge shows share within its own slice: STATUS ($statusSliceTotal) or REASON ($reasonSliceTotal)');
 
     return _SectionCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _SectionCardHeader(
-            title: 'Rejection Breakdown',
-            trailingLabel: '',
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Text(
+                  'Applications Breakdown',
+                  style: blackTextStyle.copyWith(
+                    fontSize: 14,
+                    fontWeight: extraBold,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _BreakdownSliceSwitch(
+                selectedSlice: _selectedSlice,
+                onChanged: _switchSlice,
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            sliceCaption,
+            style: textStyle.copyWith(
+              fontSize: 11,
+              fontWeight: regular,
+              color: kGreyColor,
+            ),
           ),
           const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
                 child: _StageSummaryChip(
-                  label: 'At Screening',
+                  label: 'Active Pipeline',
                   value:
-                      '$atScreening (${_formatCompactPercent(atScreeningPct)}%)',
+                      '$activePipelineCount (${_formatCompactPercent(activePct)}%)',
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _StageSummaryChip(
-                  label: 'Post-Interview',
+                  label: 'Rejected',
                   value:
-                      '$postInterview (${_formatCompactPercent(postInterviewPct)}%)',
+                      '$totalRejected (${_formatCompactPercent(rejectedPct)}%)',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _StageSummaryChip(
+                  label: 'Rejected & Closed',
+                  value:
+                      '$rejectedAndClosedCount (${_formatCompactPercent(closedTotalPct)}%)',
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _StageSummaryChip(
+                  label: 'Screen / Post-Int',
+                  value: '$atScreening / $postInterview',
                 ),
               ),
             ],
           ),
           const SizedBox(height: 16),
-          ...List.generate(visibleReasons.length, (index) {
-            final reason = visibleReasons[index];
-            final isLast = index == visibleReasons.length - 1;
-            final percentage = reason.percentage ?? 0;
+          ...List.generate(visibleItems.length, (index) {
+            final item = visibleItems[index];
+            final isLast = index == visibleItems.length - 1;
+            final isRejectionReason =
+                (item.source ?? '').toLowerCase() == 'rejection_reason';
+            final itemKey =
+                item.key ??
+                '${item.source ?? ''}_${item.code ?? item.statusId ?? index}';
+            final count = item.count ?? 0;
+            final denominator = isRejectionReason
+                ? reasonSliceTotal
+                : statusSliceTotal;
+            final percentage = denominator > 0
+                ? (count / denominator) * 100
+                : (item.percentage ?? 0.0);
             final ratio = (percentage / 100).clamp(0.0, 1.0);
-            final isPrimaryHighlight =
-                index == 0 || (reason.isActionable ?? false);
-            final isUncategorized =
-                (reason.code ?? '').toLowerCase() == 'uncategorized' ||
-                (reason.code ?? '').toLowerCase() == 'unknown';
-            final reasonKey = '${reason.code ?? ''}_$index';
-            final isExpanded = _expandedReasonCodes.contains(reasonKey);
+            final isNegativeHighlight = isRejectionReason && count > 0;
+            final isEmpty = count <= 0;
+            final isExpanded = _expandedKeys.contains(itemKey);
             final applications =
-                reason.applications ?? const <AnalyticsApplicationBriefModel>[];
+                item.applications ?? const <AnalyticsApplicationBriefModel>[];
 
             return Padding(
               padding: EdgeInsets.only(bottom: isLast ? 0 : 14),
@@ -760,24 +859,52 @@ class _RejectionBreakdownCardState extends State<_RejectionBreakdownCard> {
                 children: [
                   InkWell(
                     onTap: applications.isNotEmpty
-                        ? () => _toggleReason(reasonKey)
+                        ? () => _toggleItem(itemKey)
                         : null,
                     borderRadius: BorderRadius.circular(4),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 2),
                       child: Row(
                         children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isNegativeHighlight
+                                  ? kRedColor.withValues(alpha: 0.06)
+                                  : kGreyLightColor.withValues(alpha: 0.25),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(
+                                color: isNegativeHighlight
+                                    ? kRedColor.withValues(alpha: 0.35)
+                                    : kGreyLightColor,
+                                width: 1,
+                              ),
+                            ),
+                            child: Text(
+                              isRejectionReason ? 'REASON' : 'STATUS',
+                              style: textStyle.copyWith(
+                                fontSize: 8,
+                                fontWeight: extraBold,
+                                letterSpacing: 0.4,
+                                color: isNegativeHighlight
+                                    ? kRedColor
+                                    : kGreyColor,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 7),
                           Expanded(
                             child: Text(
-                              reason.label ?? '',
+                              item.label ?? '',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: textStyle.copyWith(
                                 fontSize: 12,
                                 fontWeight: semiBold,
-                                color: isUncategorized
-                                    ? kGreyColor
-                                    : kBlackColor,
+                                color: isEmpty ? kGreyColor : kBlackColor,
                               ),
                             ),
                           ),
@@ -786,14 +913,13 @@ class _RejectionBreakdownCardState extends State<_RejectionBreakdownCard> {
                             text: TextSpan(
                               children: [
                                 TextSpan(
-                                  text: '${reason.count ?? 0} ',
+                                  text: '$count ',
                                   style: textStyle.copyWith(
                                     fontSize: 11.5,
                                     fontWeight: extraBold,
-                                    color:
-                                        (index == 0 && (reason.count ?? 0) > 0)
+                                    color: isNegativeHighlight
                                         ? kRedColor
-                                        : kBlackColor,
+                                        : (isEmpty ? kGreyColor : kBlackColor),
                                   ),
                                 ),
                                 TextSpan(
@@ -824,9 +950,9 @@ class _RejectionBreakdownCardState extends State<_RejectionBreakdownCard> {
                       widthFactor: ratio,
                       child: Container(
                         decoration: BoxDecoration(
-                          color: (index == 0 && (reason.count ?? 0) > 0)
+                          color: isNegativeHighlight
                               ? kRedColor
-                              : (isPrimaryHighlight ? kBlackColor : kGreyColor),
+                              : (isEmpty ? kGreyColor : kBlackColor),
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -838,6 +964,15 @@ class _RejectionBreakdownCardState extends State<_RejectionBreakdownCard> {
                       spacing: 6,
                       runSpacing: 6,
                       children: applications.map((app) {
+                        final hasNonRejectedStatus =
+                            isRejectionReason &&
+                            app.latestStatus != null &&
+                            app.latestStatus != 0 &&
+                            (app.latestStatusLabel ?? '').isNotEmpty;
+                        final chipTitle = hasNonRejectedStatus
+                            ? '${app.companyName ?? ''} - ${app.position ?? ''} (${app.latestStatusLabel})'
+                            : '${app.companyName ?? ''} - ${app.position ?? ''}';
+
                         return InkWell(
                           onTap: () {
                             Get.to(
@@ -861,7 +996,7 @@ class _RejectionBreakdownCardState extends State<_RejectionBreakdownCard> {
                               ),
                             ),
                             child: Text(
-                              '${app.companyName ?? ''} - ${app.position ?? ''}',
+                              chipTitle,
                               style: blackTextStyle.copyWith(
                                 fontSize: 10,
                                 fontWeight: medium,
@@ -881,7 +1016,7 @@ class _RejectionBreakdownCardState extends State<_RejectionBreakdownCard> {
             Divider(height: 1, thickness: 1, color: kGreyLightColor),
             _ExpandableListToggle(
               isExpanded: _showAll,
-              collapsedLabel: 'Show all ${reasons.length} reasons',
+              collapsedLabel: 'Show all ${filteredItems.length} categories',
               expandedLabel: 'Show top 5',
               onTap: () {
                 setState(() {
@@ -890,6 +1025,48 @@ class _RejectionBreakdownCardState extends State<_RejectionBreakdownCard> {
               },
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _BreakdownSliceSwitch extends StatelessWidget {
+  final String selectedSlice;
+  final ValueChanged<String> onChanged;
+
+  const _BreakdownSliceSwitch({
+    required this.selectedSlice,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: kGreyLightColor.withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: kGreyLightColor, width: 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _LocationScopeButton(
+            label: 'ALL',
+            isSelected: selectedSlice == 'all',
+            onTap: () => onChanged('all'),
+          ),
+          _LocationScopeButton(
+            label: 'STATUS',
+            isSelected: selectedSlice == 'status',
+            onTap: () => onChanged('status'),
+          ),
+          _LocationScopeButton(
+            label: 'REASON',
+            isSelected: selectedSlice == 'reason',
+            onTap: () => onChanged('reason'),
+          ),
         ],
       ),
     );
@@ -915,14 +1092,18 @@ class _StageSummaryChip extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: textStyle.copyWith(
-                fontSize: 10.5,
-                fontWeight: medium,
-                color: kGreyColor,
+            child: Tooltip(
+              message: label,
+              triggerMode: TooltipTriggerMode.tap,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textStyle.copyWith(
+                  fontSize: 10.5,
+                  fontWeight: medium,
+                  color: kGreyColor,
+                ),
               ),
             ),
           ),
@@ -1028,7 +1209,9 @@ class _ChannelEffectivenessCardState extends State<_ChannelEffectivenessCard> {
                               style: textStyle.copyWith(
                                 fontSize: 11.5,
                                 fontWeight: extraBold,
-                                color: kGreyColor,
+                                color: isZeroEffectiveness
+                                    ? kGreyColor
+                                    : kBlackColor,
                               ),
                             ),
                             TextSpan(
@@ -1057,7 +1240,7 @@ class _ChannelEffectivenessCardState extends State<_ChannelEffectivenessCard> {
                       widthFactor: ratio,
                       child: Container(
                         decoration: BoxDecoration(
-                          color: kGreyColor,
+                          color: isZeroEffectiveness ? kGreyColor : kBlackColor,
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -2013,9 +2196,7 @@ class _TopReAppliedCompaniesCardState
   Widget build(BuildContext context) {
     final companies =
         widget.repeat.companies ?? const <AnalyticsRepeatCompanyModel>[];
-    final visibleCompanies = _showAll
-        ? companies
-        : companies.take(5).toList();
+    final visibleCompanies = _showAll ? companies : companies.take(5).toList();
     final hasMore = companies.length > 5;
 
     return _SectionCard(
