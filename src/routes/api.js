@@ -73,5 +73,13 @@ function registerRoutes() {
 
         Route.apiResource("job_application_activity_location", "JobApplicationActivityLocationController");
         Route.get("job_application_activity_location/detail", "JobApplicationActivityLocationController@detail");
+
+        Route.get("analytics", "AnalyticsController@index");
+
+        Route.apiResource("rejection_reason", "RejectionReasonController");
+        Route.post("rejection_reason/{id}/keywords", "RejectionReasonController@appendKeywords");
+        Route.match(["POST", "DELETE"], "rejection_reason/{id}/keywords/remove", "RejectionReasonController@removeKeywords");
+        Route.match(["POST", "PUT", "PATCH"], "rejection_reason/{id}/restore", "RejectionReasonController@restore");
+        Route.match(["POST", "DELETE"], "rejection_reason/{id}/force-delete", "RejectionReasonController@forceDelete");
     });
 }
