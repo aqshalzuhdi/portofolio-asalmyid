@@ -12,6 +12,10 @@ export const useJobApplicationStatus = () => {
         { id: 9, text: 'Hired (Diterima)', color: 'bg-success' }, // bg-success
         { id: 10, text: 'Withdrawn (Tidak melanjutkan)', color: 'bg-secondary' }, // bg-secondary
         { id: 11, text: 'On Hold (Ditunda)', color: 'bg-secondary' }, // bg-secondary
+        { id: 12, text: 'Ghosted / No Response (30D+)', color: 'bg-secondary' },
+        { id: 13, text: 'Talent Pool', color: 'bg-info' },
+        { id: 14, text: 'Re-Opened (Diproses Ulang)', color: 'bg-primary' },
+        { id: 15, text: 'Position Closed (Posisi Ditutup)', color: 'bg-secondary' },
     ];
 
     const jobApplicationStatusToHtml = (id) => {
