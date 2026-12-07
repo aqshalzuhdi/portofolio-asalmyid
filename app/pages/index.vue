@@ -139,7 +139,7 @@ const initLatestActivitiesTable = async () => {
 			data: function (d) {
 				const currentOrder = d.order?.[0];
 
-				let sort = '-id';
+				let sort = '-activity_date';
 
 				if (currentOrder) {
 					const orderedColumn = d.columns[currentOrder.column];
