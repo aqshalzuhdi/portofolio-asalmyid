@@ -10,3 +10,4 @@ part 'api_service.dart';
 part 'auth_service.dart';
 part 'dashboard_service.dart';
 part 'job_application_service.dart';
+part 'analytics_service.dart';
