@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/route_manager.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/cubit/analytics_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/auth_login_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/dashboard_latest_activity_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/dashboard_overview_cubit.dart';
