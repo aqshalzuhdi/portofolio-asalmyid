@@ -45,7 +45,11 @@ class Utils {
     return double.tryParse(value.toString());
   }
 
-  static DateTime? parseDateTimeSafe(dynamic value) {
+  static DateTime? parseDateTimeSafe(dynamic value, {DateTime? referenceDate}) {
+    if (value is DateTime) {
+      return value.isUtc ? value.toLocal() : value;
+    }
+
     final raw = toStringSafe(value)?.trim();
     if (raw == null || raw.isEmpty) return null;
 
@@ -54,18 +58,77 @@ class Utils {
       return isoParsed.isUtc ? isoParsed.toLocal() : isoParsed;
     }
 
-    const patterns = [
-      'dd/MM/yyyy HH:mm:ss',
-      'dd/MM/yyyy HH:mm',
-      'dd/MM/yyyy',
+    const usPatterns = [
       'MM/dd/yyyy HH:mm:ss',
       'MM/dd/yyyy HH:mm',
       'MM/dd/yyyy',
-      'yyyy-MM-dd HH:mm:ss',
-      'yyyy-MM-dd HH:mm',
+      'M/d/yyyy H:mm:ss',
+      'M/d/yyyy H:mm',
+      'M/d/yyyy',
     ];
 
-    for (final pattern in patterns) {
+    const idPatterns = [
+      'dd/MM/yyyy HH:mm:ss',
+      'dd/MM/yyyy HH:mm',
+      'dd/MM/yyyy',
+      'd/M/yyyy H:mm:ss',
+      'd/M/yyyy H:mm',
+      'd/M/yyyy',
+    ];
+
+    const textMonthPatterns = [
+      'd-MMM-yyyy H:mm:ss',
+      'd-MMM-yyyy H:mm',
+      'd-MMM-yyyy',
+      'dd-MMM-yyyy HH:mm:ss',
+      'dd-MMM-yyyy HH:mm',
+      'dd-MMM-yyyy',
+    ];
+
+    const sqlPatterns = [
+      'yyyy-MM-dd HH:mm:ss',
+      'yyyy-MM-dd HH:mm',
+      'yyyy-MM-dd',
+    ];
+
+    DateTime? parsedUs;
+    for (final pattern in usPatterns) {
+      try {
+        parsedUs = DateFormat(pattern).parseStrict(raw);
+        break;
+      } catch (_) {}
+    }
+
+    DateTime? parsedId;
+    for (final pattern in idPatterns) {
+      try {
+        parsedId = DateFormat(pattern).parseStrict(raw);
+        break;
+      } catch (_) {}
+    }
+
+    if (parsedUs != null && parsedId != null) {
+      if (referenceDate != null) {
+        final localRef = referenceDate.isUtc
+            ? referenceDate.toLocal()
+            : referenceDate;
+        final diffUs = parsedUs.difference(localRef).abs();
+        final diffId = parsedId.difference(localRef).abs();
+        return diffUs <= diffId ? parsedUs : parsedId;
+      }
+      return parsedUs;
+    }
+
+    if (parsedUs != null) return parsedUs;
+    if (parsedId != null) return parsedId;
+
+    for (final pattern in textMonthPatterns) {
+      try {
+        return DateFormat(pattern, 'en_US').parseStrict(raw);
+      } catch (_) {}
+    }
+
+    for (final pattern in sqlPatterns) {
       try {
         return DateFormat(pattern).parseStrict(raw);
       } catch (_) {}
@@ -74,20 +137,59 @@ class Utils {
     return null;
   }
 
+  static DateTime? parseInputDateTime(dynamic value) {
+    if (value is DateTime) {
+      return value.isUtc ? value.toLocal() : value;
+    }
+
+    final raw = toStringSafe(value)?.trim();
+    if (raw == null || raw.isEmpty) return null;
+
+    const inputPatterns = [
+      'dd/MM/yyyy HH:mm:ss',
+      'dd/MM/yyyy HH:mm',
+      'dd/MM/yyyy',
+      'd/M/yyyy H:mm:ss',
+      'd/M/yyyy H:mm',
+      'd/M/yyyy',
+    ];
+
+    for (final pattern in inputPatterns) {
+      try {
+        return DateFormat(pattern).parseStrict(raw);
+      } catch (_) {}
+    }
+
+    return parseDateTimeSafe(raw);
+  }
+
   static String formatInputDateTime(DateTime value) {
-    return DateFormat('dd/MM/yyyy HH:mm').format(value);
+    final localValue = value.isUtc ? value.toLocal() : value;
+    return DateFormat('dd/MM/yyyy HH:mm').format(localValue);
+  }
+
+  static String formatInitialInputDateTime(
+    dynamic value, {
+    DateTime? referenceDate,
+  }) {
+    final parsed = parseDateTimeSafe(value, referenceDate: referenceDate);
+    return formatInputDateTime(parsed ?? DateTime.now());
   }
 
   static String normalizeApiDateTime(dynamic value) {
-    final parsed = parseDateTimeSafe(value);
+    final parsed = parseInputDateTime(value);
     if (parsed != null) {
-      return formatInputDateTime(parsed);
+      return parsed.toUtc().toIso8601String();
     }
     return toStringSafe(value)?.trim() ?? '';
   }
 
-  static String formatDateTime(dynamic value, {bool withDay = false}) {
-    final parsed = parseDateTimeSafe(value);
+  static String formatDateTime(
+    dynamic value, {
+    bool withDay = false,
+    DateTime? referenceDate,
+  }) {
+    final parsed = parseDateTimeSafe(value, referenceDate: referenceDate);
     if (parsed == null) return '-';
 
     final day = withDay ? 'EEE, ' : '';
