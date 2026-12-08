@@ -3,10 +3,7 @@ part of 'page.dart';
 String _generateJobIdentity() {
   const chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   final random = Random.secure();
-  return List.generate(
-    4,
-    (_) => chars[random.nextInt(chars.length)],
-  ).join();
+  return List.generate(4, (_) => chars[random.nextInt(chars.length)]).join();
 }
 
 class JobApplicationFormPage extends StatefulWidget {
@@ -82,6 +79,7 @@ class _JobApplicationFormPageState extends State<JobApplicationFormPage> {
   bool get _isEdit => widget.jobApplication?.id != null;
 
   @override
+  @override
   void initState() {
     super.initState();
     final item = widget.jobApplication;
@@ -95,7 +93,10 @@ class _JobApplicationFormPageState extends State<JobApplicationFormPage> {
         : _generateJobIdentity();
 
     final initialAppliedAt = _isEdit
-        ? Utils.normalizeApiDateTime(item?.appliedAt)
+        ? Utils.formatInitialInputDateTime(
+            item?.appliedAt,
+            referenceDate: Utils.parseDateTimeSafe(item?.createdAt),
+          )
         : Utils.formatInputDateTime(DateTime.now());
 
     _positionController = TextEditingController(text: item?.position ?? '');
@@ -176,7 +177,7 @@ class _JobApplicationFormPageState extends State<JobApplicationFormPage> {
   Future<void> _pickAppliedAt() async {
     FocusScope.of(context).unfocus();
     final initial =
-        Utils.parseDateTimeSafe(_appliedAtController.text) ?? DateTime.now();
+        Utils.parseInputDateTime(_appliedAtController.text) ?? DateTime.now();
 
     final pickedDate = await showDatePicker(
       context: context,
@@ -377,11 +378,7 @@ class _JobApplicationFormPageState extends State<JobApplicationFormPage> {
                               ),
                             ),
                             trailing: _selectedCompanyId == null
-                                ? Icon(
-                                    Icons.check,
-                                    size: 18,
-                                    color: kDarkColor,
-                                  )
+                                ? Icon(Icons.check, size: 18, color: kDarkColor)
                                 : null,
                             onTap: () {
                               setState(() {
@@ -488,8 +485,9 @@ class _JobApplicationFormPageState extends State<JobApplicationFormPage> {
                                         (company.address ?? '')
                                             .trim()
                                             .isNotEmpty) {
-                                      _locationController.text =
-                                          company.address!.trim();
+                                      _locationController.text = company
+                                          .address!
+                                          .trim();
                                     }
                                   });
                                   Navigator.pop(sheetContext);
@@ -891,7 +889,10 @@ class _JobApplicationFormPageState extends State<JobApplicationFormPage> {
                         },
                       ),
                       const SizedBox(height: 14),
-                      _buildFieldLabel('Submission Channel', requiredField: true),
+                      _buildFieldLabel(
+                        'Submission Channel',
+                        requiredField: true,
+                      ),
                       const SizedBox(height: 6),
                       _buildTextFormField(
                         controller: _applyInController,
@@ -927,7 +928,7 @@ class _JobApplicationFormPageState extends State<JobApplicationFormPage> {
                           if (val == null || val.trim().isEmpty) {
                             return 'Applied date and time is required';
                           }
-                          if (Utils.parseDateTimeSafe(val) == null) {
+                          if (Utils.parseInputDateTime(val) == null) {
                             return 'Invalid format (dd/MM/yyyy HH:mm)';
                           }
                           return null;
@@ -978,10 +979,7 @@ class _JobApplicationFormPageState extends State<JobApplicationFormPage> {
                           ),
                           errorBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide(
-                              color: kRedColor,
-                              width: 1,
-                            ),
+                            borderSide: BorderSide(color: kRedColor, width: 1),
                           ),
                           focusedErrorBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
@@ -1019,9 +1017,7 @@ class _JobApplicationFormPageState extends State<JobApplicationFormPage> {
                                     : kSurfaceMutedColor,
                                 borderRadius: BorderRadius.circular(6),
                                 border: Border.all(
-                                  color: isSelected
-                                      ? kDarkColor
-                                      : kBorderColor,
+                                  color: isSelected ? kDarkColor : kBorderColor,
                                   width: 1,
                                 ),
                               ),
@@ -1030,9 +1026,7 @@ class _JobApplicationFormPageState extends State<JobApplicationFormPage> {
                                 style: textStyle.copyWith(
                                   fontSize: 11,
                                   fontWeight: semiBold,
-                                  color: isSelected
-                                      ? kWhiteColor
-                                      : kBlackColor,
+                                  color: isSelected ? kWhiteColor : kBlackColor,
                                 ),
                               ),
                             ),
@@ -1091,16 +1085,12 @@ class _JobApplicationFormPageState extends State<JobApplicationFormPage> {
       spacing: 6,
       runSpacing: 6,
       children: options.map((option) {
-        final isSelected =
-            selectedValue.toLowerCase() == option.toLowerCase();
+        final isSelected = selectedValue.toLowerCase() == option.toLowerCase();
         return InkWell(
           borderRadius: BorderRadius.circular(6),
           onTap: () => onSelect(option),
           child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: 6,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: isSelected ? kDarkColor : kSurfaceMutedColor,
               borderRadius: BorderRadius.circular(6),
