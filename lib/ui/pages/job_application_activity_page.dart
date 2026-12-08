@@ -577,12 +577,15 @@ class _JobApplicationActivityPageState
     _isPreparing = true;
     final generation = ++_prepareGeneration;
 
+    final rawPayload = _extractRawPayload(data);
+    final totalWorkload =
+        (data.jobApplicationActivities?.length ?? 0) +
+        (data.jobApplicationSections?.length ?? 0);
+
     try {
-      final rawPayload = _extractRawPayload(data);
-      final prepared = await compute(
-        _prepareActivityPageDataWorker,
-        rawPayload,
-      );
+      final prepared = totalWorkload >= 25
+          ? await compute(_prepareActivityPageDataWorker, rawPayload)
+          : _prepareActivityPageDataWorker(rawPayload);
 
       if (!mounted || generation != _prepareGeneration) return;
 
@@ -602,7 +605,7 @@ class _JobApplicationActivityPageState
       }
     } catch (_) {
       if (!mounted || generation != _prepareGeneration) return;
-      final fallback = _prepareActivityPageDataWorker(_extractRawPayload(data));
+      final fallback = _prepareActivityPageDataWorker(rawPayload);
       final totalActivities = fallback.activities.length;
       setState(() {
         _isPreparing = false;
@@ -764,6 +767,8 @@ class _JobApplicationActivityPageState
     );
 
     if (saved == true && mounted) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
       await context.read<JobApplicationFindCubit>().reloadCurrent();
     }
   }
@@ -3613,7 +3618,7 @@ class _ActivityFormSheetState extends State<_ActivityFormSheet> {
     if (_isSubmitting) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    FocusScope.of(context).unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _isSubmitting = true);
 
     final existingType = (widget.activity?.activityType ?? '').trim();
@@ -3633,24 +3638,30 @@ class _ActivityFormSheetState extends State<_ActivityFormSheet> {
       userAgent: widget.activity?.userAgent,
     );
 
-    final cubit = context.read<JobApplicationFindCubit>();
-    final res = _isEdit
-        ? await cubit.updateActivity(widget.activity!.id!, payload)
-        : await cubit.createActivity(payload);
+    try {
+      final cubit = context.read<JobApplicationFindCubit>();
+      final res = _isEdit
+          ? await cubit.updateActivity(widget.activity!.id!, payload)
+          : await cubit.createActivity(payload);
 
-    if (!mounted) return;
-    setState(() => _isSubmitting = false);
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
 
-    if (res.status == true) {
-      Navigator.pop(context, true);
-      widget.onFeedback(
-        res.message ?? (_isEdit ? 'Activity updated.' : 'Activity added.'),
-      );
-    } else {
-      widget.onFeedback(
-        res.message ?? 'Failed to save activity.',
-        isError: true,
-      );
+      if (res.status == true) {
+        final message =
+            res.message ?? (_isEdit ? 'Activity updated.' : 'Activity added.');
+        await Navigator.maybePop(context, true);
+        widget.onFeedback(message);
+      } else {
+        widget.onFeedback(
+          res.message ?? 'Failed to save activity.',
+          isError: true,
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      widget.onFeedback('Failed to save activity: $e', isError: true);
     }
   }
 
