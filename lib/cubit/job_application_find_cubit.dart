@@ -9,14 +9,24 @@ part 'job_application_find_state.dart';
 class JobApplicationFindCubit extends Cubit<JobApplicationFindState> {
   JobApplicationFindCubit() : super(JobApplicationFindInitial());
 
-  Future<void> fetch({String? id}) async {
+  String _currentId = '';
+  int _requestId = 0;
+
+  Future<void> fetch({String? id, bool silent = false}) async {
+    final targetId = Utils.toStringSafe(id)?.trim() ?? _currentId;
+    if (targetId.isEmpty) return;
+
+    _currentId = targetId;
+    final requestId = ++_requestId;
+
     try {
-      emit(JobApplicationFindInitial());
+      if (!silent) {
+        emit(JobApplicationFindInitial());
+      }
 
-      ApiReturnValueModel<JobApplicationModel> result =
-          await JobApplicationService().find(id: Utils.toStringSafe(id) ?? '');
+      final result = await JobApplicationService().find(id: targetId);
 
-      if (isClosed) return;
+      if (isClosed || requestId != _requestId) return;
 
       if (result.data != null) {
         emit(JobApplicationFindSuccess(result.data!));
@@ -24,6 +34,7 @@ class JobApplicationFindCubit extends Cubit<JobApplicationFindState> {
         emit(JobApplicationFindFailed(result.message!, result.exception!));
       }
     } catch (e, stackTrace) {
+      if (isClosed || requestId != _requestId) return;
       emit(
         JobApplicationFindFailed(e.toString(), <String, dynamic>{
           'status': true,
@@ -37,8 +48,149 @@ class JobApplicationFindCubit extends Cubit<JobApplicationFindState> {
           },
         }),
       );
-      
+
       Utils.log('JobApplicationFindCubit catch: $e');
     }
+  }
+
+  Future<void> reloadCurrent() async {
+    if (_currentId.isNotEmpty) {
+      await fetch(id: _currentId, silent: true);
+    }
+  }
+
+  Future<ApiReturnValueModel<JobApplicationActivityModel>> createActivity(
+    JobApplicationActivityModel payload,
+  ) async {
+    final result = await JobApplicationActivityService().create(payload);
+    if (result.status == true && !isClosed) {
+      await reloadCurrent();
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<JobApplicationActivityModel>> updateActivity(
+    int id,
+    JobApplicationActivityModel payload,
+  ) async {
+    final result = await JobApplicationActivityService().update(id, payload);
+    if (result.status == true && !isClosed) {
+      await reloadCurrent();
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<bool>> deleteActivity(int id) async {
+    final result = await JobApplicationActivityService().delete(id);
+    if (result.status == true && !isClosed) {
+      await reloadCurrent();
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<bool>> restoreActivity(int id) async {
+    final result = await JobApplicationActivityService().restore(id);
+    if (result.status == true && !isClosed) {
+      await reloadCurrent();
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<bool>> forceDeleteActivity(int id) async {
+    final result = await JobApplicationActivityService().forceDelete(id);
+    if (result.status == true && !isClosed) {
+      await reloadCurrent();
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<JobApplicationSectionModel>> createSection(
+    JobApplicationSectionModel payload,
+  ) async {
+    final result = await JobApplicationSectionService().create(payload);
+    if (result.status == true && !isClosed) {
+      await reloadCurrent();
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<JobApplicationSectionModel>> updateSection(
+    int id,
+    JobApplicationSectionModel payload,
+  ) async {
+    final result = await JobApplicationSectionService().update(id, payload);
+    if (result.status == true && !isClosed) {
+      await reloadCurrent();
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<bool>> deleteSection(int id) async {
+    final result = await JobApplicationSectionService().delete(id);
+    if (result.status == true && !isClosed) {
+      await reloadCurrent();
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<bool>> restoreSection(int id) async {
+    final result = await JobApplicationSectionService().restore(id);
+    if (result.status == true && !isClosed) {
+      await reloadCurrent();
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<bool>> forceDeleteSection(int id) async {
+    final result = await JobApplicationSectionService().forceDelete(id);
+    if (result.status == true && !isClosed) {
+      await reloadCurrent();
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<JobApplicationSectionItemModel>> createSectionItem(
+    JobApplicationSectionItemModel payload,
+  ) async {
+    final result = await JobApplicationSectionItemService().create(payload);
+    if (result.status == true && !isClosed) {
+      await reloadCurrent();
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<JobApplicationSectionItemModel>> updateSectionItem(
+    int id,
+    JobApplicationSectionItemModel payload,
+  ) async {
+    final result = await JobApplicationSectionItemService().update(id, payload);
+    if (result.status == true && !isClosed) {
+      await reloadCurrent();
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<bool>> deleteSectionItem(int id) async {
+    final result = await JobApplicationSectionItemService().delete(id);
+    if (result.status == true && !isClosed) {
+      await reloadCurrent();
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<bool>> restoreSectionItem(int id) async {
+    final result = await JobApplicationSectionItemService().restore(id);
+    if (result.status == true && !isClosed) {
+      await reloadCurrent();
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<bool>> forceDeleteSectionItem(int id) async {
+    final result = await JobApplicationSectionItemService().forceDelete(id);
+    if (result.status == true && !isClosed) {
+      await reloadCurrent();
+    }
+    return result;
   }
 }

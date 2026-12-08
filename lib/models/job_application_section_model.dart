@@ -1,19 +1,5 @@
 part of 'model.dart';
 
-// "job_application_sections": [
-//   {
-//     "id": 49,
-//     "job_application_id": 130,
-//     "section_type": "HEADING",
-//     "title": "Job Description",
-//     "display_order": 1,
-//     "visibility": 1,
-//     "created_at": "2026-11-20T06:04:51.500Z",
-//     "updated_at": "2026-11-20T06:04:51.500Z",
-//     "job_application_section_items": []
-//   },
-// ]
-
 class JobApplicationSectionModel extends Equatable {
   final int? id;
   final int? jobApplicationId;
@@ -23,6 +9,7 @@ class JobApplicationSectionModel extends Equatable {
   final int? visibility;
   final String? createdAt;
   final String? updatedAt;
+  final String? deletedAt;
   final List<JobApplicationSectionItemModel>? jobApplicationSectionItems;
 
   const JobApplicationSectionModel({
@@ -34,8 +21,13 @@ class JobApplicationSectionModel extends Equatable {
     this.visibility,
     this.createdAt,
     this.updatedAt,
+    this.deletedAt,
     this.jobApplicationSectionItems,
   });
+
+  bool get isVisible => (visibility ?? 1) == 1;
+
+  bool get isTrashed => deletedAt != null && deletedAt!.trim().isNotEmpty;
 
   factory JobApplicationSectionModel.fromJson(Map<String, dynamic> data) =>
       JobApplicationSectionModel(
@@ -47,15 +39,28 @@ class JobApplicationSectionModel extends Equatable {
         visibility: Utils.toIntSafe(data['visibility']),
         createdAt: Utils.toStringSafe(data['created_at']),
         updatedAt: Utils.toStringSafe(data['updated_at']),
+        deletedAt: Utils.toStringSafe(data['deleted_at']),
         jobApplicationSectionItems:
-            (data['job_application_section_items'] != null)
+            (data['job_application_section_items'] is Iterable)
             ? List<JobApplicationSectionItemModel>.from(
-                data['job_application_section_items'].map(
-                  (e) => JobApplicationSectionItemModel.fromJson(e),
+                (data['job_application_section_items'] as Iterable).map(
+                  (e) => JobApplicationSectionItemModel.fromJson(
+                    Map<String, dynamic>.from(e),
+                  ),
                 ),
-              ).toList()
+              )
             : null,
       );
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'job_application_id': jobApplicationId,
+      'section_type': (sectionType ?? 'TEXT').trim().toUpperCase(),
+      'title': (title ?? '').trim(),
+      'visibility': visibility ?? 1,
+      'display_order': displayOrder ?? 1,
+    };
+  }
 
   JobApplicationSectionModel copyWith({
     int? id,
@@ -66,6 +71,7 @@ class JobApplicationSectionModel extends Equatable {
     int? visibility,
     String? createdAt,
     String? updatedAt,
+    String? deletedAt,
     List<JobApplicationSectionItemModel>? jobApplicationSectionItems,
   }) {
     return JobApplicationSectionModel(
@@ -77,6 +83,7 @@ class JobApplicationSectionModel extends Equatable {
       visibility: visibility ?? this.visibility,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
       jobApplicationSectionItems:
           jobApplicationSectionItems ?? this.jobApplicationSectionItems,
     );
@@ -92,6 +99,7 @@ class JobApplicationSectionModel extends Equatable {
     visibility,
     createdAt,
     updatedAt,
+    deletedAt,
     jobApplicationSectionItems,
   ];
 }

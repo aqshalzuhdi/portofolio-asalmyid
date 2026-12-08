@@ -1,100 +1,824 @@
 part of 'service.dart';
 
 class JobApplicationService {
-  String action = '/job-application';
+  final String action = '/job-application';
 
   Future<ApiReturnValueModel<List<JobApplicationModel>>> list({
     String page = '1',
     String perPage = '6',
     String? search,
+    bool onlyTrashed = false,
   }) async {
-    var result = await ApiService().exec(
+    final result = await ApiService().exec(
       action,
       HttpMethod.GET,
       queryParameter: {
         'session': await Session.getSession(),
         'page': page,
         'per_page': perPage,
-        'search': search,
+        'sort': '-id',
+        if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+        if (onlyTrashed) 'only_trashed': 'true',
       },
     );
 
-    if (result['status'] && result['data'] != []) {
-      List<JobApplicationModel> data = (result['data'] as Iterable)
-          .map((e) => JobApplicationModel.fromJson(e))
+    if (result['status'] == true && result['data'] is Iterable) {
+      final data = (result['data'] as Iterable)
+          .map((e) => JobApplicationModel.fromJson(Map<String, dynamic>.from(e)))
           .toList();
 
-      if (data.isEmpty) {
-        final notFound = ApiService.buildErrorResponse(
-          type: 'HttpException',
-          title: '404 Data Not Found',
-          subTitle: 'No job applications found',
-          message: (search != null && search.isNotEmpty)
-              ? 'No job applications matched "$search".'
-              : 'Job application data is currently empty.',
-          endpoint: action,
-          statusCode: 404,
-          osError: 'Empty dataset returned from $action',
-        );
-
-        return ApiReturnValueModel(
-          message: notFound['message'],
-          exception: notFound['exception'],
-        );
-      }
-
       return ApiReturnValueModel(
-        status: result['status'],
+        status: true,
         data: data,
-        recordsTotal: result['recordsTotal'] ?? 0,
-        recordsFiltered: result['recordsFiltered'] ?? 0,
-        meta: ApiReturnValuePaginateModel.fromJson(result['meta']),
-      );
-    } else {
-      return ApiReturnValueModel(
-        message: result['message'] ?? 'Internal server error',
-        exception: result['exception'] ?? {'status': false},
+        recordsTotal: Utils.toIntSafe(result['recordsTotal']) ?? data.length,
+        recordsFiltered:
+            Utils.toIntSafe(result['recordsFiltered']) ?? data.length,
+        meta: result['meta'] is Map<String, dynamic>
+            ? ApiReturnValuePaginateModel.fromJson(result['meta'])
+            : null,
       );
     }
+
+    return ApiReturnValueModel(
+      message: result['message'] ?? 'Internal server error',
+      exception: result['exception'] ?? {'status': false},
+    );
   }
 
   Future<ApiReturnValueModel<JobApplicationModel>> find({
-    String id = '',
+    required String id,
+    bool onlyTrashed = false,
   }) async {
-    var result = await ApiService().exec(
-      action + ("/") + id,
+    final result = await ApiService().exec(
+      '$action/$id',
       HttpMethod.GET,
-      queryParameter: {'session': await Session.getSession()},
+      queryParameter: {
+        'session': await Session.getSession(),
+        if (onlyTrashed) 'only_trashed': 'true',
+      },
     );
 
-    Utils.log(result);
+    if (result['status'] == true && result['data'] is Map) {
+      final data = JobApplicationModel.fromJson(
+        Map<String, dynamic>.from(result['data']),
+      );
+      return ApiReturnValueModel(status: true, data: data);
+    }
 
-    if (result['status']) {
-      JobApplicationModel data = JobApplicationModel.fromJson(result['data']);
+    if (result['status'] == true && result['data'] == null) {
+      final notFound = ApiService.buildErrorResponse(
+        type: 'HttpException',
+        title: '404 Data Not Found',
+        subTitle: 'No job application detail found',
+        message: 'Job application detail data is currently empty.',
+        endpoint: '$action/$id',
+        statusCode: 404,
+        osError: 'Empty dataset returned from $action/$id',
+      );
 
-      if (result['data'] == null) {
-        final notFound = ApiService.buildErrorResponse(
-          type: 'HttpException',
-          title: '404 Data Not Found',
-          subTitle: 'No job application detail found',
-          message: 'Job application detail data is currently empty.',
-          endpoint: action,
-          statusCode: 404,
-          osError: 'Empty dataset returned from $action',
-        );
-
-        return ApiReturnValueModel(
-          message: notFound['message'],
-          exception: notFound['exception'],
-        );
-      }
-
-      return ApiReturnValueModel(status: result['status'], data: data);
-    } else {
       return ApiReturnValueModel(
-        message: result['message'] ?? 'Internal server error',
-        exception: result['exception'] ?? {'status': false},
+        message: notFound['message'],
+        exception: notFound['exception'],
       );
     }
+
+    return ApiReturnValueModel(
+      message: result['message'] ?? 'Internal server error',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<JobApplicationModel>> create(
+    JobApplicationModel payload,
+  ) async {
+    final result = await ApiService().exec(
+      action,
+      HttpMethod.POST,
+      param: {
+        'action': 'create',
+        'session': await Session.getSession(),
+        'data': payload.toJson(isCreate: true),
+      },
+    );
+
+    if (result['status'] == true) {
+      final item = result['data'] is Map
+          ? JobApplicationModel.fromJson(
+              Map<String, dynamic>.from(result['data']),
+            )
+          : null;
+      return ApiReturnValueModel(
+        status: true,
+        data: item,
+        message: result['message'] ?? 'Job application created.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      message: result['message'] ?? 'Failed to create job application.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<JobApplicationModel>> update(
+    int id,
+    JobApplicationModel payload,
+  ) async {
+    final result = await ApiService().exec(
+      '$action/$id',
+      HttpMethod.POST,
+      param: {
+        'action': 'update',
+        'session': await Session.getSession(),
+        'data': payload.toJson(isCreate: false),
+      },
+    );
+
+    if (result['status'] == true) {
+      final item = result['data'] is Map
+          ? JobApplicationModel.fromJson(
+              Map<String, dynamic>.from(result['data']),
+            )
+          : null;
+      return ApiReturnValueModel(
+        status: true,
+        data: item,
+        message: result['message'] ?? 'Job application updated.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      message: result['message'] ?? 'Failed to update job application.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<bool>> delete(int id) async {
+    final result = await ApiService().exec(
+      '$action/$id',
+      HttpMethod.POST,
+      param: {
+        'action': 'delete',
+        'session': await Session.getSession(),
+      },
+    );
+
+    if (result['status'] == true) {
+      return ApiReturnValueModel(
+        status: true,
+        data: true,
+        message: result['message'] ?? 'Job application moved to trash.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      data: false,
+      message: result['message'] ?? 'Failed to delete job application.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<bool>> restore(int id) async {
+    final result = await ApiService().exec(
+      '$action/$id/restore',
+      HttpMethod.POST,
+      param: {
+        'session': await Session.getSession(),
+      },
+    );
+
+    if (result['status'] == true) {
+      return ApiReturnValueModel(
+        status: true,
+        data: true,
+        message: result['message'] ?? 'Job application restored.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      data: false,
+      message: result['message'] ?? 'Failed to restore job application.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<bool>> forceDelete(int id) async {
+    final result = await ApiService().exec(
+      '$action/$id/force-delete',
+      HttpMethod.POST,
+      param: {
+        'session': await Session.getSession(),
+      },
+    );
+
+    if (result['status'] == true) {
+      return ApiReturnValueModel(
+        status: true,
+        data: true,
+        message: result['message'] ?? 'Job application permanently deleted.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      data: false,
+      message:
+          result['message'] ?? 'Failed to permanently delete job application.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+}
+
+class JobApplicationActivityService {
+  final String action = '/job-application/activity';
+
+  Future<ApiReturnValueModel<List<JobApplicationActivityModel>>> list({
+    String page = '1',
+    String perPage = '50',
+    int? jobApplicationId,
+    String? search,
+    bool onlyTrashed = false,
+  }) async {
+    final result = await ApiService().exec(
+      action,
+      HttpMethod.GET,
+      queryParameter: {
+        'session': await Session.getSession(),
+        'page': page,
+        'per_page': perPage,
+        'sort': '-id',
+        if (jobApplicationId != null)
+          'filter[job_application_id]': jobApplicationId.toString(),
+        if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+        if (onlyTrashed) 'only_trashed': 'true',
+      },
+    );
+
+    if (result['status'] == true && result['data'] is Iterable) {
+      final data = (result['data'] as Iterable)
+          .map(
+            (e) => JobApplicationActivityModel.fromJson(
+              Map<String, dynamic>.from(e),
+            ),
+          )
+          .toList();
+
+      return ApiReturnValueModel(
+        status: true,
+        data: data,
+        recordsTotal: Utils.toIntSafe(result['recordsTotal']) ?? data.length,
+        recordsFiltered:
+            Utils.toIntSafe(result['recordsFiltered']) ?? data.length,
+        meta: result['meta'] is Map<String, dynamic>
+            ? ApiReturnValuePaginateModel.fromJson(result['meta'])
+            : null,
+      );
+    }
+
+    return ApiReturnValueModel(
+      message: result['message'] ?? 'Internal server error',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<JobApplicationActivityModel>> create(
+    JobApplicationActivityModel payload,
+  ) async {
+    final result = await ApiService().exec(
+      action,
+      HttpMethod.POST,
+      param: {
+        'action': 'create',
+        'session': await Session.getSession(),
+        'data': payload.toJson(),
+      },
+    );
+
+    if (result['status'] == true) {
+      final item = result['data'] is Map
+          ? JobApplicationActivityModel.fromJson(
+              Map<String, dynamic>.from(result['data']),
+            )
+          : null;
+      return ApiReturnValueModel(
+        status: true,
+        data: item,
+        message: result['message'] ?? 'Activity added.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      message: result['message'] ?? 'Failed to add activity.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<JobApplicationActivityModel>> update(
+    int id,
+    JobApplicationActivityModel payload,
+  ) async {
+    final result = await ApiService().exec(
+      '$action/$id',
+      HttpMethod.POST,
+      param: {
+        'action': 'update',
+        'session': await Session.getSession(),
+        'data': payload.toJson(),
+      },
+    );
+
+    if (result['status'] == true) {
+      final item = result['data'] is Map
+          ? JobApplicationActivityModel.fromJson(
+              Map<String, dynamic>.from(result['data']),
+            )
+          : null;
+      return ApiReturnValueModel(
+        status: true,
+        data: item,
+        message: result['message'] ?? 'Activity updated.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      message: result['message'] ?? 'Failed to update activity.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<bool>> delete(int id) async {
+    final result = await ApiService().exec(
+      '$action/$id',
+      HttpMethod.POST,
+      param: {
+        'action': 'delete',
+        'session': await Session.getSession(),
+      },
+    );
+
+    if (result['status'] == true) {
+      return ApiReturnValueModel(
+        status: true,
+        data: true,
+        message: result['message'] ?? 'Activity moved to trash.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      data: false,
+      message: result['message'] ?? 'Failed to delete activity.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<bool>> restore(int id) async {
+    final result = await ApiService().exec(
+      '$action/$id/restore',
+      HttpMethod.POST,
+      param: {
+        'session': await Session.getSession(),
+      },
+    );
+
+    if (result['status'] == true) {
+      return ApiReturnValueModel(
+        status: true,
+        data: true,
+        message: result['message'] ?? 'Activity restored.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      data: false,
+      message: result['message'] ?? 'Failed to restore activity.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<bool>> forceDelete(int id) async {
+    final result = await ApiService().exec(
+      '$action/$id/force-delete',
+      HttpMethod.POST,
+      param: {
+        'session': await Session.getSession(),
+      },
+    );
+
+    if (result['status'] == true) {
+      return ApiReturnValueModel(
+        status: true,
+        data: true,
+        message: result['message'] ?? 'Activity permanently deleted.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      data: false,
+      message: result['message'] ?? 'Failed to permanently delete activity.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+}
+
+class JobApplicationSectionService {
+  final String action = '/job-application/section';
+
+  Future<ApiReturnValueModel<List<JobApplicationSectionModel>>> list({
+    String page = '1',
+    String perPage = '50',
+    int? jobApplicationId,
+    String? search,
+    bool onlyTrashed = false,
+  }) async {
+    final result = await ApiService().exec(
+      action,
+      HttpMethod.GET,
+      queryParameter: {
+        'session': await Session.getSession(),
+        'page': page,
+        'per_page': perPage,
+        'sort': 'display_order',
+        if (jobApplicationId != null)
+          'filter[job_application_id]': jobApplicationId.toString(),
+        if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+        if (onlyTrashed) 'only_trashed': 'true',
+      },
+    );
+
+    if (result['status'] == true && result['data'] is Iterable) {
+      final data = (result['data'] as Iterable)
+          .map(
+            (e) => JobApplicationSectionModel.fromJson(
+              Map<String, dynamic>.from(e),
+            ),
+          )
+          .toList();
+
+      return ApiReturnValueModel(
+        status: true,
+        data: data,
+        recordsTotal: Utils.toIntSafe(result['recordsTotal']) ?? data.length,
+        recordsFiltered:
+            Utils.toIntSafe(result['recordsFiltered']) ?? data.length,
+        meta: result['meta'] is Map<String, dynamic>
+            ? ApiReturnValuePaginateModel.fromJson(result['meta'])
+            : null,
+      );
+    }
+
+    return ApiReturnValueModel(
+      message: result['message'] ?? 'Internal server error',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<JobApplicationSectionModel>> create(
+    JobApplicationSectionModel payload,
+  ) async {
+    final result = await ApiService().exec(
+      action,
+      HttpMethod.POST,
+      param: {
+        'action': 'create',
+        'session': await Session.getSession(),
+        'data': payload.toJson(),
+      },
+    );
+
+    if (result['status'] == true) {
+      final item = result['data'] is Map
+          ? JobApplicationSectionModel.fromJson(
+              Map<String, dynamic>.from(result['data']),
+            )
+          : null;
+      return ApiReturnValueModel(
+        status: true,
+        data: item,
+        message: result['message'] ?? 'Section created.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      message: result['message'] ?? 'Failed to create section.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<JobApplicationSectionModel>> update(
+    int id,
+    JobApplicationSectionModel payload,
+  ) async {
+    final result = await ApiService().exec(
+      '$action/$id',
+      HttpMethod.POST,
+      param: {
+        'action': 'update',
+        'session': await Session.getSession(),
+        'data': payload.toJson(),
+      },
+    );
+
+    if (result['status'] == true) {
+      final item = result['data'] is Map
+          ? JobApplicationSectionModel.fromJson(
+              Map<String, dynamic>.from(result['data']),
+            )
+          : null;
+      return ApiReturnValueModel(
+        status: true,
+        data: item,
+        message: result['message'] ?? 'Section updated.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      message: result['message'] ?? 'Failed to update section.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<bool>> delete(int id) async {
+    final result = await ApiService().exec(
+      '$action/$id',
+      HttpMethod.POST,
+      param: {
+        'action': 'delete',
+        'session': await Session.getSession(),
+      },
+    );
+
+    if (result['status'] == true) {
+      return ApiReturnValueModel(
+        status: true,
+        data: true,
+        message: result['message'] ?? 'Section moved to trash.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      data: false,
+      message: result['message'] ?? 'Failed to delete section.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<bool>> restore(int id) async {
+    final result = await ApiService().exec(
+      '$action/$id/restore',
+      HttpMethod.POST,
+      param: {
+        'session': await Session.getSession(),
+      },
+    );
+
+    if (result['status'] == true) {
+      return ApiReturnValueModel(
+        status: true,
+        data: true,
+        message: result['message'] ?? 'Section restored.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      data: false,
+      message: result['message'] ?? 'Failed to restore section.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<bool>> forceDelete(int id) async {
+    final result = await ApiService().exec(
+      '$action/$id/force-delete',
+      HttpMethod.POST,
+      param: {
+        'session': await Session.getSession(),
+      },
+    );
+
+    if (result['status'] == true) {
+      return ApiReturnValueModel(
+        status: true,
+        data: true,
+        message: result['message'] ?? 'Section permanently deleted.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      data: false,
+      message: result['message'] ?? 'Failed to permanently delete section.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+}
+
+class JobApplicationSectionItemService {
+  final String action = '/job-application/section/item';
+
+  Future<ApiReturnValueModel<List<JobApplicationSectionItemModel>>> list({
+    String page = '1',
+    String perPage = '100',
+    int? jobApplicationSectionId,
+    String? search,
+    bool onlyTrashed = false,
+  }) async {
+    final result = await ApiService().exec(
+      action,
+      HttpMethod.GET,
+      queryParameter: {
+        'session': await Session.getSession(),
+        'page': page,
+        'per_page': perPage,
+        'sort': 'display_order',
+        if (jobApplicationSectionId != null)
+          'filter[job_application_section_id]':
+              jobApplicationSectionId.toString(),
+        if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+        if (onlyTrashed) 'only_trashed': 'true',
+      },
+    );
+
+    if (result['status'] == true && result['data'] is Iterable) {
+      final data = (result['data'] as Iterable)
+          .map(
+            (e) => JobApplicationSectionItemModel.fromJson(
+              Map<String, dynamic>.from(e),
+            ),
+          )
+          .toList();
+
+      return ApiReturnValueModel(
+        status: true,
+        data: data,
+        recordsTotal: Utils.toIntSafe(result['recordsTotal']) ?? data.length,
+        recordsFiltered:
+            Utils.toIntSafe(result['recordsFiltered']) ?? data.length,
+        meta: result['meta'] is Map<String, dynamic>
+            ? ApiReturnValuePaginateModel.fromJson(result['meta'])
+            : null,
+      );
+    }
+
+    return ApiReturnValueModel(
+      message: result['message'] ?? 'Internal server error',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<JobApplicationSectionItemModel>> create(
+    JobApplicationSectionItemModel payload,
+  ) async {
+    final result = await ApiService().exec(
+      action,
+      HttpMethod.POST,
+      param: {
+        'action': 'create',
+        'session': await Session.getSession(),
+        'data': payload.toJson(),
+      },
+    );
+
+    if (result['status'] == true) {
+      final item = result['data'] is Map
+          ? JobApplicationSectionItemModel.fromJson(
+              Map<String, dynamic>.from(result['data']),
+            )
+          : null;
+      return ApiReturnValueModel(
+        status: true,
+        data: item,
+        message: result['message'] ?? 'Section item created.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      message: result['message'] ?? 'Failed to create section item.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<JobApplicationSectionItemModel>> update(
+    int id,
+    JobApplicationSectionItemModel payload,
+  ) async {
+    final result = await ApiService().exec(
+      '$action/$id',
+      HttpMethod.POST,
+      param: {
+        'action': 'update',
+        'session': await Session.getSession(),
+        'data': payload.toJson(),
+      },
+    );
+
+    if (result['status'] == true) {
+      final item = result['data'] is Map
+          ? JobApplicationSectionItemModel.fromJson(
+              Map<String, dynamic>.from(result['data']),
+            )
+          : null;
+      return ApiReturnValueModel(
+        status: true,
+        data: item,
+        message: result['message'] ?? 'Section item updated.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      message: result['message'] ?? 'Failed to update section item.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<bool>> delete(int id) async {
+    final result = await ApiService().exec(
+      '$action/$id',
+      HttpMethod.POST,
+      param: {
+        'action': 'delete',
+        'session': await Session.getSession(),
+      },
+    );
+
+    if (result['status'] == true) {
+      return ApiReturnValueModel(
+        status: true,
+        data: true,
+        message: result['message'] ?? 'Section item moved to trash.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      data: false,
+      message: result['message'] ?? 'Failed to delete section item.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<bool>> restore(int id) async {
+    final result = await ApiService().exec(
+      '$action/$id/restore',
+      HttpMethod.POST,
+      param: {
+        'session': await Session.getSession(),
+      },
+    );
+
+    if (result['status'] == true) {
+      return ApiReturnValueModel(
+        status: true,
+        data: true,
+        message: result['message'] ?? 'Section item restored.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      data: false,
+      message: result['message'] ?? 'Failed to restore section item.',
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<bool>> forceDelete(int id) async {
+    final result = await ApiService().exec(
+      '$action/$id/force-delete',
+      HttpMethod.POST,
+      param: {
+        'session': await Session.getSession(),
+      },
+    );
+
+    if (result['status'] == true) {
+      return ApiReturnValueModel(
+        status: true,
+        data: true,
+        message: result['message'] ?? 'Section item permanently deleted.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      data: false,
+      message:
+          result['message'] ?? 'Failed to permanently delete section item.',
+      exception: result['exception'] ?? {'status': false},
+    );
   }
 }

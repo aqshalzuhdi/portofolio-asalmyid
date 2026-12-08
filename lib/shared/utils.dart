@@ -21,7 +21,6 @@ class Utils {
 
   static void log(Object? message) {
     if (Config.isDebug) {
-      // || Config.environment != 'production' && !kReleaseMode
       debugPrint(message.toString());
     }
   }
@@ -46,15 +45,54 @@ class Utils {
     return double.tryParse(value.toString());
   }
 
-  static String formatDateTime(dynamic value, {bool withDay = false}) {
-    value = toStringSafe(value);
+  static DateTime? parseDateTimeSafe(dynamic value) {
+    final raw = toStringSafe(value)?.trim();
+    if (raw == null || raw.isEmpty) return null;
 
-    if (value == null || value.isEmpty) return '-';
-    
-    var day = (withDay) ? 'EEE, ' : '';
+    final isoParsed = DateTime.tryParse(raw);
+    if (isoParsed != null) {
+      return isoParsed.isUtc ? isoParsed.toLocal() : isoParsed;
+    }
+
+    const patterns = [
+      'dd/MM/yyyy HH:mm:ss',
+      'dd/MM/yyyy HH:mm',
+      'dd/MM/yyyy',
+      'MM/dd/yyyy HH:mm:ss',
+      'MM/dd/yyyy HH:mm',
+      'MM/dd/yyyy',
+      'yyyy-MM-dd HH:mm:ss',
+      'yyyy-MM-dd HH:mm',
+    ];
+
+    for (final pattern in patterns) {
+      try {
+        return DateFormat(pattern).parseStrict(raw);
+      } catch (_) {}
+    }
+
+    return null;
+  }
+
+  static String formatInputDateTime(DateTime value) {
+    return DateFormat('dd/MM/yyyy HH:mm').format(value);
+  }
+
+  static String normalizeApiDateTime(dynamic value) {
+    final parsed = parseDateTimeSafe(value);
+    if (parsed != null) {
+      return formatInputDateTime(parsed);
+    }
+    return toStringSafe(value)?.trim() ?? '';
+  }
+
+  static String formatDateTime(dynamic value, {bool withDay = false}) {
+    final parsed = parseDateTimeSafe(value);
+    if (parsed == null) return '-';
+
+    final day = withDay ? 'EEE, ' : '';
     try {
-      return DateFormat(day + ('dd MMM yyyy, HH:mm'))
-          .format(DateTime.parse(value).toLocal());
+      return DateFormat('${day}dd MMM yyyy, HH:mm').format(parsed);
     } catch (e) {
       log('formatDateTime catch: $e');
       return '-';
