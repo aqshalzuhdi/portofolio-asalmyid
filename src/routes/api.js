@@ -21,7 +21,8 @@ function registerRoutes() {
         action: "hr_view"
     });
 
-    // Authenticated routes (requires `session` parameter or payload)
+    Route.post("queue/work", "QueueController@work");
+
     Route.middleware("auth", function () {
         Route.post("logout", "AuthController@logout");
         Route.post("verify_session", "AuthController@verifySession");
@@ -54,7 +55,6 @@ function registerRoutes() {
         Route.match(["POST", "PUT", "PATCH"], "user/{id}/restore", "UserController@restore");
         Route.match(["POST", "DELETE"], "user/{id}/force-delete", "UserController@forceDelete");
 
-        // Route.get("job_application/find", "JobApplicationController@find");
         Route.apiResource("job_application", "JobApplicationController");
         Route.match(["POST", "PUT", "PATCH"], "job_application/{id}/restore", "JobApplicationController@restore");
         Route.match(["POST", "DELETE"], "job_application/{id}/force-delete", "JobApplicationController@forceDelete");
@@ -81,5 +81,21 @@ function registerRoutes() {
         Route.match(["POST", "DELETE"], "rejection_reason/{id}/keywords/remove", "RejectionReasonController@removeKeywords");
         Route.match(["POST", "PUT", "PATCH"], "rejection_reason/{id}/restore", "RejectionReasonController@restore");
         Route.match(["POST", "DELETE"], "rejection_reason/{id}/force-delete", "RejectionReasonController@forceDelete");
+
+        Route.get("notification", "NotificationController@index");
+        Route.get("notification/unread-count", "NotificationController@unreadCount");
+        Route.get("notification/{id}", "NotificationController@show");
+        Route.match(["POST", "PUT", "PATCH"], "notification/read-all", "NotificationController@markAllAsRead");
+        Route.match(["POST", "PUT", "PATCH"], "notification/{id}/read", "NotificationController@markAsRead");
+        Route.post("notification/{id}/retry", "NotificationController@retry");
+        Route.delete("notification/{id}", "NotificationController@destroy");
+
+        Route.get("notification_device", "NotificationDeviceController@index");
+        Route.post("notification_device/sync", "NotificationDeviceController@sync");
+        Route.post("notification_device/revoke", "NotificationDeviceController@revoke");
+
+        Route.get("queue/jobs", "QueueController@jobs");
+        Route.get("queue/logs", "QueueController@logs");
+        Route.post("/queue/prune", "QueueController@prune");
     });
 }
