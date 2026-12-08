@@ -16,3 +16,6 @@ part 'job_application_activity_location_model.dart';
 part 'analytics_model.dart';
 part 'notification_model.dart';
 part 'notification_device_model.dart';
+part 'education_model.dart';
+part 'skill_model.dart';
+part 'experience_model.dart';

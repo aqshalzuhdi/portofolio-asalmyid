@@ -25,3 +25,8 @@ part 'analytics_service.dart';
 part 'notification_service.dart';
 part 'notification_device_service.dart';
 part 'push_notification_service.dart';
+part 'company_service.dart';
+part 'education_service.dart';
+part 'skill_service.dart';
+part 'experience_service.dart';
+part 'user_service.dart';
