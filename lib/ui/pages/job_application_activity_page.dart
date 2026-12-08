@@ -1855,7 +1855,7 @@ class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (item.activityType.isNotEmpty) ...[
+                        if (item.activityType.isNotEmpty && (item.activityType == 'JOB_AUTO' || item.activityType == 'JOB_CREATED')) ...[
                           const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -1863,16 +1863,16 @@ class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: kWhiteColor,
+                              color: kWarningBgColor,
                               borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: kBorderColor, width: 1),
+                              border: Border.all(color: kWarningBorderColor, width: 1),
                             ),
                             child: Text(
-                              item.activityType,
+                              'AUTO', //item.activityType,
                               style: textStyle.copyWith(
                                 fontSize: 9.5,
                                 fontWeight: medium,
-                                color: kTextMutedColor,
+                                color: kWarningColor,
                               ),
                             ),
                           ),
@@ -4170,7 +4170,7 @@ class _SectionFormSheetState extends State<_SectionFormSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Visible Section',
+                              'Visible Title',
                               style: textStyle.copyWith(
                                 fontSize: 13,
                                 fontWeight: semiBold,
@@ -4179,7 +4179,7 @@ class _SectionFormSheetState extends State<_SectionFormSheet> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Show this section in job details',
+                              'Show/Hide title in the section card',
                               style: textStyle.copyWith(
                                 fontSize: 11,
                                 color: kTextMutedColor,

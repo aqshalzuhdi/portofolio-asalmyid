@@ -207,7 +207,7 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
                         controller: _nameController,
                         focusNode: _nameFocus,
                         nextFocus: _industryFocus,
-                        hintText: 'e.g. PT Dharma Electrindo Manufacturing',
+                        hintText: 'e.g. PT Tapi Kita Tetap Bersama',
                         validator: (val) {
                           if (val == null || val.trim().isEmpty) {
                             return 'Company name is required';

@@ -1,5 +1,14 @@
 part of 'page.dart';
 
+String _generateJobIdentity() {
+  const chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  final random = Random.secure();
+  return List.generate(
+    4,
+    (_) => chars[random.nextInt(chars.length)],
+  ).join();
+}
+
 class JobApplicationFormPage extends StatefulWidget {
   final JobApplicationModel? jobApplication;
 
@@ -20,7 +29,7 @@ class _JobApplicationFormPageState extends State<JobApplicationFormPage> {
 
   static const List<String> _sourceOptions = [
     'LinkedIn',
-    'JobStreet',
+    'Jobstreet',
     'Glints',
     'Kalibrr',
     'Instagram',
@@ -30,10 +39,14 @@ class _JobApplicationFormPageState extends State<JobApplicationFormPage> {
 
   static const List<String> _applyInOptions = [
     'Email',
+    'LinkedIn',
+    'Jobstreet',
+    'Glints',
+    'Kalibrr',
     'Job Portal',
+    'Web Career',
     'Website',
     'Google Form',
-    'LinkedIn Easy Apply',
     'WhatsApp',
   ];
 
@@ -62,6 +75,7 @@ class _JobApplicationFormPageState extends State<JobApplicationFormPage> {
   CompanyModel? _selectedCompany;
   int? _selectedCompanyId;
   int _selectedStatus = 1;
+  String _jobIdentity = '';
   bool _isLoadingCompanies = false;
   bool _isSubmitting = false;
 
@@ -74,6 +88,11 @@ class _JobApplicationFormPageState extends State<JobApplicationFormPage> {
     _selectedCompany = item?.company;
     _selectedCompanyId = item?.companyId ?? item?.company?.id;
     _selectedStatus = item?.status ?? item?.latestStatus ?? 1;
+
+    final existingIdentity = (item?.jobIdentity ?? '').trim();
+    _jobIdentity = existingIdentity.isNotEmpty
+        ? existingIdentity
+        : _generateJobIdentity();
 
     final initialAppliedAt = _isEdit
         ? Utils.normalizeApiDateTime(item?.appliedAt)
@@ -534,9 +553,13 @@ class _JobApplicationFormPageState extends State<JobApplicationFormPage> {
         ) ??
         0;
 
+    final resolvedIdentity = _jobIdentity.trim().isNotEmpty
+        ? _jobIdentity.trim()
+        : _generateJobIdentity();
+
     final payload = JobApplicationModel(
       id: widget.jobApplication?.id,
-      jobIdentity: widget.jobApplication?.jobIdentity,
+      jobIdentity: resolvedIdentity,
       companyId: _selectedCompanyId,
       company: _selectedCompany,
       position: _positionController.text.trim(),
@@ -1028,16 +1051,6 @@ class _JobApplicationFormPageState extends State<JobApplicationFormPage> {
                           FilteringTextInputFormatter.digitsOnly,
                         ],
                         hintText: 'e.g. 6000000',
-                      ),
-                      const SizedBox(height: 14),
-                      _buildFieldLabel('CV URL'),
-                      const SizedBox(height: 6),
-                      _buildTextFormField(
-                        controller: _cvUrlController,
-                        focusNode: _cvUrlFocus,
-                        nextFocus: _notesFocus,
-                        keyboardType: TextInputType.url,
-                        hintText: 'https://drive.google.com/...',
                       ),
                       const SizedBox(height: 14),
                       _buildFieldLabel('Notes'),
