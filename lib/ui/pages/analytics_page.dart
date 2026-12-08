@@ -374,7 +374,6 @@ class _ApplicationFunnelCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final stages = funnel.stages ?? const <AnalyticsFunnelStageModel>[];
     final dropOff = funnel.dropOff ?? const AnalyticsFunnelDropOffModel();
-    // final topStage = dropOff.topStage ?? const AnalyticsDropOffTopStageModel();
     final rejectedBreakdown =
         dropOff.rejectedBreakdown ?? const AnalyticsRejectedBreakdownModel();
     final ghostedAndExpired =
@@ -399,124 +398,71 @@ class _ApplicationFunnelCard extends StatelessWidget {
             final isLast = index == stages.length - 1;
             final percentage = stage.percentageOfTotal ?? 0;
             final ratio = (percentage / 100).clamp(0.0, 1.0);
-            final isMaxDropOff = false; // DISABLED MAX DROP-OFF
-            // (topStage.key != null &&
-            //     topStage.key!.isNotEmpty &&
-            //     topStage.key == stage.key) ||
-            // (topStage.label != null &&
-            //     topStage.label!.isNotEmpty &&
-            //     topStage.label == stage.label);
-
             final barColor = isLast && index > 0 ? kRedColor : kBlackColor;
-
-            final rowContent = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              stage.label ?? '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: blackTextStyle.copyWith(
-                                fontSize: 12,
-                                fontWeight: semiBold,
-                              ),
-                            ),
-                          ),
-                          if (isMaxDropOff == true) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: kRedColor.withValues(alpha: 0.06),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(
-                                  color: kRedColor.withValues(alpha: 0.35),
-                                  width: 1,
-                                ),
-                              ),
-                              child: Text(
-                                'MAX DROP-OFF',
-                                style: textStyle.copyWith(
-                                  fontSize: 8.5,
-                                  fontWeight: extraBold,
-                                  letterSpacing: 0.4,
-                                  color: kRedColor,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    RichText(
-                      text: TextSpan(
-                        children: [
-                          TextSpan(
-                            text: '${stage.count ?? 0} ',
-                            style: blackTextStyle.copyWith(
-                              fontSize: 11.5,
-                              fontWeight: extraBold,
-                            ),
-                          ),
-                          TextSpan(
-                            text: '(${_formatFixedPercent(percentage)}%)',
-                            style: textStyle.copyWith(
-                              fontSize: 11,
-                              fontWeight: regular,
-                              color: kGreyColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  height: 5,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: kGreyLightColor.withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                  child: FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: ratio,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: barColor,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            );
 
             return Padding(
               padding: EdgeInsets.only(bottom: isLast ? 0 : 14),
-              child: isMaxDropOff == true
-                  ? Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: kGreyLightColor.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: kGreyLightColor, width: 1),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          stage.label ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: blackTextStyle.copyWith(
+                            fontSize: 12,
+                            fontWeight: semiBold,
+                          ),
+                        ),
                       ),
-                      child: rowContent,
-                    )
-                  : rowContent,
+                      const SizedBox(width: 8),
+                      RichText(
+                        text: TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '${stage.count ?? 0} ',
+                              style: blackTextStyle.copyWith(
+                                fontSize: 11.5,
+                                fontWeight: extraBold,
+                              ),
+                            ),
+                            TextSpan(
+                              text: '(${_formatFixedPercent(percentage)}%)',
+                              style: textStyle.copyWith(
+                                fontSize: 11,
+                                fontWeight: regular,
+                                color: kGreyColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    height: 5,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: kGreyLightColor.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                    child: FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: ratio,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: barColor,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             );
           }),
           const SizedBox(height: 16),
@@ -567,8 +513,9 @@ class _ApplicationFunnelCard extends StatelessWidget {
                     Container(width: 1, height: 14, color: kGreyLightColor),
                     Expanded(
                       child: _InlineStatCell(
-                        label: 'CV Drop:',
+                        label: 'CV Reject:',
                         value: '${rejectedBreakdown.cvScreening ?? 0}',
+                        tooltipMessage: 'Rejected at CV / initial screening before interview',
                       ),
                     ),
                     Container(width: 1, height: 14, color: kGreyLightColor),
@@ -621,16 +568,18 @@ class _InlineStatCell extends StatelessWidget {
   final String label;
   final String value;
   final Color? valueColor;
+  final String? tooltipMessage;
 
   const _InlineStatCell({
     required this.label,
     required this.value,
     this.valueColor,
+    this.tooltipMessage,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final content = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -658,6 +607,16 @@ class _InlineStatCell extends StatelessWidget {
           ),
         ],
       ),
+    );
+
+    if (tooltipMessage == null) {
+      return content;
+    }
+
+    return Tooltip(
+      message: tooltipMessage!,
+      triggerMode: TooltipTriggerMode.tap,
+      child: content,
     );
   }
 }
@@ -734,19 +693,19 @@ class _ApplicationsBreakdownCardState
     final activePipelineCount = widget.breakdown.activePipelineCount ?? 0;
     final totalRejected = widget.breakdown.totalRejected ?? 0;
     final rejectedAndClosedCount = widget.breakdown.rejectedAndClosedCount ?? 0;
-
-    final rejectedBreakdown =
-        widget.funnel.dropOff?.rejectedBreakdown ??
-        const AnalyticsRejectedBreakdownModel();
-    final atScreening = rejectedBreakdown.cvScreening ?? 0;
-    final postInterview =
-        (rejectedBreakdown.interview ?? 0) + (rejectedBreakdown.offering ?? 0);
+    final closedOnlyCount = (rejectedAndClosedCount - totalRejected).clamp(
+      0,
+      totalApplications,
+    );
 
     final activePct = totalApplications > 0
         ? (activePipelineCount / totalApplications) * 100
         : 0.0;
     final rejectedPct = totalApplications > 0
         ? (totalRejected / totalApplications) * 100
+        : 0.0;
+    final closedOnlyPct = totalApplications > 0
+        ? (closedOnlyCount / totalApplications) * 100
         : 0.0;
     final closedTotalPct = totalApplications > 0
         ? (rejectedAndClosedCount / totalApplications) * 100
@@ -815,16 +774,17 @@ class _ApplicationsBreakdownCardState
             children: [
               Expanded(
                 child: _StageSummaryChip(
-                  label: 'Rejected & Closed',
+                  label: 'Closed (No Reply)',
                   value:
-                      '$rejectedAndClosedCount (${_formatCompactPercent(closedTotalPct)}%)',
+                      '$closedOnlyCount (${_formatCompactPercent(closedOnlyPct)}%)',
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _StageSummaryChip(
-                  label: 'Screen / Post-Int',
-                  value: '$atScreening / $postInterview',
+                  label: 'Rejected & Closed',
+                  value:
+                      '$rejectedAndClosedCount (${_formatCompactPercent(closedTotalPct)}%)',
                 ),
               ),
             ],
