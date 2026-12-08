@@ -52,8 +52,8 @@ class JobApplicationSectionModel extends Equatable {
             : null,
       );
 
-  Map<String, dynamic> toJson() {
-    return <String, dynamic>{
+  Map<String, dynamic> toPayload() {
+    return {
       'job_application_id': jobApplicationId,
       'section_type': (sectionType ?? 'TEXT').trim().toUpperCase(),
       'title': (title ?? '').trim(),

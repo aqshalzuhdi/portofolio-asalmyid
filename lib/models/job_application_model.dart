@@ -103,15 +103,13 @@ class JobApplicationModel extends Equatable {
             : null,
       );
 
-  Map<String, dynamic> toJson({bool isCreate = false}) {
+  Map<String, dynamic> toPayload() {
     final trimmedIdentity = (jobIdentity ?? '').trim();
     final trimmedCvUrl = (cvUrl ?? '').trim();
     final normalizedAppliedAt = Utils.normalizeApiDateTime(appliedAt);
 
-    return <String, dynamic>{
-      if (!isCreate && trimmedIdentity.isNotEmpty)
-        'job_identity': trimmedIdentity,
-      if (isCreate && trimmedIdentity.isNotEmpty)
+    return {
+      if (trimmedIdentity.isNotEmpty)
         'job_identity': trimmedIdentity,
       if (trimmedCvUrl.isNotEmpty) 'cv_url': trimmedCvUrl,
       'company_id': companyId,

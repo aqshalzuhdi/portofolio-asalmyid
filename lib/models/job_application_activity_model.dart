@@ -58,13 +58,13 @@ class JobApplicationActivityModel extends Equatable {
             : null,
       );
 
-  Map<String, dynamic> toJson() {
+  Map<String, dynamic> toPayload() {
     final normalizedDate = Utils.normalizeApiDateTime(activityDate);
     final trimmedIp = (ipAddress ?? '').trim();
     final trimmedPath = (path ?? '').trim();
     final trimmedUa = (userAgent ?? '').trim();
 
-    return <String, dynamic>{
+    return {
       'job_application_id': jobApplicationId,
       'activity_type': (activityType ?? '').trim(),
       'status': status ?? 1,
