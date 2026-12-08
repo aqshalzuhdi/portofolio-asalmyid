@@ -264,10 +264,7 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
         child: const Icon(Icons.add),
       ),
       children: [
-        if (showTrashTab) ...[
-          _buildTrashTabs(),
-          const SizedBox(height: 12),
-        ],
+        if (showTrashTab) ...[_buildTrashTabs(), const SizedBox(height: 12)],
         BlocBuilder<JobApplicationCubit, JobApplicationState>(
           builder: (context, state) {
             if (state is JobApplicationInitial) {
@@ -603,51 +600,17 @@ class _JobApplicationCard extends StatelessWidget {
                             ),
                           ],
                         ),
-                        if (resolvedCompany.isNotEmpty ||
-                            jobIdentity.isNotEmpty) ...[
+                        if (resolvedCompany.isNotEmpty) ...[
                           const SizedBox(height: 3),
-                          Row(
-                            children: [
-                              if (resolvedCompany.isNotEmpty)
-                                Flexible(
-                                  child: Text(
-                                    resolvedCompany,
-                                    style: textStyle.copyWith(
-                                      fontSize: 13,
-                                      fontWeight: semiBold,
-                                      color: kGreyColor,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              if (resolvedCompany.isNotEmpty &&
-                                  jobIdentity.isNotEmpty)
-                                const SizedBox(width: 6),
-                              if (jobIdentity.isNotEmpty)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: kSurfaceMutedColor,
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(
-                                      color: kBorderColor,
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    '#$jobIdentity',
-                                    style: textStyle.copyWith(
-                                      fontSize: 10,
-                                      fontWeight: bold,
-                                      color: kDarkColor,
-                                    ),
-                                  ),
-                                ),
-                            ],
+                          Text(
+                            resolvedCompany,
+                            style: textStyle.copyWith(
+                              fontSize: 13,
+                              fontWeight: semiBold,
+                              color: kGreyColor,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ],
@@ -661,7 +624,8 @@ class _JobApplicationCard extends StatelessWidget {
                   ),
                 ],
               ),
-              if (location.isNotEmpty ||
+              if (jobIdentity.isNotEmpty ||
+                  location.isNotEmpty ||
                   jobType.isNotEmpty ||
                   salary > 0 ||
                   channelLabel.isNotEmpty) ...[
@@ -670,20 +634,22 @@ class _JobApplicationCard extends StatelessWidget {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
+                    if (jobIdentity.isNotEmpty)
+                      _JobApplicationTag(icon: Icons.tag, text: jobIdentity),
                     if (jobType.isNotEmpty)
                       _JobApplicationTag(
                         icon: Icons.business_center_outlined,
                         text: jobType,
                       ),
-                    if (location.isNotEmpty)
-                      _JobApplicationTag(
-                        icon: Icons.location_on_outlined,
-                        text: location,
-                      ),
                     if (salary > 0)
                       _JobApplicationTag(
                         icon: Icons.payments_outlined,
                         text: salary.toIdr(isCompact: true),
+                      ),
+                    if (location.isNotEmpty)
+                      _JobApplicationTag(
+                        icon: Icons.location_on_outlined,
+                        text: location,
                       ),
                     if (channelLabel.isNotEmpty)
                       _JobApplicationTag(

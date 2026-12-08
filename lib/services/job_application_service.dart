@@ -24,7 +24,9 @@ class JobApplicationService {
 
     if (result['status'] == true && result['data'] is Iterable) {
       final data = (result['data'] as Iterable)
-          .map((e) => JobApplicationModel.fromJson(Map<String, dynamic>.from(e)))
+          .map(
+            (e) => JobApplicationModel.fromJson(Map<String, dynamic>.from(e)),
+          )
           .toList();
 
       return ApiReturnValueModel(
@@ -94,11 +96,11 @@ class JobApplicationService {
     final result = await ApiService().exec(
       action,
       HttpMethod.POST,
-      param: {
+      param: jsonEncode({
         'action': 'create',
         'session': await Session.getSession(),
-        'data': payload.toJson(isCreate: true),
-      },
+        'data': payload.toPayload(),
+      }),
     );
 
     if (result['status'] == true) {
@@ -116,7 +118,7 @@ class JobApplicationService {
 
     return ApiReturnValueModel(
       status: false,
-      message: result['message'] ?? 'Failed to create job application.',
+      message: ApiService()._extractErrorMessage(result, fallback: 'Failed to create job application.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -128,11 +130,11 @@ class JobApplicationService {
     final result = await ApiService().exec(
       '$action/$id',
       HttpMethod.POST,
-      param: {
+      param: jsonEncode({
         'action': 'update',
         'session': await Session.getSession(),
-        'data': payload.toJson(isCreate: false),
-      },
+        'data': payload.toPayload(),
+      }),
     );
 
     if (result['status'] == true) {
@@ -150,7 +152,7 @@ class JobApplicationService {
 
     return ApiReturnValueModel(
       status: false,
-      message: result['message'] ?? 'Failed to update job application.',
+      message: ApiService()._extractErrorMessage(result, fallback: 'Failed to update job application.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -159,10 +161,10 @@ class JobApplicationService {
     final result = await ApiService().exec(
       '$action/$id',
       HttpMethod.POST,
-      param: {
+      param: jsonEncode({
         'action': 'delete',
         'session': await Session.getSession(),
-      },
+      }),
     );
 
     if (result['status'] == true) {
@@ -176,7 +178,7 @@ class JobApplicationService {
     return ApiReturnValueModel(
       status: false,
       data: false,
-      message: result['message'] ?? 'Failed to delete job application.',
+      message: ApiService()._extractErrorMessage(result, fallback: 'Failed to delete job application.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -185,9 +187,7 @@ class JobApplicationService {
     final result = await ApiService().exec(
       '$action/$id/restore',
       HttpMethod.POST,
-      param: {
-        'session': await Session.getSession(),
-      },
+      param: jsonEncode({'session': await Session.getSession()}),
     );
 
     if (result['status'] == true) {
@@ -201,7 +201,7 @@ class JobApplicationService {
     return ApiReturnValueModel(
       status: false,
       data: false,
-      message: result['message'] ?? 'Failed to restore job application.',
+      message: ApiService()._extractErrorMessage(result, fallback: 'Failed to restore job application.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -210,9 +210,7 @@ class JobApplicationService {
     final result = await ApiService().exec(
       '$action/$id/force-delete',
       HttpMethod.POST,
-      param: {
-        'session': await Session.getSession(),
-      },
+      param: jsonEncode({'session': await Session.getSession()}),
     );
 
     if (result['status'] == true) {
@@ -227,7 +225,7 @@ class JobApplicationService {
       status: false,
       data: false,
       message:
-          result['message'] ?? 'Failed to permanently delete job application.',
+          ApiService()._extractErrorMessage(result, fallback: 'Failed to permanently delete job application.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -291,11 +289,11 @@ class JobApplicationActivityService {
     final result = await ApiService().exec(
       action,
       HttpMethod.POST,
-      param: {
+      param: jsonEncode({
         'action': 'create',
         'session': await Session.getSession(),
-        'data': payload.toJson(),
-      },
+        'data': payload.toPayload(),
+      }),
     );
 
     if (result['status'] == true) {
@@ -313,7 +311,7 @@ class JobApplicationActivityService {
 
     return ApiReturnValueModel(
       status: false,
-      message: result['message'] ?? 'Failed to add activity.',
+      message:ApiService()._extractErrorMessage(result, fallback:  'Failed to add activity.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -325,11 +323,11 @@ class JobApplicationActivityService {
     final result = await ApiService().exec(
       '$action/$id',
       HttpMethod.POST,
-      param: {
+      param: jsonEncode({
         'action': 'update',
         'session': await Session.getSession(),
-        'data': payload.toJson(),
-      },
+        'data': payload.toPayload(),
+      }),
     );
 
     if (result['status'] == true) {
@@ -347,7 +345,7 @@ class JobApplicationActivityService {
 
     return ApiReturnValueModel(
       status: false,
-      message: result['message'] ?? 'Failed to update activity.',
+      message: ApiService()._extractErrorMessage(result, fallback: 'Failed to update activity.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -356,10 +354,10 @@ class JobApplicationActivityService {
     final result = await ApiService().exec(
       '$action/$id',
       HttpMethod.POST,
-      param: {
+      param: jsonEncode({
         'action': 'delete',
         'session': await Session.getSession(),
-      },
+      }),
     );
 
     if (result['status'] == true) {
@@ -373,7 +371,7 @@ class JobApplicationActivityService {
     return ApiReturnValueModel(
       status: false,
       data: false,
-      message: result['message'] ?? 'Failed to delete activity.',
+      message: ApiService()._extractErrorMessage(result, fallback: 'Failed to delete activity.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -382,9 +380,7 @@ class JobApplicationActivityService {
     final result = await ApiService().exec(
       '$action/$id/restore',
       HttpMethod.POST,
-      param: {
-        'session': await Session.getSession(),
-      },
+      param: jsonEncode({'session': await Session.getSession()}),
     );
 
     if (result['status'] == true) {
@@ -398,7 +394,7 @@ class JobApplicationActivityService {
     return ApiReturnValueModel(
       status: false,
       data: false,
-      message: result['message'] ?? 'Failed to restore activity.',
+      message: ApiService()._extractErrorMessage(result, fallback: 'Failed to restore activity.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -407,9 +403,7 @@ class JobApplicationActivityService {
     final result = await ApiService().exec(
       '$action/$id/force-delete',
       HttpMethod.POST,
-      param: {
-        'session': await Session.getSession(),
-      },
+      param: jsonEncode({'session': await Session.getSession()}),
     );
 
     if (result['status'] == true) {
@@ -423,7 +417,7 @@ class JobApplicationActivityService {
     return ApiReturnValueModel(
       status: false,
       data: false,
-      message: result['message'] ?? 'Failed to permanently delete activity.',
+      message: ApiService()._extractErrorMessage(result, fallback:  'Failed to permanently delete activity.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -476,7 +470,7 @@ class JobApplicationSectionService {
     }
 
     return ApiReturnValueModel(
-      message: result['message'] ?? 'Internal server error',
+      message: result['message'] ??  'Internal server error',
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -487,11 +481,11 @@ class JobApplicationSectionService {
     final result = await ApiService().exec(
       action,
       HttpMethod.POST,
-      param: {
+      param: jsonEncode({
         'action': 'create',
         'session': await Session.getSession(),
-        'data': payload.toJson(),
-      },
+        'data': payload.toPayload(),
+      }),
     );
 
     if (result['status'] == true) {
@@ -509,7 +503,7 @@ class JobApplicationSectionService {
 
     return ApiReturnValueModel(
       status: false,
-      message: result['message'] ?? 'Failed to create section.',
+      message: ApiService()._extractErrorMessage(result, fallback: 'Failed to create section.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -521,11 +515,11 @@ class JobApplicationSectionService {
     final result = await ApiService().exec(
       '$action/$id',
       HttpMethod.POST,
-      param: {
+      param: jsonEncode({
         'action': 'update',
         'session': await Session.getSession(),
-        'data': payload.toJson(),
-      },
+        'data': payload.toPayload(),
+      }),
     );
 
     if (result['status'] == true) {
@@ -543,7 +537,7 @@ class JobApplicationSectionService {
 
     return ApiReturnValueModel(
       status: false,
-      message: result['message'] ?? 'Failed to update section.',
+      message: ApiService()._extractErrorMessage(result, fallback: 'Failed to update section.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -552,10 +546,10 @@ class JobApplicationSectionService {
     final result = await ApiService().exec(
       '$action/$id',
       HttpMethod.POST,
-      param: {
+      param: jsonEncode({
         'action': 'delete',
         'session': await Session.getSession(),
-      },
+      }),
     );
 
     if (result['status'] == true) {
@@ -569,7 +563,7 @@ class JobApplicationSectionService {
     return ApiReturnValueModel(
       status: false,
       data: false,
-      message: result['message'] ?? 'Failed to delete section.',
+      message: ApiService()._extractErrorMessage(result, fallback: 'Failed to delete section.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -578,9 +572,7 @@ class JobApplicationSectionService {
     final result = await ApiService().exec(
       '$action/$id/restore',
       HttpMethod.POST,
-      param: {
-        'session': await Session.getSession(),
-      },
+      param: jsonEncode({'session': await Session.getSession()}),
     );
 
     if (result['status'] == true) {
@@ -594,7 +586,7 @@ class JobApplicationSectionService {
     return ApiReturnValueModel(
       status: false,
       data: false,
-      message: result['message'] ?? 'Failed to restore section.',
+      message: ApiService()._extractErrorMessage(result, fallback: 'Failed to restore section.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -603,9 +595,7 @@ class JobApplicationSectionService {
     final result = await ApiService().exec(
       '$action/$id/force-delete',
       HttpMethod.POST,
-      param: {
-        'session': await Session.getSession(),
-      },
+      param: jsonEncode({'session': await Session.getSession()}),
     );
 
     if (result['status'] == true) {
@@ -619,7 +609,7 @@ class JobApplicationSectionService {
     return ApiReturnValueModel(
       status: false,
       data: false,
-      message: result['message'] ?? 'Failed to permanently delete section.',
+      message: ApiService()._extractErrorMessage(result, fallback: 'Failed to permanently delete section.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -644,8 +634,8 @@ class JobApplicationSectionItemService {
         'per_page': perPage,
         'sort': 'display_order',
         if (jobApplicationSectionId != null)
-          'filter[job_application_section_id]':
-              jobApplicationSectionId.toString(),
+          'filter[job_application_section_id]': jobApplicationSectionId
+              .toString(),
         if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
         if (onlyTrashed) 'only_trashed': 'true',
       },
@@ -684,11 +674,11 @@ class JobApplicationSectionItemService {
     final result = await ApiService().exec(
       action,
       HttpMethod.POST,
-      param: {
+      param: jsonEncode({
         'action': 'create',
         'session': await Session.getSession(),
-        'data': payload.toJson(),
-      },
+        'data': payload.toPayload(),
+      }),
     );
 
     if (result['status'] == true) {
@@ -706,7 +696,7 @@ class JobApplicationSectionItemService {
 
     return ApiReturnValueModel(
       status: false,
-      message: result['message'] ?? 'Failed to create section item.',
+      message: ApiService()._extractErrorMessage(result, fallback: 'Failed to create section item.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -718,11 +708,11 @@ class JobApplicationSectionItemService {
     final result = await ApiService().exec(
       '$action/$id',
       HttpMethod.POST,
-      param: {
+      param: jsonEncode({
         'action': 'update',
         'session': await Session.getSession(),
-        'data': payload.toJson(),
-      },
+        'data': payload.toPayload(),
+      }),
     );
 
     if (result['status'] == true) {
@@ -740,7 +730,7 @@ class JobApplicationSectionItemService {
 
     return ApiReturnValueModel(
       status: false,
-      message: result['message'] ?? 'Failed to update section item.',
+      message: ApiService()._extractErrorMessage(result, fallback: 'Failed to update section item.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -749,10 +739,10 @@ class JobApplicationSectionItemService {
     final result = await ApiService().exec(
       '$action/$id',
       HttpMethod.POST,
-      param: {
+      param: jsonEncode({
         'action': 'delete',
         'session': await Session.getSession(),
-      },
+      }),
     );
 
     if (result['status'] == true) {
@@ -766,7 +756,7 @@ class JobApplicationSectionItemService {
     return ApiReturnValueModel(
       status: false,
       data: false,
-      message: result['message'] ?? 'Failed to delete section item.',
+      message: ApiService()._extractErrorMessage(result, fallback: 'Failed to delete section item.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -775,9 +765,7 @@ class JobApplicationSectionItemService {
     final result = await ApiService().exec(
       '$action/$id/restore',
       HttpMethod.POST,
-      param: {
-        'session': await Session.getSession(),
-      },
+      param: jsonEncode({'session': await Session.getSession()}),
     );
 
     if (result['status'] == true) {
@@ -791,7 +779,7 @@ class JobApplicationSectionItemService {
     return ApiReturnValueModel(
       status: false,
       data: false,
-      message: result['message'] ?? 'Failed to restore section item.',
+      message: ApiService()._extractErrorMessage(result, fallback: 'Failed to restore section item.'),
       exception: result['exception'] ?? {'status': false},
     );
   }
@@ -800,9 +788,7 @@ class JobApplicationSectionItemService {
     final result = await ApiService().exec(
       '$action/$id/force-delete',
       HttpMethod.POST,
-      param: {
-        'session': await Session.getSession(),
-      },
+      param: jsonEncode({'session': await Session.getSession()}),
     );
 
     if (result['status'] == true) {
@@ -817,7 +803,7 @@ class JobApplicationSectionItemService {
       status: false,
       data: false,
       message:
-          result['message'] ?? 'Failed to permanently delete section item.',
+          ApiService()._extractErrorMessage(result, fallback: 'Failed to permanently delete section item.'),
       exception: result['exception'] ?? {'status': false},
     );
   }

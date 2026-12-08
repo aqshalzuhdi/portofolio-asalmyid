@@ -37,8 +37,8 @@ class JobApplicationSectionItemModel extends Equatable {
         deletedAt: Utils.toStringSafe(data['deleted_at']),
       );
 
-  Map<String, dynamic> toJson() {
-    return <String, dynamic>{
+  Map<String, dynamic> toPayload() {
+    return {
       'job_application_section_id': jobApplicationSectionId,
       'item_type': (itemType ?? 'PARAGRAPH').trim().toUpperCase(),
       'content': (content ?? '').trim(),

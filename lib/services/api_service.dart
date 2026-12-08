@@ -202,6 +202,66 @@ class ApiService {
     }
   }
 
+  String _extractErrorMessage(Map<dynamic, dynamic> result, {String? fallback}) {
+    final baseMessage = result['message']?.toString().trim();
+    final details = <String>[];
+
+    final rawErrors = result['errors'];
+    if (rawErrors is Map) {
+      for (final entry in rawErrors.entries) {
+        final val = entry.value;
+        if (val is Iterable) {
+          for (final item in val) {
+            final text = item?.toString().trim() ?? '';
+            if (text.isNotEmpty && !details.contains(text)) {
+              details.add(text);
+            }
+          }
+        } else if (val is Map) {
+          for (final item in val.values) {
+            final text = item?.toString().trim() ?? '';
+            if (text.isNotEmpty && !details.contains(text)) {
+              details.add(text);
+            }
+          }
+        } else if (val != null) {
+          final text = val.toString().trim();
+          if (text.isNotEmpty && !details.contains(text)) {
+            details.add(text);
+          }
+        }
+      }
+    } else if (rawErrors is Iterable) {
+      for (final item in rawErrors) {
+        final text = item?.toString().trim() ?? '';
+        if (text.isNotEmpty && !details.contains(text)) {
+          details.add(text);
+        }
+      }
+    } else if (rawErrors != null) {
+      final text = rawErrors.toString().trim();
+      if (text.isNotEmpty) {
+        details.add(text);
+      }
+    }
+
+    if (details.isNotEmpty) {
+      final joined = details.join('\n');
+      if (baseMessage != null &&
+          baseMessage.isNotEmpty &&
+          baseMessage.toLowerCase() != 'validation failed.') {
+        return '$baseMessage\n$joined';
+      }
+      return joined;
+    }
+
+    if (baseMessage != null && baseMessage.isNotEmpty) {
+      return baseMessage;
+    }
+
+    return fallback ?? 'Internal Server Error';
+  }
+
   static Map<String, dynamic> buildErrorResponse({
     required String type,
     required String title,
