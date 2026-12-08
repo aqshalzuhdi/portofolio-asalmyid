@@ -4,6 +4,30 @@ class DashboardController extends Controller {
         var companies = Company.get();
         var activities = JobApplicationActivity.get();
 
+        var companyById = {};
+        var validCompaniesCount = 0;
+        for (var k = 0; k < companies.length; k++) {
+            var comp = companies[k];
+            if (!comp || comp.deleted_at) continue;
+            if (comp.id !== null && comp.id !== undefined && comp.id !== "") {
+                companyById[String(comp.id).trim()] = comp;
+            }
+            if (!this._isGuestCompany(comp)) {
+                validCompaniesCount++;
+            }
+        }
+
+        var validApplications = [];
+        for (var v = 0; v < applications.length; v++) {
+            var candidate = applications[v];
+            if (!candidate || candidate.deleted_at) continue;
+            var matchedCompany = candidate.company || companyById[String(candidate.company_id || "").trim()] || null;
+            if (this._isGuestApplication(candidate, matchedCompany)) {
+                continue;
+            }
+            validApplications.push(candidate);
+        }
+
         var applicationStatus = {
             rejected: 0,
             applied: 0,
@@ -22,6 +46,7 @@ class DashboardController extends Controller {
         var appStatusHistory = {};
         for (var i = 0; i < activities.length; i++) {
             var activity = activities[i];
+            if (!activity || activity.deleted_at) continue;
             if (this._isCvActivity(activity)) continue;
 
             var appId = activity.job_application_id;
@@ -39,8 +64,8 @@ class DashboardController extends Controller {
             appStatusHistory[key][statusNum] = true;
         }
 
-        for (var a = 0; a < applications.length; a++) {
-            var statuses = appStatusHistory[String(applications[a].id).trim()];
+        for (var a = 0; a < validApplications.length; a++) {
+            var statuses = appStatusHistory[String(validApplications[a].id).trim()];
             if (!statuses) continue;
 
             var statusCodes = Object.keys(statuses);
@@ -58,6 +83,7 @@ class DashboardController extends Controller {
 
         for (var j = 0; j < activities.length; j++) {
             var act = activities[j];
+            if (!act || act.deleted_at) continue;
             if (!this._isCvActivity(act)) continue;
             totalCvViews++;
 
@@ -72,8 +98,8 @@ class DashboardController extends Controller {
         }
 
         var activeCvLinks = 0;
-        for (var c = 0; c < applications.length; c++) {
-            if (applications[c].cv_url && String(applications[c].cv_url).trim() !== "") {
+        for (var c = 0; c < validApplications.length; c++) {
+            if (validApplications[c].cv_url && String(validApplications[c].cv_url).trim() !== "") {
                 activeCvLinks++;
             }
         }
@@ -81,8 +107,8 @@ class DashboardController extends Controller {
         return {
             status: true,
             data: {
-                total_applications: applications.length,
-                total_companies: companies.length,
+                total_applications: validApplications.length,
+                total_companies: validCompaniesCount,
                 application_status: applicationStatus,
                 total_cv_access: totalCvViews,
                 total_cv_views: totalCvViews,
@@ -231,6 +257,28 @@ class DashboardController extends Controller {
             return Object.assign({}, request.params);
         }
         return Object.assign({}, request);
+    }
+
+    _isGuestCompany(company) {
+        if (!company) return false;
+        var companyName = company.name ? String(company.name).trim().toLowerCase() : "";
+        return companyName === "guest visitor";
+    }
+
+    _isGuestApplication(application, company) {
+        if (!application) return true;
+        var jobIdentity = application.job_identity ? String(application.job_identity).trim() : "";
+        var positionName = application.position ? String(application.position).trim().toLowerCase() : "";
+        var resolvedCompany = company || application.company || null;
+        var companyName = resolvedCompany && resolvedCompany.name
+            ? String(resolvedCompany.name).trim().toLowerCase()
+            : "";
+
+        return (
+            jobIdentity === "Y7V5" ||
+            companyName === "guest visitor" ||
+            positionName === "guest visitor"
+        );
     }
 
     _isCvActivity(activity) {
