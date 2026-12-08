@@ -1,20 +1,5 @@
 part of 'model.dart';
 
-// {
-//   "id": 159,
-//   "job_application_id": 81,
-//   "ip_address": "",
-//   "activity_type": "JOB_UPDATED",
-//   "path": "",
-//   "user_agent": "",
-//   "notes": "Email notification by jobstreet",
-//   "activity_date": "2026-11-11T07:49:00.000Z",
-//   "status": 2,
-//   "created_at": "2026-11-11T08:21:47.614Z",
-//   "updated_at": "2026-11-11T08:21:47.614Z",
-//   "job_application_activity_location": {},
-// }
-
 class JobApplicationActivityModel extends Equatable {
   final int? id;
   final int? jobApplicationId;
@@ -27,6 +12,7 @@ class JobApplicationActivityModel extends Equatable {
   final int? status;
   final String? createdAt;
   final String? updatedAt;
+  final String? deletedAt;
   final JobApplicationActivityLocationModel? jobApplicationActivityLocation;
 
   const JobApplicationActivityModel({
@@ -41,8 +27,11 @@ class JobApplicationActivityModel extends Equatable {
     this.status,
     this.createdAt,
     this.updatedAt,
+    this.deletedAt,
     this.jobApplicationActivityLocation,
   });
+
+  bool get isTrashed => deletedAt != null && deletedAt!.trim().isNotEmpty;
 
   factory JobApplicationActivityModel.fromJson(Map<String, dynamic> data) =>
       JobApplicationActivityModel(
@@ -57,13 +46,35 @@ class JobApplicationActivityModel extends Equatable {
         status: Utils.toIntSafe(data['status']),
         createdAt: Utils.toStringSafe(data['created_at']),
         updatedAt: Utils.toStringSafe(data['updated_at']),
+        deletedAt: Utils.toStringSafe(data['deleted_at']),
         jobApplicationActivityLocation:
-            (data['job_application_activity_location'] != null)
+            (data['job_application_activity_location'] is Map &&
+                (data['job_application_activity_location'] as Map).isNotEmpty)
             ? JobApplicationActivityLocationModel.fromJson(
-                data['job_application_activity_location'],
+                Map<String, dynamic>.from(
+                  data['job_application_activity_location'],
+                ),
               )
             : null,
       );
+
+  Map<String, dynamic> toJson() {
+    final normalizedDate = Utils.normalizeApiDateTime(activityDate);
+    final trimmedIp = (ipAddress ?? '').trim();
+    final trimmedPath = (path ?? '').trim();
+    final trimmedUa = (userAgent ?? '').trim();
+
+    return <String, dynamic>{
+      'job_application_id': jobApplicationId,
+      'activity_type': (activityType ?? '').trim(),
+      'status': status ?? 1,
+      'activity_date': normalizedDate,
+      'notes': (notes ?? '').trim(),
+      if (trimmedIp.isNotEmpty) 'ip_address': trimmedIp,
+      if (trimmedPath.isNotEmpty) 'path': trimmedPath,
+      if (trimmedUa.isNotEmpty) 'user_agent': trimmedUa,
+    };
+  }
 
   JobApplicationActivityModel copyWith({
     int? id,
@@ -77,6 +88,7 @@ class JobApplicationActivityModel extends Equatable {
     int? status,
     String? createdAt,
     String? updatedAt,
+    String? deletedAt,
     JobApplicationActivityLocationModel? jobApplicationActivityLocation,
   }) {
     return JobApplicationActivityModel(
@@ -91,6 +103,7 @@ class JobApplicationActivityModel extends Equatable {
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
       jobApplicationActivityLocation:
           jobApplicationActivityLocation ?? this.jobApplicationActivityLocation,
     );
@@ -109,6 +122,7 @@ class JobApplicationActivityModel extends Equatable {
     status,
     createdAt,
     updatedAt,
+    deletedAt,
     jobApplicationActivityLocation,
   ];
 }

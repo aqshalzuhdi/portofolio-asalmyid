@@ -13,31 +13,40 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
   int _lastPage = 1;
   bool _isNextPage = false;
   String _search = '';
-  String _perPage = '6';
+  String _perPage = '10';
+  bool _onlyTrashed = false;
   int _requestId = 0;
+
+  bool get onlyTrashed => _onlyTrashed;
+  String get search => _search;
 
   Future<void> fetch({
     String page = '1',
-    String perPage = '6',
+    String perPage = '10',
     String search = '',
+    bool onlyTrashed = false,
+    bool silent = false,
   }) async {
     final requestId = ++_requestId;
-    
+
     try {
       _currentPage = 1;
       _lastPage = 1;
       _isNextPage = false;
       _search = search;
       _perPage = perPage;
+      _onlyTrashed = onlyTrashed;
 
-      emit(JobApplicationInitial());
+      if (!silent) {
+        emit(JobApplicationInitial());
+      }
 
-      ApiReturnValueModel<List<JobApplicationModel>> result =
-          await JobApplicationService().list(
-            page: page,
-            perPage: perPage,
-            search: search,
-          );
+      final result = await JobApplicationService().list(
+        page: page,
+        perPage: perPage,
+        search: search,
+        onlyTrashed: onlyTrashed,
+      );
 
       if (isClosed || requestId != _requestId) return;
 
@@ -45,11 +54,12 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
         _currentPage = result.meta?.currentPage ?? 1;
         _lastPage = result.meta?.lastPage ?? 1;
 
-        emit(JobApplicationSuccess(result.data!));
+        emit(JobApplicationSuccess(result.data!, onlyTrashed: _onlyTrashed));
       } else {
         emit(JobApplicationFailed(result.message!, result.exception!));
       }
     } catch (e, stackTrace) {
+      if (isClosed || requestId != _requestId) return;
       emit(
         JobApplicationFailed(e.toString(), <String, dynamic>{
           'status': true,
@@ -74,14 +84,18 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
         state is! JobApplicationSuccess) {
       return;
     }
-    
-    print('currentPage: $_currentPage lastPage: $_lastPage');
 
     final requestId = _requestId;
     _isNextPage = true;
 
     final currentState = state as JobApplicationSuccess;
-    emit(JobApplicationSuccess(currentState.data, isNextPage: _isNextPage));
+    emit(
+      JobApplicationSuccess(
+        currentState.data,
+        isNextPage: true,
+        onlyTrashed: _onlyTrashed,
+      ),
+    );
 
     try {
       final nextPage = _currentPage + 1;
@@ -90,6 +104,7 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
         page: nextPage.toString(),
         perPage: _perPage,
         search: _search,
+        onlyTrashed: _onlyTrashed,
       );
 
       if (isClosed || requestId != _requestId) return;
@@ -100,22 +115,98 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
         _currentPage = result.meta?.currentPage ?? _currentPage;
         _lastPage = result.meta?.lastPage ?? _lastPage;
 
-        emit(JobApplicationSuccess([...currentState.data, ...data]));
-      } else {
-        emit(JobApplicationSuccess(currentState.data));
-
-        Utils.log(
-          'JobApplicationCubit fetchNextPage failed: ${result.message}',
+        emit(
+          JobApplicationSuccess([
+            ...currentState.data,
+            ...data,
+          ], onlyTrashed: _onlyTrashed),
         );
+      } else {
+        emit(
+          JobApplicationSuccess(currentState.data, onlyTrashed: _onlyTrashed),
+        );
+        Utils.log('JobApplicationCubit fetchNextPage failed: ${result.message}');
       }
     } catch (e) {
       Utils.log('JobApplicationCubit fetchNextPage catch: $e');
-
-      if (!isClosed) {
-        emit(JobApplicationSuccess(currentState.data));
+      if (!isClosed && requestId == _requestId) {
+        emit(
+          JobApplicationSuccess(currentState.data, onlyTrashed: _onlyTrashed),
+        );
       }
     } finally {
       _isNextPage = false;
+    }
+  }
+
+  Future<ApiReturnValueModel<JobApplicationModel>> createJobApplication(
+    JobApplicationModel payload,
+  ) async {
+    final result = await JobApplicationService().create(payload);
+    if (result.status == true && !isClosed) {
+      await fetch(
+        page: '1',
+        perPage: _perPage,
+        search: _search,
+        onlyTrashed: _onlyTrashed,
+        silent: true,
+      );
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<JobApplicationModel>> updateJobApplication(
+    int id,
+    JobApplicationModel payload,
+  ) async {
+    final result = await JobApplicationService().update(id, payload);
+    if (result.status == true && !isClosed) {
+      await fetch(
+        page: '1',
+        perPage: _perPage,
+        search: _search,
+        onlyTrashed: _onlyTrashed,
+        silent: true,
+      );
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<bool>> deleteJobApplication(int id) async {
+    final result = await JobApplicationService().delete(id);
+    if (result.status == true && !isClosed) {
+      _removeFromCurrentList(id);
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<bool>> restoreJobApplication(int id) async {
+    final result = await JobApplicationService().restore(id);
+    if (result.status == true && !isClosed) {
+      _removeFromCurrentList(id);
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<bool>> forceDeleteJobApplication(int id) async {
+    final result = await JobApplicationService().forceDelete(id);
+    if (result.status == true && !isClosed) {
+      _removeFromCurrentList(id);
+    }
+    return result;
+  }
+
+  void _removeFromCurrentList(int id) {
+    final currentState = state;
+    if (currentState is JobApplicationSuccess) {
+      final updated = currentState.data.where((item) => item.id != id).toList();
+      emit(
+        JobApplicationSuccess(
+          updated,
+          isNextPage: currentState.isNextPage,
+          onlyTrashed: currentState.onlyTrashed,
+        ),
+      );
     }
   }
 }

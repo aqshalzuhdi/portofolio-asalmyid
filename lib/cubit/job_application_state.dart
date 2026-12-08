@@ -12,14 +12,20 @@ final class JobApplicationInitial extends JobApplicationState {}
 class JobApplicationSuccess extends JobApplicationState {
   final List<JobApplicationModel> data;
   final bool isNextPage;
+  final bool onlyTrashed;
 
-  const JobApplicationSuccess(this.data, {this.isNextPage = false});
+  const JobApplicationSuccess(
+    this.data, {
+    this.isNextPage = false,
+    this.onlyTrashed = false,
+  });
 
   @override
-  List<Object> get props => [data, isNextPage];
+  List<Object> get props => [data, isNextPage, onlyTrashed];
 }
 
-class JobApplicationFailed extends JobApplicationState implements AppFailureState {
+class JobApplicationFailed extends JobApplicationState
+    implements AppFailureState {
   @override
   final String message;
   @override

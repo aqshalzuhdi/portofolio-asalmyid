@@ -1,19 +1,5 @@
 part of 'model.dart';
 
-// {
-//   "job_application_section_items": [
-//     {
-//       "id": 284,
-//       "job_application_section_id": 49,
-//       "item_type": "PARAGRAPH",
-//       "content": "Bertanggung jawab atas sistem dan jaringan, pemeliharaan software dan hardware komputer yang digunakan oleh perusahaan.",
-//       "display_order": 1,
-//       "created_at": "2026-11-20T06:05:26.172Z",
-//       "updated_at": "2026-11-20T06:05:26.172Z"
-//     }
-//   ]
-// }
-
 class JobApplicationSectionItemModel extends Equatable {
   final int? id;
   final int? jobApplicationSectionId;
@@ -22,6 +8,7 @@ class JobApplicationSectionItemModel extends Equatable {
   final int? displayOrder;
   final String? createdAt;
   final String? updatedAt;
+  final String? deletedAt;
 
   const JobApplicationSectionItemModel({
     this.id,
@@ -31,7 +18,10 @@ class JobApplicationSectionItemModel extends Equatable {
     this.displayOrder,
     this.createdAt,
     this.updatedAt,
+    this.deletedAt,
   });
+
+  bool get isTrashed => deletedAt != null && deletedAt!.trim().isNotEmpty;
 
   factory JobApplicationSectionItemModel.fromJson(Map<String, dynamic> data) =>
       JobApplicationSectionItemModel(
@@ -44,7 +34,17 @@ class JobApplicationSectionItemModel extends Equatable {
         displayOrder: Utils.toIntSafe(data['display_order']),
         createdAt: Utils.toStringSafe(data['created_at']),
         updatedAt: Utils.toStringSafe(data['updated_at']),
+        deletedAt: Utils.toStringSafe(data['deleted_at']),
       );
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'job_application_section_id': jobApplicationSectionId,
+      'item_type': (itemType ?? 'PARAGRAPH').trim().toUpperCase(),
+      'content': (content ?? '').trim(),
+      'display_order': displayOrder ?? 1,
+    };
+  }
 
   JobApplicationSectionItemModel copyWith({
     int? id,
@@ -54,6 +54,7 @@ class JobApplicationSectionItemModel extends Equatable {
     int? displayOrder,
     String? createdAt,
     String? updatedAt,
+    String? deletedAt,
   }) {
     return JobApplicationSectionItemModel(
       id: id ?? this.id,
@@ -64,6 +65,7 @@ class JobApplicationSectionItemModel extends Equatable {
       displayOrder: displayOrder ?? this.displayOrder,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
     );
   }
 
@@ -76,5 +78,6 @@ class JobApplicationSectionItemModel extends Equatable {
     displayOrder,
     createdAt,
     updatedAt,
+    deletedAt,
   ];
 }

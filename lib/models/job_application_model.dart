@@ -1,25 +1,5 @@
 part of 'model.dart';
 
-// "job_application": {
-//   "id": 81,
-//   "job_identity": "33ET",
-//   "cv_url": "https://drive.google.com/file/d/12KIfOKexACdN8TzS1tT5O6S_qvd6aKtk/view?usp=drivesdk",
-//   "company_id": 89,
-//   "position": "Programmer/IT",
-//   "job_type": "Contract",
-//   "location": "Kuningan District, West Java",
-//   "source": "Jobstreet",
-//   "apply_in": "Jobstreet",
-//   "applied_at": "2026-11-09T09:02:00.000Z",
-//   "salary": 7000000,
-//   "notes": "Berdasarkan informasi lowongan, posisi ini berfokus pada pengelolaan sistem Smart Factory di lokasi perusahaan; menganalisis permasalahan teknis yang terjadi di lapangan; mengembangkan program sederhana untuk mendukung kebutuhan operasional; melaporkan permasalahan kompleks atau kritis kepada kantor pusat di Korea Selatan; mengoordinasikan sumber daya developer; serta menyesuaikan jadwal pengembangan sistem dengan kebutuhan bisnis;",
-//   "created_at": "2026-11-09T09:13:03.020Z",
-//   "updated_at": "2026-11-09T09:13:11.323Z",
-//   "company": {}
-//   "job_application_sections": [],
-//   "job_application_activities": [],
-// },
-
 class JobApplicationModel extends Equatable {
   final int? id;
   final String? jobIdentity;
@@ -31,10 +11,12 @@ class JobApplicationModel extends Equatable {
   final String? source;
   final String? applyIn;
   final String? appliedAt;
+  final int? status;
   final int? salary;
   final String? notes;
   final String? createdAt;
   final String? updatedAt;
+  final String? deletedAt;
   final CompanyModel? company;
   final List<JobApplicationSectionModel>? jobApplicationSections;
   final List<JobApplicationActivityModel>? jobApplicationActivities;
@@ -50,14 +32,34 @@ class JobApplicationModel extends Equatable {
     this.source,
     this.applyIn,
     this.appliedAt,
+    this.status,
     this.salary,
     this.notes,
     this.createdAt,
     this.updatedAt,
+    this.deletedAt,
     this.company,
     this.jobApplicationSections,
     this.jobApplicationActivities,
   });
+
+  bool get isTrashed => deletedAt != null && deletedAt!.trim().isNotEmpty;
+
+  int get latestStatus {
+    if (jobApplicationActivities != null &&
+        jobApplicationActivities!.isNotEmpty) {
+      return jobApplicationActivities!.first.status ?? status ?? 1;
+    }
+    return status ?? 1;
+  }
+
+  String? get latestActivityDate {
+    if (jobApplicationActivities != null &&
+        jobApplicationActivities!.isNotEmpty) {
+      return jobApplicationActivities!.first.activityDate;
+    }
+    return appliedAt;
+  }
 
   factory JobApplicationModel.fromJson(Map<String, dynamic> data) =>
       JobApplicationModel(
@@ -71,28 +73,59 @@ class JobApplicationModel extends Equatable {
         source: Utils.toStringSafe(data['source']),
         applyIn: Utils.toStringSafe(data['apply_in']),
         appliedAt: Utils.toStringSafe(data['applied_at']),
+        status: Utils.toIntSafe(data['status']),
         salary: Utils.toIntSafe(data['salary']),
         notes: Utils.toStringSafe(data['notes']),
         createdAt: Utils.toStringSafe(data['created_at']),
         updatedAt: Utils.toStringSafe(data['updated_at']),
-        company: (data['company'] != null)
+        deletedAt: Utils.toStringSafe(data['deleted_at']),
+        company: (data['company'] is Map<String, dynamic>)
             ? CompanyModel.fromJson(data['company'])
             : null,
-        jobApplicationSections: (data['job_application_sections'] != null)
+        jobApplicationSections: (data['job_application_sections'] is Iterable)
             ? List<JobApplicationSectionModel>.from(
-                data['job_application_sections'].map(
-                  (e) => JobApplicationSectionModel.fromJson(e),
+                (data['job_application_sections'] as Iterable).map(
+                  (e) => JobApplicationSectionModel.fromJson(
+                    Map<String, dynamic>.from(e),
+                  ),
                 ),
-              ).toList()
+              )
             : null,
-        jobApplicationActivities: (data['job_application_activities'] != null)
+        jobApplicationActivities:
+            (data['job_application_activities'] is Iterable)
             ? List<JobApplicationActivityModel>.from(
-                data['job_application_activities'].map(
-                  (e) => JobApplicationActivityModel.fromJson(e),
+                (data['job_application_activities'] as Iterable).map(
+                  (e) => JobApplicationActivityModel.fromJson(
+                    Map<String, dynamic>.from(e),
+                  ),
                 ),
-              ).toList()
+              )
             : null,
       );
+
+  Map<String, dynamic> toJson({bool isCreate = false}) {
+    final trimmedIdentity = (jobIdentity ?? '').trim();
+    final trimmedCvUrl = (cvUrl ?? '').trim();
+    final normalizedAppliedAt = Utils.normalizeApiDateTime(appliedAt);
+
+    return <String, dynamic>{
+      if (!isCreate && trimmedIdentity.isNotEmpty)
+        'job_identity': trimmedIdentity,
+      if (isCreate && trimmedIdentity.isNotEmpty)
+        'job_identity': trimmedIdentity,
+      if (trimmedCvUrl.isNotEmpty) 'cv_url': trimmedCvUrl,
+      'company_id': companyId,
+      'position': (position ?? '').trim(),
+      'job_type': (jobType ?? '').trim(),
+      'location': (location ?? '').trim(),
+      'source': (source ?? '').trim(),
+      'apply_in': (applyIn ?? '').trim(),
+      'applied_at': normalizedAppliedAt,
+      if (status != null) 'status': status,
+      'salary': salary ?? 0,
+      'notes': (notes ?? '').trim(),
+    };
+  }
 
   JobApplicationModel copyWith({
     int? id,
@@ -105,10 +138,12 @@ class JobApplicationModel extends Equatable {
     String? source,
     String? applyIn,
     String? appliedAt,
+    int? status,
     int? salary,
     String? notes,
     String? createdAt,
     String? updatedAt,
+    String? deletedAt,
     CompanyModel? company,
     List<JobApplicationSectionModel>? jobApplicationSections,
     List<JobApplicationActivityModel>? jobApplicationActivities,
@@ -124,10 +159,12 @@ class JobApplicationModel extends Equatable {
       source: source ?? this.source,
       applyIn: applyIn ?? this.applyIn,
       appliedAt: appliedAt ?? this.appliedAt,
+      status: status ?? this.status,
       salary: salary ?? this.salary,
       notes: notes ?? this.notes,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
       company: company ?? this.company,
       jobApplicationSections:
           jobApplicationSections ?? this.jobApplicationSections,
@@ -148,10 +185,12 @@ class JobApplicationModel extends Equatable {
     source,
     applyIn,
     appliedAt,
+    status,
     salary,
     notes,
     createdAt,
     updatedAt,
+    deletedAt,
     company,
     jobApplicationSections,
     jobApplicationActivities,
