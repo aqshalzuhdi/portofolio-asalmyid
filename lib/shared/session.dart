@@ -5,6 +5,7 @@ class Session {
 
   static const String _sessionKey = 'session';
   static const String _userKey = 'user';
+  static const String _deviceIdKey = 'notification_device_id';
 
   static Future<void> setSession({required String session}) async {
     await _storage.write(key: _sessionKey, value: session);
@@ -21,27 +22,42 @@ class Session {
   static Future<UserModel?> getUser() async {
     final data = await _storage.read(key: _userKey);
 
-    if(data == null || data.isEmpty) return null;
+    if (data == null || data.isEmpty) return null;
 
     return UserModel.fromJson(jsonDecode(data));
   }
 
+  static Future<String> getOrCreateDeviceId({String? hardwareId}) async {
+    final existing = await _storage.read(key: _deviceIdKey);
+    if (existing != null && existing.trim().isNotEmpty) {
+      return existing.trim();
+    }
+
+    final cleanHw = (hardwareId ?? '').trim();
+    final generated = cleanHw.isNotEmpty
+        ? cleanHw
+        : 'flutter_${DateTime.now().microsecondsSinceEpoch}';
+
+    await _storage.write(key: _deviceIdKey, value: generated);
+    return generated;
+  }
+
   static Future<void> clearSession() async {
     await _storage.delete(key: _sessionKey);
+    await _storage.delete(key: _userKey);
   }
 
   static Future<bool> isAuthenticated() async {
     var verifySession = await AuthService().verifySession();
 
-    if(verifySession.unauthorized == true) {
-      clearSession();
+    if (verifySession.unauthorized == true) {
+      await clearSession();
       return false;
     }
 
-    setUser(user: verifySession.data!);
+    if (verifySession.data != null) {
+      await setUser(user: verifySession.data!);
+    }
     return true;
-
-    // final session = await getSession();
-    // return session != null && session.isNotEmpty;
   }
 }
