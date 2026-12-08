@@ -528,6 +528,7 @@ class _JobApplicationActivityPageState
             'formattedDate': Utils.formatDateTime(
               item.activityDate,
               withDay: true,
+              referenceDate: Utils.parseDateTimeSafe(item.createdAt),
             ),
             'notes': item.notes ?? '',
             'ipAddress': item.ipAddress ?? '',
@@ -1243,8 +1244,8 @@ class _JobApplicationDetail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final activities = data?.jobApplicationActivities;
-    final latestActivityDate = (activities != null && activities.isNotEmpty)
-        ? activities.first.activityDate
+    final latestActivity = (activities != null && activities.isNotEmpty)
+        ? activities.first
         : null;
 
     return Column(
@@ -1315,13 +1316,23 @@ class _JobApplicationDetail extends StatelessWidget {
                     Expanded(
                       child: _BadgeJobApplicationDetailWidget(
                         title: 'APPLIED AT',
-                        content: Utils.formatDateTime(data?.appliedAt),
+                        content: Utils.formatDateTime(
+                          data?.appliedAt,
+                          referenceDate: Utils.parseDateTimeSafe(
+                            data?.createdAt,
+                          ),
+                        ),
                       ),
                     ),
                     Expanded(
                       child: _BadgeJobApplicationDetailWidget(
                         title: 'LATEST ACTIVITY',
-                        content: Utils.formatDateTime(latestActivityDate),
+                        content: Utils.formatDateTime(
+                          latestActivity?.activityDate,
+                          referenceDate: Utils.parseDateTimeSafe(
+                            latestActivity?.createdAt,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -1855,7 +1866,9 @@ class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (item.activityType.isNotEmpty && (item.activityType == 'JOB_AUTO' || item.activityType == 'JOB_CREATED')) ...[
+                        if (item.activityType.isNotEmpty &&
+                            (item.activityType == 'JOB_AUTO' ||
+                                item.activityType == 'JOB_CREATED')) ...[
                           const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -1865,7 +1878,10 @@ class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: kWarningBgColor,
                               borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: kWarningBorderColor, width: 1),
+                              border: Border.all(
+                                color: kWarningBorderColor,
+                                width: 1,
+                              ),
                             ),
                             child: Text(
                               'AUTO', //item.activityType,
@@ -3495,7 +3511,10 @@ class _ActivityFormSheetState extends State<_ActivityFormSheet> {
         : options.first.code;
 
     final initialDate = _isEdit
-        ? Utils.normalizeApiDateTime(item?.activityDate)
+        ? Utils.formatInitialInputDateTime(
+            item?.activityDate,
+            referenceDate: Utils.parseDateTimeSafe(item?.createdAt),
+          )
         : Utils.formatInputDateTime(DateTime.now());
 
     _activityDateController = TextEditingController(text: initialDate);
@@ -3515,7 +3534,8 @@ class _ActivityFormSheetState extends State<_ActivityFormSheet> {
   Future<void> _pickDateTime() async {
     FocusScope.of(context).unfocus();
     final initial =
-        Utils.parseDateTimeSafe(_activityDateController.text) ?? DateTime.now();
+        Utils.parseInputDateTime(_activityDateController.text) ??
+        DateTime.now();
 
     final pickedDate = await showDatePicker(
       context: context,
