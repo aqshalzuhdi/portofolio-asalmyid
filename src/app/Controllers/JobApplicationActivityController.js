@@ -253,6 +253,87 @@ class JobApplicationActivityController extends Controller {
         }
     }
 
+    _dispatchHrViewNotification(jobApplication, activityRecord, ipLogMeta) {
+        try {
+            var isGuest = String(jobApplication.job_identity || "").toUpperCase() === JobApplicationActivityController.GUEST_JOB_IDENTITY;
+            var companyName = "";
+
+            if (!isGuest && jobApplication.company_id) {
+                var company = Company.find(jobApplication.company_id);
+                if (company && company.name) {
+                    companyName = String(company.name).trim();
+                }
+            }
+
+            var locationLabel = "";
+            if (ipLogMeta && ipLogMeta.status && ipLogMeta.id) {
+                var locRecord = JobApplicationActivityLocation.find(ipLogMeta.id);
+                if (locRecord) {
+                    var locParts = [];
+                    if (locRecord.city) locParts.push(String(locRecord.city).trim());
+                    if (locRecord.country_name) locParts.push(String(locRecord.country_name).trim());
+                    locationLabel = locParts.join(", ");
+                }
+            }
+
+            var visitPath = activityRecord.path || "/";
+            var ipAddress = activityRecord.ip_address || "";
+            var title = isGuest
+                ? "Visitor Membuka Portfolio"
+                : ("HR View: " + (companyName || jobApplication.job_identity));
+
+            var body = isGuest
+                ? ("Pengunjung membuka " + visitPath + (locationLabel ? " dari " + locationLabel : (ipAddress ? " (" + ipAddress + ")" : "")))
+                : ("Posisi " + (jobApplication.position || jobApplication.job_identity) + " dibuka pada " + visitPath + (locationLabel ? " dari " + locationLabel : ""));
+
+            var dataPayload = {
+                route: "/job-application/detail",
+                job_identity: String(jobApplication.job_identity || ""),
+                job_application_id: jobApplication.id,
+                activity_id: activityRecord.id,
+                ip_address: ipAddress,
+                path: visitPath
+            };
+
+            var notifRes = Notification.create({
+                type: "hr_view",
+                title: title,
+                body: body,
+                data_payload: dataPayload,
+                is_read: 0,
+                read_at: "",
+                delivery_status: "pending",
+                retry_count: 0,
+                last_error: "",
+                sent_at: ""
+            });
+
+            if (!notifRes || !notifRes.status || !notifRes.data || !notifRes.data.id) {
+                return {
+                    status: false,
+                    message: notifRes ? notifRes.message : "Failed to create notification record."
+                };
+            }
+
+            var dispatchRes = QueueDispatcherService.dispatch(
+                "SendFcmNotificationJob",
+                { notification_id: notifRes.data.id },
+                { queue: "notifications" }
+            );
+
+            return {
+                status: true,
+                notification_id: notifRes.data.id,
+                job_id: dispatchRes && dispatchRes.job ? dispatchRes.job.id : null
+            };
+        } catch (err) {
+            return {
+                status: false,
+                message: err && err.message ? err.message : String(err)
+            };
+        }
+    }
+
     hr_view(request) {
         var payload = request.except(["job_identity_id", "activity_date", "notes"]);
         var data = (payload && payload.data && typeof payload.data === "object")
@@ -336,6 +417,7 @@ class JobApplicationActivityController extends Controller {
         if (activityResult && activityResult.status && activityResult.data && activityResult.data.id) {
             var ipLogMeta = this._recordVisitorIpLog(activityResult.data.id, ipAddress);
             activityResult.ip_log = ipLogMeta;
+            activityResult.notification = this._dispatchHrViewNotification(jobApplication, activityResult.data, ipLogMeta);
         }
 
         return activityResult;
