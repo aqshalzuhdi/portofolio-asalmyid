@@ -374,7 +374,7 @@ class _ApplicationFunnelCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final stages = funnel.stages ?? const <AnalyticsFunnelStageModel>[];
     final dropOff = funnel.dropOff ?? const AnalyticsFunnelDropOffModel();
-    final topStage = dropOff.topStage ?? const AnalyticsDropOffTopStageModel();
+    // final topStage = dropOff.topStage ?? const AnalyticsDropOffTopStageModel();
     final rejectedBreakdown =
         dropOff.rejectedBreakdown ?? const AnalyticsRejectedBreakdownModel();
     final ghostedAndExpired =
