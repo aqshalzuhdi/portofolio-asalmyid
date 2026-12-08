@@ -11,6 +11,8 @@ import 'package:portofolio_backoffice_asalmyid_flutter/cubit/dashboard_latest_ac
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/dashboard_overview_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/job_application_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/job_application_find_cubit.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/cubit/notification_cubit.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/services/service.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/shared/shared.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/ui/pages/page.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/ui/widgets/widget.dart';
@@ -19,6 +21,7 @@ void main() async {
   WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
 
   await dotenv.load(fileName: '.env');
+  await PushNotificationService.instance.initialize();
 
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
 
@@ -127,6 +130,7 @@ class MyApp extends StatelessWidget {
         BlocProvider(create: (_) => JobApplicationCubit()),
         BlocProvider(create: (_) => JobApplicationFindCubit()),
         BlocProvider(create: (_) => AnalyticsCubit()),
+        BlocProvider(create: (_) => NotificationCubit()),
       ],
       child: GetMaterialApp(
         debugShowCheckedModeBanner: (kDebugMode || Config.isDebug || Config.environment != 'production'),

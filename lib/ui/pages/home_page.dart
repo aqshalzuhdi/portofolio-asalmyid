@@ -1,5 +1,3 @@
-// ignore_for_file: use_build_context_synchronously
-
 part of 'page.dart';
 
 class HomePage extends StatefulWidget {
@@ -10,14 +8,14 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
-  // Siapkan ScrollController
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   late ScrollController _scrollController;
   bool _isScrolled = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initialize();
 
     _scrollController = ScrollController();
@@ -31,16 +29,34 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      context.read<NotificationCubit>().fetchUnreadCount();
+    }
+  }
+
   Future<void> _initialize() async {
     context.read<DashboardOverviewCubit>().fetch();
     context.read<DashboardLatestActivityCubit>().fetch();
 
     bool isAuthenticated = await Session.isAuthenticated();
+    await PushNotificationService.instance.syncDeviceToken();
     if (!mounted) return;
+
+    final notifCubit = context.read<NotificationCubit>();
+    notifCubit.fetchUnreadCount();
+    PushNotificationService.instance.onForegroundNotificationReceived = () {
+      if (mounted) {
+        notifCubit.fetchUnreadCount();
+      }
+    };
+    PushNotificationService.instance.handleInitialMessage();
 
     Utils.log(('isAuthenticated: ') + isAuthenticated.toString());
 
     if (!isAuthenticated) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -54,20 +70,28 @@ class _HomePageState extends State<HomePage> {
       Get.off(() => LoginPage());
       return;
     }
-
-    // var sessionToken = await Session.getSession();
-    // Utils.log(('sess: ') + sessionToken.toString());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _scrollController.dispose();
     super.dispose();
   }
 
   Future<void> _refreshData() async {
     _initialize();
-    // await Future.delayed(const Duration(seconds: 2));
+  }
+
+  int _resolveEffectiveUnreadCount(
+    BuildContext context,
+    NotificationState notifState,
+  ) {
+    int unreadCount = context.read<NotificationCubit>().unreadCount;
+    if (notifState is NotificationSuccess) {
+      unreadCount = notifState.badgeCount;
+    }
+    return unreadCount;
   }
 
   @override
@@ -103,12 +127,6 @@ class _HomePageState extends State<HomePage> {
         'iconColor': const Color(0xFFA31A13),
         'bgColor': const Color(0xFFFFDDD7),
       },
-      // {
-      //   'label': 'More Hub',
-      //   'icon': Icons.grid_view_rounded,
-      //   'iconColor': const Color(0xFF3D3E4D),
-      //   'bgColor': const Color(0xFFE6E8FA),
-      // },
     ];
 
     return InitialPage(
@@ -137,40 +155,58 @@ class _HomePageState extends State<HomePage> {
         },
       ),
       appBarActions: [
-        Stack(
-          alignment: Alignment.center,
-          children: [
-            IconButton(
-              icon: Icon(
-                Icons.notifications_none_rounded,
-                color: kBlackColor,
-                size: 28,
-              ),
-              onPressed: () {},
-            ),
-            Positioned(
-              top: 12,
-              right: 12,
-              child: Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: Colors.redAccent,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 1.5),
+        BlocBuilder<NotificationCubit, NotificationState>(
+          builder: (context, notifState) {
+            final unreadCount = _resolveEffectiveUnreadCount(
+              context,
+              notifState,
+            );
+
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                IconButton(
+                  icon: Icon(
+                    Icons.notifications_none_rounded,
+                    color: kBlackColor,
+                    size: 28,
+                  ),
+                  onPressed: () async {
+                    final notifCubit = context.read<NotificationCubit>();
+                    await Get.to(() => const NotificationPage());
+                    if (mounted) {
+                      notifCubit.fetchUnreadCount();
+                    }
+                  },
                 ),
-              ),
-            ),
-          ],
+                if (unreadCount > 0)
+                  Positioned(
+                    top: 8,
+                    right: (unreadCount > 9) ? 4 : 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.redAccent,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
+                      child: Text(
+                        (unreadCount > 9) ? '9+' : unreadCount.toString(),
+                        style: textStyle.copyWith(
+                          fontSize: 9,
+                          fontWeight: bold,
+                          color: kWhiteColor,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
-        // const SizedBox(width: 8),
-        // const Padding(
-        //   padding: EdgeInsets.only(right: 16),
-        //   child: CircleAvatar(
-        //     radius: 16,
-        //     backgroundImage: NetworkImage('https://i.pravatar.cc/150?img=47'),
-        //   ),
-        // ),
       ],
       stickyHeaderHeight: MediaQuery.of(context).size.height / 5,
       stickyHeader: Container(
@@ -231,7 +267,7 @@ class _HomePageState extends State<HomePage> {
                 );
               },
             ),
-            SizedBox(height: 8),
+            const SizedBox(height: 8),
             Text(
               'Engagement Monitoring',
               style: TextStyle(
@@ -288,7 +324,6 @@ class _HomePageState extends State<HomePage> {
       ),
       children: [
         Container(
-          // margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: kWhiteColor,
@@ -316,24 +351,12 @@ class _HomePageState extends State<HomePage> {
                       letterSpacing: 0.5,
                     ),
                   ),
-                  // InkWell(
-                  //   onTap: () {},
-                  //   child: Text(
-                  //     'Quick Actions',
-                  //     style: textStyle.copyWith(
-                  //       fontSize: 14,
-                  //       fontWeight: semiBold,
-                  //       color: kGreyColor,
-                  //     ),
-                  //   ),
-                  // ),
                 ],
               ),
-              // const SizedBox(height: 8),
               GridView.builder(
                 shrinkWrap: true,
                 itemCount: menuItemData.length,
-                physics: NeverScrollableScrollPhysics(),
+                physics: const NeverScrollableScrollPhysics(),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 5,
                   crossAxisSpacing: 8,
@@ -366,7 +389,7 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
         ),
-        _JobApplicationOverviewWidget(),
+        const _JobApplicationOverviewWidget(),
         _LatestActivityWidget(
           onTap: () {
             widget.onNavigate(2);
@@ -399,7 +422,6 @@ class _HrEngagementCard extends StatelessWidget {
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        // mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -425,7 +447,6 @@ class _HrEngagementCard extends StatelessWidget {
                   ? (valueScaleDown)
                         ? FittedBox(
                             fit: BoxFit.scaleDown,
-                            // alignment: Alignment.centerLeft,
                             child: Text(
                               value,
                               style: textStyle.copyWith(
@@ -529,7 +550,7 @@ class _JobApplicationOverviewWidget extends StatelessWidget {
     return BlocBuilder<DashboardOverviewCubit, DashboardOverviewState>(
       builder: (context, state) {
         return Container(
-          padding: EdgeInsets.only(top: 24),
+          padding: const EdgeInsets.only(top: 24),
           child: Column(
             children: [
               Row(
@@ -676,7 +697,7 @@ class _OverviewCard extends StatelessWidget {
             ),
           )
         : Container(
-            padding: EdgeInsets.symmetric(vertical: 6, horizontal: 16),
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
             decoration: BoxDecoration(
               color: kWhiteColor,
               borderRadius: BorderRadius.circular(14),
@@ -708,9 +729,8 @@ class _OverviewCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    // const SizedBox(width: 8),
                     Container(
-                      padding: EdgeInsets.all(8),
+                      padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(24),
                         color: iconBgColor,
@@ -719,7 +739,6 @@ class _OverviewCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                // const Spacer(),
                 const SizedBox(height: 8),
                 Text(
                   value,
@@ -750,7 +769,7 @@ class _LatestActivityWidget extends StatelessWidget {
     >(
       builder: (context, state) {
         return Container(
-          padding: EdgeInsets.only(top: 24),
+          padding: const EdgeInsets.only(top: 24),
           child: Column(
             children: [
               Row(
@@ -778,7 +797,7 @@ class _LatestActivityWidget extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                     onTap: onTap,
                     child: Padding(
-                      padding: const EdgeInsets.all(4),
+                      padding: EdgeInsets.all(4),
                       child: Text(
                         'Show All',
                         style: TextStyle(
@@ -798,8 +817,6 @@ class _LatestActivityWidget extends StatelessWidget {
                   shrinkWrap: true,
                   scrollDirection: Axis.horizontal,
                   clipBehavior: Clip.none,
-                  // padding: const EdgeInsets.symmetric(horizontal: 24),
-                  // physics: const NeverScrollableScrollPhysics(),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 1,
                     mainAxisSpacing: 16,
@@ -833,7 +850,7 @@ class _LatestActivityWidget extends StatelessWidget {
                             .toList()
                       : List.generate(
                           5,
-                          (index) => _LatestActivityCard(
+                          (index) => const _LatestActivityCard(
                             position: '',
                             companyName: '',
                             companyLogoUrl: '',
@@ -896,7 +913,7 @@ class _LatestActivityCard extends StatelessWidget {
         : GestureDetector(
             onTap: onTap,
             child: Container(
-              padding: EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
                 color: kWhiteColor,
                 borderRadius: BorderRadius.circular(14),
@@ -914,17 +931,8 @@ class _LatestActivityCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Row(
-                    // mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      // Container(
-                      //   padding: EdgeInsets.all(8),
-                      //   decoration: BoxDecoration(
-                      //     borderRadius: BorderRadius.circular(24),
-                      //     color: iconBgColor,
-                      //   ),
-                      //   child: Icon(icon, color: iconColor, size: 16),
-                      // ),
                       Container(
                         width: 32,
                         height: 32,
@@ -987,14 +995,12 @@ class _LatestActivityCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  // const Spacer(),
                   Text(
                     activityDate,
                     style: textStyle.copyWith(fontSize: 12, fontWeight: medium),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  // const SizedBox(height: 4),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -1006,23 +1012,19 @@ class _LatestActivityCard extends StatelessWidget {
                         ),
                         if ((salary ?? 0) > 0)
                           Container(
-                            padding: EdgeInsets.symmetric(horizontal: 12),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
                             decoration: BoxDecoration(
                               color: kDarkColor.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(24),
                             ),
                             child: Row(
                               children: [
-                                Row(
-                                  children: [
-                                    Icon(
-                                      Icons.payments,
-                                      size: 10,
-                                      color: kDarkColor,
-                                    ),
-                                    const SizedBox(width: 4),
-                                  ],
+                                Icon(
+                                  Icons.payments,
+                                  size: 10,
+                                  color: kDarkColor,
                                 ),
+                                const SizedBox(width: 4),
                                 Text(
                                   Utils.toIntSafe(salary)?.toIdr() ?? '',
                                   style: textStyle.copyWith(

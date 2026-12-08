@@ -63,4 +63,24 @@ class AuthService {
       );
     }
   }
+
+  Future<ApiReturnValueModel<UserModel>> logout() async {
+    var session = await Session.getSession();
+    var result = await ApiService().exec(
+      action + ('/logout'),
+      HttpMethod.POST,
+      param: jsonEncode(<String, String?>{'session': session}),
+    );
+
+    if (result['status']) {
+      return ApiReturnValueModel(message: result['message'] ?? 'Successfully logged out!');
+    } else {
+      return ApiReturnValueModel(
+        message: (result['message'].toString().toLowerCase() == 'unauthorized')
+            ? "Invalid Credential"
+            : (result['message'] ?? 'Internal Server Error'),
+        exception: result['exception'] ?? {"status": false},
+      );
+    }
+  }
 }
