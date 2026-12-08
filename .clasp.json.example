@@ -28,7 +28,15 @@
         "src/core/Seeder.js",
         "src/core/Model.js",
         "src/core/Controller.js",
-        "src/middleware/Authenticate.js"
+        "src/middleware/Authenticate.js",
+        "src/app/Models/Notification.js",
+        "src/app/Models/NotificationDevice.js",
+        "src/app/Models/Job.js",
+        "src/app/Models/QueueLog.js",
+        "src/app/Services/QueueDispatcherService.js",
+        "src/app/Services/FcmService.js",
+        "src/app/Jobs/SendFcmNotificationJob.js",
+        "src/app/Services/QueueWorkerService.js"
     ],
     "skipSubdirectories": false
 }
