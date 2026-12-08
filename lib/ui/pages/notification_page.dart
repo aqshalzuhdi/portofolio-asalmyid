@@ -91,7 +91,11 @@ class _NotificationPageState extends State<NotificationPage>
           .toList();
     }
     return items
-        .where((item) => !_isPendingStatus(item.deliveryStatus))
+        .where(
+          (item) =>
+              _isSentStatus(item.deliveryStatus) ||
+              _isFailedStatus(item.deliveryStatus),
+        )
         .toList();
   }
 
