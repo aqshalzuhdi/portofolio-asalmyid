@@ -33,7 +33,17 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _refreshData() async {
-    context.read<DashboardOverviewCubit>().fetch();
+    await context.read<DashboardOverviewCubit>().fetch();
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _openPage(Widget page) async {
+    await Get.to(() => page);
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   Future<void> _confirmAndLogout() async {
@@ -43,9 +53,10 @@ class _ProfilePageState extends State<ProfilePage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: kWhiteColor,
+        surfaceTintColor: kTransparentColor,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: Color(0xFFE4E4E7), width: 1),
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: kBorderColor, width: 1),
         ),
         title: Text(
           'Logout',
@@ -110,13 +121,19 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     const techStacks = ['Laravel', 'Flutter', 'MySQL'];
 
-    return FutureBuilder(
+    return FutureBuilder<UserModel?>(
       future: Session.getUser(),
       builder: (context, snapshot) {
-        final sessionName = (snapshot.data?.name ?? '').trim();
+        final sessionUser = snapshot.data;
+        final sessionName = (sessionUser?.name ?? '').trim();
+        final sessionUsername = (sessionUser?.username ?? '').trim();
+        final sessionEmail = (sessionUser?.email ?? '').trim();
+
         final displayName = sessionName.isNotEmpty
             ? sessionName
-            : 'Muhammad Aqshal Falasifah Zuhdi';
+            : (sessionUsername.isNotEmpty
+                  ? sessionUsername
+                  : 'Muhammad Aqshal Falasifah Zuhdi');
 
         return InitialPage(
           onRefresh: _refreshData,
@@ -125,22 +142,27 @@ class _ProfilePageState extends State<ProfilePage> {
             alternativeText: _isScrolled ? displayName : null,
           ),
           children: [
-            _buildProfileHeaderCard(displayName, techStacks),
+            _buildProfileHeaderCard(
+              sessionUser: sessionUser,
+              displayName: displayName,
+              username: sessionUsername,
+              email: sessionEmail,
+              techStacks: techStacks,
+            ),
             const SizedBox(height: 24),
             _buildOverviewSummaryBar(),
             const SizedBox(height: 24),
             _buildSectionHeader(
-              icon: Icons.school_outlined,
-              title: 'Education',
+              icon: Icons.folder_outlined,
+              title: 'Portfolio & Master Data',
             ),
             const SizedBox(height: 10),
-            _buildEducationCard(),
+            _buildMasterDataMenuCard(),
             const SizedBox(height: 24),
             _buildSectionHeader(icon: Icons.tune_rounded, title: 'Account'),
             const SizedBox(height: 10),
             _buildAccountMenuCard(),
             const SizedBox(height: 28),
-            // _buildLogoutButton(),
             ButtonWidget(
               text: 'Logout',
               loadingText: 'Signing out...',
@@ -148,6 +170,7 @@ class _ProfilePageState extends State<ProfilePage> {
               iconLeading: true,
               height: 42,
               fontSize: 13,
+              borderRadius: 8,
               color: const Color(0xFFFEF2F2),
               textColor: kRedColor,
               borderColor: const Color(0xFFFECACA),
@@ -161,7 +184,18 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _buildProfileHeaderCard(String displayName, List<String> techStacks) {
+  Widget _buildProfileHeaderCard({
+    required UserModel? sessionUser,
+    required String displayName,
+    required String username,
+    required String email,
+    required List<String> techStacks,
+  }) {
+    final accountMeta = [
+      if (username.isNotEmpty) '@$username',
+      if (email.isNotEmpty) email,
+    ].join(' · ');
+
     return Column(
       children: [
         Stack(
@@ -173,8 +207,8 @@ class _ProfilePageState extends State<ProfilePage> {
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFFFAFAFA),
-                border: Border.all(color: const Color(0xFFE4E4E7), width: 1),
+                color: kBgSurfaceColor,
+                border: Border.all(color: kBorderColor, width: 1),
               ),
               child: ClipOval(
                 child: Image.network(
@@ -182,7 +216,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   fit: BoxFit.cover,
                   errorBuilder: (context, error, stackTrace) {
                     return Container(
-                      color: const Color(0xFFF4F4F5),
+                      color: kSurfaceMutedColor,
                       alignment: Alignment.center,
                       child: Icon(
                         Icons.person_outline_rounded,
@@ -201,7 +235,13 @@ class _ProfilePageState extends State<ProfilePage> {
                 color: kBlackColor,
                 shape: const CircleBorder(),
                 child: InkWell(
-                  onTap: () => Get.to(() => UserPage()),
+                  onTap: () {
+                    if (sessionUser?.id != null) {
+                      _openPage(UserFormPage(user: sessionUser));
+                    } else {
+                      _openPage(const UserPage());
+                    }
+                  },
                   customBorder: const CircleBorder(),
                   child: Container(
                     width: 32,
@@ -242,6 +282,20 @@ class _ProfilePageState extends State<ProfilePage> {
             color: kGreyColor,
           ),
         ),
+        if (accountMeta.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            accountMeta,
+            textAlign: TextAlign.center,
+            style: textStyle.copyWith(
+              fontSize: 11,
+              fontWeight: regular,
+              color: kTextMutedColor,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
         const SizedBox(height: 14),
         Wrap(
           alignment: WrapAlignment.center,
@@ -251,9 +305,9 @@ class _ProfilePageState extends State<ProfilePage> {
             return Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFFF4F4F5),
+                color: kSurfaceMutedColor,
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFFE4E4E7), width: 1),
+                border: Border.all(color: kBorderColor, width: 1),
               ),
               child: Text(
                 tech,
@@ -288,8 +342,8 @@ class _ProfilePageState extends State<ProfilePage> {
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
           decoration: BoxDecoration(
             color: kWhiteColor,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE4E4E7), width: 1),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: kBorderColor, width: 1),
           ),
           child: Row(
             children: [
@@ -298,13 +352,13 @@ class _ProfilePageState extends State<ProfilePage> {
                 value: totalApply,
                 isLoading: isLoading,
               ),
-              Container(width: 1, height: 28, color: const Color(0xFFE4E4E7)),
+              Container(width: 1, height: 28, color: kBorderColor),
               _ProfileMetricItem(
                 label: 'CV Views',
                 value: totalViews,
                 isLoading: isLoading,
               ),
-              Container(width: 1, height: 28, color: const Color(0xFFE4E4E7)),
+              Container(width: 1, height: 28, color: kBorderColor),
               _ProfileMetricItem(
                 label: 'Visitors',
                 value: uniqueVisitors,
@@ -335,93 +389,44 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _buildEducationCard() {
-    return Material(
-      color: kWhiteColor,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: () => Get.to(() => EducationPage()),
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE4E4E7), width: 1),
+  Widget _buildMasterDataMenuCard() {
+    return Container(
+      decoration: BoxDecoration(
+        color: kWhiteColor,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: kBorderColor, width: 1),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          _ProfileMenuTile(
+            icon: Icons.work_outline_rounded,
+            title: 'Experience',
+            subtitle: 'Manage career history, roles, and employment periods',
+            onTap: () => _openPage(const ExperiencePage()),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF4F4F5),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFE4E4E7), width: 1),
-                ),
-                child: Icon(
-                  Icons.school_outlined,
-                  size: 20,
-                  color: kBlackColor,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Politeknik Elektronika Negeri Surabaya',
-                      style: textStyle.copyWith(
-                        fontSize: 13,
-                        fontWeight: bold,
-                        color: kBlackColor,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'Teknik Elektronika · 2020 – 2024',
-                      style: textStyle.copyWith(
-                        fontSize: 12,
-                        fontWeight: regular,
-                        color: kGreyColor,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFAFAFA),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                          color: const Color(0xFFE4E4E7),
-                          width: 1,
-                        ),
-                      ),
-                      child: Text(
-                        'GPA 3.47 / 4.00',
-                        style: textStyle.copyWith(
-                          fontSize: 10,
-                          fontWeight: bold,
-                          color: kBlackColor,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(Icons.chevron_right_rounded, size: 20, color: kGreyColor),
-            ],
+          Divider(height: 1, thickness: 1, color: kBorderColor),
+          _ProfileMenuTile(
+            icon: Icons.school_outlined,
+            title: 'Education',
+            subtitle: 'Manage academic degrees, institutions, and GPA',
+            onTap: () => _openPage(const EducationPage()),
           ),
-        ),
+          Divider(height: 1, thickness: 1, color: kBorderColor),
+          _ProfileMenuTile(
+            icon: Icons.code_rounded,
+            title: 'Skill',
+            subtitle: 'Manage technical stacks, categories, and proficiency',
+            onTap: () => _openPage(const SkillPage()),
+          ),
+          Divider(height: 1, thickness: 1, color: kBorderColor),
+          _ProfileMenuTile(
+            icon: Icons.business_outlined,
+            title: 'Company',
+            subtitle: 'Manage company directory for experiences and applications',
+            onTap: () => _openPage(const CompanyPage()),
+          ),
+        ],
       ),
     );
   }
@@ -430,24 +435,24 @@ class _ProfilePageState extends State<ProfilePage> {
     return Container(
       decoration: BoxDecoration(
         color: kWhiteColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE4E4E7), width: 1),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: kBorderColor, width: 1),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
-          _AccountMenuTile(
-            icon: Icons.lock_outline_rounded,
-            title: 'Change Password & Account',
-            subtitle: 'Manage user credentials and profile data',
-            onTap: () => Get.to(() => UserPage()),
+          _ProfileMenuTile(
+            icon: Icons.person_outline_rounded,
+            title: 'Users & Credentials',
+            subtitle: 'Manage user accounts, usernames, and passwords',
+            onTap: () => _openPage(const UserPage()),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0xFFE4E4E7)),
-          _AccountMenuTile(
+          Divider(height: 1, thickness: 1, color: kBorderColor),
+          _ProfileMenuTile(
             icon: Icons.notifications_none_rounded,
             title: 'Notification Center',
             subtitle: 'Review HR views and delivery status',
-            onTap: () => Get.to(() => const NotificationPage()),
+            onTap: () => _openPage(const NotificationPage()),
           ),
         ],
       ),
@@ -474,8 +479,8 @@ class _ProfileMetricItem extends StatelessWidget {
         children: [
           if (isLoading)
             Shimmer.fromColors(
-              baseColor: Colors.grey.shade300,
-              highlightColor: Colors.grey.shade100,
+              baseColor: kSurfaceMutedColor,
+              highlightColor: kBorderColor,
               child: Container(
                 width: 32,
                 height: 18,
@@ -509,13 +514,13 @@ class _ProfileMetricItem extends StatelessWidget {
   }
 }
 
-class _AccountMenuTile extends StatelessWidget {
+class _ProfileMenuTile extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
 
-  const _AccountMenuTile({
+  const _ProfileMenuTile({
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -536,9 +541,9 @@ class _AccountMenuTile extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF4F4F5),
+                  color: kSurfaceMutedColor,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFE4E4E7), width: 1),
+                  border: Border.all(color: kBorderColor, width: 1),
                 ),
                 child: Icon(icon, size: 18, color: kBlackColor),
               ),

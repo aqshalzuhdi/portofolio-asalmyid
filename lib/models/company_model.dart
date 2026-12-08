@@ -55,6 +55,19 @@ class CompanyModel extends Equatable {
     updatedAt: Utils.toStringSafe(data['updated_at']),
   );
 
+  Map<String, dynamic> toPayload() {
+    return {
+      'name': name ?? '',
+      'email': email ?? '',
+      'phone': phone ?? '',
+      'website': website ?? '',
+      'industry': industry ?? '',
+      'logo': logo ?? '',
+      'address': address ?? '',
+      'description': description ?? '',
+    };
+  }
+
   CompanyModel copyWith({
     int? id,
     String? name,
