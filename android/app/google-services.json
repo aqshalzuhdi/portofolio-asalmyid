@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "977142414616",
+    "project_id": "asalmyid-portfolio",
+    "storage_bucket": "asalmyid-portfolio.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:977142414616:android:7b3bf52614b646fc7bb26d",
+        "android_client_info": {
+          "package_name": "com.example.portofolio_backoffice_asalmyid_flutter"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAQ4I6xDLVCtY9_ZVgHA-zCz7CxCHUp1qg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

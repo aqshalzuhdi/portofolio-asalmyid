@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:equatable/equatable.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/shared/shared.dart';
 
@@ -12,3 +14,5 @@ part 'job_application_section_model.dart';
 part 'job_application_section_item_model.dart';
 part 'job_application_activity_location_model.dart';
 part 'analytics_model.dart';
+part 'notification_model.dart';
+part 'notification_device_model.dart';
