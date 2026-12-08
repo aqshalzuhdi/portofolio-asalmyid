@@ -408,7 +408,7 @@ class JobApplicationActivityController extends Controller {
             path: visitPath,
             user_agent: userAgent,
             activity_type: data.activity_type || "PAGE_VISITED",
-            activity_date: new Date(),
+            activity_date: new Date().toISOString(),
             status: (data.status !== undefined) ? data.status : 3
         });
 
