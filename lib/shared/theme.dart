@@ -14,6 +14,12 @@ Color kRedColor = const Color(0xFFD92D20);
 
 Color kPrimaryColor = const Color(0xff4f46e5);
 
+Color kBgSurfaceColor = const Color(0xFFFAFAFA);
+Color kBorderColor = const Color(0xFFE4E4E7);
+Color kSurfaceMutedColor = const Color(0xFFF4F4F5);
+Color kTextMutedColor = const Color(0xFF71717A);
+Color kSuccessColor = const Color(0xFF059669);
+
 TextStyle textStyle = GoogleFonts.openSans();
 TextStyle blackTextStyle = textStyle.copyWith(color: kBlackColor);
 TextStyle whiteTextStyle = textStyle.copyWith(color: kWhiteColor);

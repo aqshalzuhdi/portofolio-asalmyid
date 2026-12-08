@@ -11,11 +11,14 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   late ScrollController _scrollController;
   bool _isScrolled = false;
+  VoidCallback? _previousForegroundCallback;
+  int _foregroundSyncGeneration = 0;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _registerForegroundNotificationListener();
     _initialize();
 
     _scrollController = ScrollController();
@@ -29,28 +32,44 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     });
   }
 
+  void _registerForegroundNotificationListener() {
+    _previousForegroundCallback =
+        PushNotificationService.instance.onForegroundNotificationReceived;
+    PushNotificationService.instance.onForegroundNotificationReceived = () {
+      _previousForegroundCallback?.call();
+      _syncNotificationBadgeWithRetry();
+    };
+  }
+
+  void _syncNotificationBadgeWithRetry() {
+    if (!mounted) return;
+    final generation = ++_foregroundSyncGeneration;
+    final notifCubit = context.read<NotificationCubit>();
+    notifCubit.fetchUnreadCount();
+
+    Future.delayed(const Duration(seconds: 2), () {
+      if (!mounted || generation != _foregroundSyncGeneration) return;
+      notifCubit.fetchUnreadCount();
+    });
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
-      context.read<NotificationCubit>().fetchUnreadCount();
+      _syncNotificationBadgeWithRetry();
     }
   }
 
   Future<void> _initialize() async {
     context.read<DashboardOverviewCubit>().fetch();
     context.read<DashboardLatestActivityCubit>().fetch();
+    context.read<NotificationCubit>().fetchUnreadCount();
 
     bool isAuthenticated = await Session.isAuthenticated();
     await PushNotificationService.instance.syncDeviceToken();
     if (!mounted) return;
 
-    final notifCubit = context.read<NotificationCubit>();
-    notifCubit.fetchUnreadCount();
-    PushNotificationService.instance.onForegroundNotificationReceived = () {
-      if (mounted) {
-        notifCubit.fetchUnreadCount();
-      }
-    };
+    context.read<NotificationCubit>().fetchUnreadCount();
     PushNotificationService.instance.handleInitialMessage();
 
     Utils.log(('isAuthenticated: ') + isAuthenticated.toString());
@@ -75,19 +94,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    PushNotificationService.instance.onForegroundNotificationReceived =
+        _previousForegroundCallback;
     _scrollController.dispose();
     super.dispose();
   }
 
   Future<void> _refreshData() async {
-    _initialize();
+    await _initialize();
   }
 
   int _resolveEffectiveUnreadCount(
     BuildContext context,
     NotificationState notifState,
   ) {
-    int unreadCount = context.read<NotificationCubit>().unreadCount;
+    int unreadCount = context.read<NotificationCubit>().badgeCount;
     if (notifState is NotificationSuccess) {
       unreadCount = notifState.badgeCount;
     }
@@ -183,22 +204,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   Positioned(
                     top: 8,
                     right: (unreadCount > 9) ? 4 : 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.redAccent,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.white, width: 1.5),
-                      ),
-                      child: Text(
-                        (unreadCount > 9) ? '9+' : unreadCount.toString(),
-                        style: textStyle.copyWith(
-                          fontSize: 9,
-                          fontWeight: bold,
-                          color: kWhiteColor,
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.redAccent,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.white, width: 1.5),
+                        ),
+                        child: Text(
+                          (unreadCount > 9) ? '9+' : unreadCount.toString(),
+                          style: textStyle.copyWith(
+                            fontSize: 9,
+                            fontWeight: bold,
+                            color: kWhiteColor,
+                          ),
                         ),
                       ),
                     ),

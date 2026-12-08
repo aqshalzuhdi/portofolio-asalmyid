@@ -1,0 +1,265 @@
+import 'package:bloc/bloc.dart';
+import 'package:equatable/equatable.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/models/model.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/services/service.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/shared/shared.dart';
+
+part 'user_state.dart';
+
+class UserCubit extends Cubit<UserState> {
+  UserCubit() : super(UserInitial());
+
+  final UserService _service = UserService();
+
+  int _currentPage = 1;
+  int _lastPage = 1;
+  bool _isNextPage = false;
+  String _search = '';
+  String _perPage = '10';
+  bool _onlyTrashed = false;
+  int _requestId = 0;
+
+  bool get onlyTrashed => _onlyTrashed;
+  String get search => _search;
+
+  Future<void> fetch({
+    String page = '1',
+    String perPage = '10',
+    String? search,
+    bool? onlyTrashed,
+  }) async {
+    final requestId = ++_requestId;
+    final resolvedSearch = search ?? _search;
+    final resolvedTrashed =
+        Config.isDebug ? (onlyTrashed ?? _onlyTrashed) : false;
+
+    try {
+      _currentPage = 1;
+      _lastPage = 1;
+      _isNextPage = false;
+      _search = resolvedSearch;
+      _perPage = perPage;
+      _onlyTrashed = resolvedTrashed;
+
+      emit(UserInitial());
+
+      final result = await _service.list(
+        page: page,
+        perPage: perPage,
+        search: resolvedSearch,
+        onlyTrashed: resolvedTrashed,
+      );
+
+      if (isClosed || requestId != _requestId) return;
+
+      if (result.status == true && result.data != null) {
+        _currentPage = result.meta?.currentPage ?? 1;
+        _lastPage = result.meta?.lastPage ?? 1;
+
+        emit(
+          UserSuccess(
+            result.data!,
+            onlyTrashed: _onlyTrashed,
+            search: _search,
+          ),
+        );
+      } else {
+        emit(
+          UserFailed(
+            result.message ?? 'Failed to load users.',
+            result.exception ?? {'status': false},
+          ),
+        );
+      }
+    } catch (e, stackTrace) {
+      if (isClosed || requestId != _requestId) return;
+      emit(
+        UserFailed(e.toString(), <String, dynamic>{
+          'status': true,
+          'title': 'Cubit Exception',
+          'subTitle': e.runtimeType.toString(),
+          'message': e.toString(),
+          'stackOffset': stackTrace.toString().split('\n').first,
+          'exception': {
+            'type': e.runtimeType.toString(),
+            'osError': e.toString(),
+          },
+        }),
+      );
+    }
+  }
+
+  Future<void> fetchNextPage() async {
+    if (_isNextPage || _currentPage >= _lastPage || state is! UserSuccess) {
+      return;
+    }
+
+    final requestId = _requestId;
+    _isNextPage = true;
+    final currentState = state as UserSuccess;
+
+    emit(
+      UserSuccess(
+        currentState.data,
+        isNextPage: true,
+        onlyTrashed: _onlyTrashed,
+        search: _search,
+      ),
+    );
+
+    try {
+      final nextPage = _currentPage + 1;
+      final result = await _service.list(
+        page: nextPage.toString(),
+        perPage: _perPage,
+        search: _search,
+        onlyTrashed: _onlyTrashed,
+      );
+
+      if (isClosed || requestId != _requestId) return;
+
+      if (result.status == true && result.data != null) {
+        _currentPage = result.meta?.currentPage ?? nextPage;
+        _lastPage = result.meta?.lastPage ?? _lastPage;
+
+        emit(
+          UserSuccess(
+            [...currentState.data, ...result.data!],
+            isNextPage: false,
+            onlyTrashed: _onlyTrashed,
+            search: _search,
+          ),
+        );
+      } else {
+        emit(
+          UserSuccess(
+            currentState.data,
+            isNextPage: false,
+            onlyTrashed: _onlyTrashed,
+            search: _search,
+          ),
+        );
+      }
+    } catch (_) {
+      if (!isClosed && requestId == _requestId) {
+        emit(
+          UserSuccess(
+            currentState.data,
+            isNextPage: false,
+            onlyTrashed: _onlyTrashed,
+            search: _search,
+          ),
+        );
+      }
+    } finally {
+      _isNextPage = false;
+    }
+  }
+
+  Future<ApiReturnValueModel<UserModel>> createUser(
+    UserModel user, {
+    required String password,
+  }) async {
+    final result = await _service.create(user, password: password);
+    if (result.status == true) {
+      await fetch(
+        search: _search,
+        onlyTrashed: false,
+      );
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<UserModel>> updateUser(
+    int id,
+    UserModel user, {
+    String? password,
+  }) async {
+    final result = await _service.update(id, user, password: password);
+    if (result.status == true && state is UserSuccess) {
+      final currentState = state as UserSuccess;
+      final updatedList = currentState.data.map((item) {
+        if (item.id == id) {
+          return result.data ?? user.copyWith(id: id);
+        }
+        return item;
+      }).toList();
+
+      emit(
+        UserSuccess(
+          updatedList,
+          isNextPage: currentState.isNextPage,
+          onlyTrashed: currentState.onlyTrashed,
+          search: currentState.search,
+        ),
+      );
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<bool>> deleteUser(int id) async {
+    final previousState = state;
+    if (previousState is UserSuccess) {
+      final optimisticList =
+          previousState.data.where((item) => item.id != id).toList();
+      emit(
+        UserSuccess(
+          optimisticList,
+          isNextPage: previousState.isNextPage,
+          onlyTrashed: previousState.onlyTrashed,
+          search: previousState.search,
+        ),
+      );
+    }
+
+    final result = await _service.delete(id);
+    if (result.status != true && previousState is UserSuccess && !isClosed) {
+      emit(previousState);
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<bool>> restoreUser(int id) async {
+    final previousState = state;
+    if (previousState is UserSuccess) {
+      final optimisticList =
+          previousState.data.where((item) => item.id != id).toList();
+      emit(
+        UserSuccess(
+          optimisticList,
+          isNextPage: previousState.isNextPage,
+          onlyTrashed: previousState.onlyTrashed,
+          search: previousState.search,
+        ),
+      );
+    }
+
+    final result = await _service.restore(id);
+    if (result.status != true && previousState is UserSuccess && !isClosed) {
+      emit(previousState);
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<bool>> forceDeleteUser(int id) async {
+    final previousState = state;
+    if (previousState is UserSuccess) {
+      final optimisticList =
+          previousState.data.where((item) => item.id != id).toList();
+      emit(
+        UserSuccess(
+          optimisticList,
+          isNextPage: previousState.isNextPage,
+          onlyTrashed: previousState.onlyTrashed,
+          search: previousState.search,
+        ),
+      );
+    }
+
+    final result = await _service.forceDelete(id);
+    if (result.status != true && previousState is UserSuccess && !isClosed) {
+      emit(previousState);
+    }
+    return result;
+  }
+}

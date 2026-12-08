@@ -7,11 +7,16 @@ import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:get/route_manager.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/analytics_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/auth_login_cubit.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/cubit/company_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/dashboard_latest_activity_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/dashboard_overview_cubit.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/cubit/education_cubit.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/cubit/experience_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/job_application_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/job_application_find_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/notification_cubit.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/cubit/skill_cubit.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/cubit/user_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/services/service.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/shared/shared.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/ui/pages/page.dart';
@@ -131,6 +136,11 @@ class MyApp extends StatelessWidget {
         BlocProvider(create: (_) => JobApplicationFindCubit()),
         BlocProvider(create: (_) => AnalyticsCubit()),
         BlocProvider(create: (_) => NotificationCubit()),
+        BlocProvider(create: (_) => CompanyCubit()),
+        BlocProvider(create: (_) => EducationCubit()),
+        BlocProvider(create: (_) => SkillCubit()),
+        BlocProvider(create: (_) => ExperienceCubit()),
+        BlocProvider(create: (_) => UserCubit()),
       ],
       child: GetMaterialApp(
         debugShowCheckedModeBanner: (kDebugMode || Config.isDebug || Config.environment != 'production'),
