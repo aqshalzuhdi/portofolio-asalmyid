@@ -12,6 +12,10 @@ Color kCharcoalBlueColor = const Color(0xff444654);
 Color kDarkColor = const Color(0xff202123);
 Color kRedColor = const Color(0xFFD92D20);
 
+Color kWarningColor = Color(0xFFD97706);
+Color kWarningBorderColor = Color(0xFFF59E0B);
+Color kWarningBgColor = Color(0xFFFEF3C7);
+
 Color kPrimaryColor = const Color(0xff4f46e5);
 
 Color kBgSurfaceColor = const Color(0xFFFAFAFA);
