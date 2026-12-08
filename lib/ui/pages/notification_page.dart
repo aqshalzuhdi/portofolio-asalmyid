@@ -65,8 +65,8 @@ class _NotificationPageState extends State<NotificationPage>
     context.read<NotificationCubit>().fetch(filter: filter);
   }
 
-  bool _isPendingStatus(String? status) {
-    return (status ?? 'pending').trim().toLowerCase() == 'pending';
+  bool _isSentAndFailedStatus(String? status) {
+    return (status ?? 'sent').trim().toLowerCase() == 'sent' || (status ?? 'failed').trim().toLowerCase() == 'failed';
   }
 
   bool _isSentStatus(String? status) {
@@ -91,11 +91,7 @@ class _NotificationPageState extends State<NotificationPage>
           .toList();
     }
     return items
-        .where(
-          (item) =>
-              _isSentStatus(item.deliveryStatus) ||
-              _isFailedStatus(item.deliveryStatus),
-        )
+        .where((item) => !_isSentAndFailedStatus(item.deliveryStatus))
         .toList();
   }
 
