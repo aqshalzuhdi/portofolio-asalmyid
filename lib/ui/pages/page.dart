@@ -11,7 +11,9 @@ import 'package:portofolio_backoffice_asalmyid_flutter/cubit/dashboard_latest_ac
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/dashboard_overview_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/job_application_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/job_application_find_cubit.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/cubit/notification_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/models/model.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/services/service.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/shared/shared.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/ui/widgets/widget.dart';
 import 'package:shimmer/shimmer.dart';
@@ -29,3 +31,4 @@ part 'company_page.dart';
 part 'skill_page.dart';
 part 'education_page.dart';
 part 'user_page.dart';
+part 'notification_page.dart';

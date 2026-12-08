@@ -2,6 +2,341 @@ part of 'page.dart';
 
 enum _SectionCardType { text, heading, callout, hScroll }
 
+class _PreparedLocationData {
+  final String rawId;
+  final String primaryLocation;
+  final String subLocation;
+  final List<String> typeBadges;
+  final String geoMeta;
+  final String ispLabel;
+  final String orgName;
+  final String displayIp;
+  final String rawPayload;
+
+  const _PreparedLocationData({
+    required this.rawId,
+    required this.primaryLocation,
+    required this.subLocation,
+    required this.typeBadges,
+    required this.geoMeta,
+    required this.ispLabel,
+    required this.orgName,
+    required this.displayIp,
+    required this.rawPayload,
+  });
+}
+
+class _PreparedActivityItem {
+  final int statusCode;
+  final String formattedDate;
+  final String rawNotes;
+  final String metaLine;
+  final _PreparedLocationData? location;
+
+  const _PreparedActivityItem({
+    required this.statusCode,
+    required this.formattedDate,
+    required this.rawNotes,
+    required this.metaLine,
+    this.location,
+  });
+}
+
+class _PreparedSectionItemData {
+  final String itemType;
+  final String content;
+  final int orderedNumber;
+
+  const _PreparedSectionItemData({
+    required this.itemType,
+    required this.content,
+    required this.orderedNumber,
+  });
+}
+
+class _PreparedSectionGroup {
+  final bool isBadgeGroup;
+  final List<_PreparedSectionItemData> items;
+
+  const _PreparedSectionGroup({
+    required this.isBadgeGroup,
+    required this.items,
+  });
+}
+
+class _PreparedSectionData {
+  final _SectionCardType cardType;
+  final bool showTitle;
+  final String title;
+  final List<_PreparedSectionItemData> flatItems;
+  final List<_PreparedSectionGroup> groupedItems;
+
+  const _PreparedSectionData({
+    required this.cardType,
+    required this.showTitle,
+    required this.title,
+    required this.flatItems,
+    required this.groupedItems,
+  });
+}
+
+class _PreparedActivityPageData {
+  final List<_PreparedActivityItem> activities;
+  final List<_PreparedSectionData> sections;
+
+  const _PreparedActivityPageData({
+    required this.activities,
+    required this.sections,
+  });
+}
+
+String _capitalizeWorkerText(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) return '';
+  return '${trimmed[0].toUpperCase()}${trimmed.substring(1)}';
+}
+
+bool _isBadgeItemTypeWorker(String itemType) {
+  final type = itemType.toUpperCase().trim();
+  return type == 'BADGE' || type == 'BADGE_CHECK' || type == 'BADGE_ICON';
+}
+
+_SectionCardType _resolveSectionCardTypeWorker(String rawType) {
+  switch (rawType.toUpperCase().trim()) {
+    case 'HEADING':
+      return _SectionCardType.heading;
+    case 'CALLOUT':
+      return _SectionCardType.callout;
+    case 'H_SCROLL':
+      return _SectionCardType.hScroll;
+    case 'TEXT':
+    default:
+      return _SectionCardType.text;
+  }
+}
+
+_PreparedActivityPageData _prepareActivityPageDataWorker(
+  Map<String, dynamic> payload,
+) {
+  final rawActivities =
+      (payload['activities'] as List<dynamic>? ?? const <dynamic>[])
+          .cast();
+  final preparedActivities = <_PreparedActivityItem>[];
+
+  for (final act in rawActivities) {
+    final ip = (act['ipAddress'] as String? ?? '').trim();
+    final ua = (act['userAgent'] as String? ?? '').trim();
+    final metaParts = <String>[
+      if (ip.isNotEmpty) 'IP: $ip',
+      if (ua.isNotEmpty) 'UA: $ua',
+    ];
+
+    _PreparedLocationData? preparedLoc;
+    final loc = act['location'] as Map<String, dynamic>?;
+    final locId = (loc?['id'] as String? ?? '').trim();
+    if (loc != null && locId.isNotEmpty) {
+      final city = (loc['city'] as String? ?? '').trim();
+      final region = (loc['region'] as String? ?? '').trim();
+      final countryName = (loc['countryName'] as String? ?? '').trim();
+      final country = (loc['country'] as String? ?? '').trim();
+      final primaryParts = <String>[
+        if (city.isNotEmpty) city,
+        if (region.isNotEmpty) region,
+        if (countryName.isNotEmpty)
+          countryName
+        else if (country.isNotEmpty)
+          country,
+      ];
+
+      final district = (loc['district'] as String? ?? '').trim();
+      final postal = (loc['postal'] as String? ?? '').trim();
+      final continent = (loc['continent'] as String? ?? '').trim();
+      final subParts = <String>[
+        if (district.isNotEmpty) district,
+        if (postal.isNotEmpty) 'Postal $postal',
+        if (continent.isNotEmpty) continent,
+      ];
+
+      final connType = (loc['connectionType'] as String? ?? '').trim();
+      final userType = (loc['userType'] as String? ?? '').trim();
+      final isAnycast = loc['isAnycast'] as bool? ?? false;
+      final path = (act['path'] as String? ?? '').trim();
+      final typeBadges = <String>[
+        if (connType.isNotEmpty) _capitalizeWorkerText(connType),
+        if (userType.isNotEmpty) _capitalizeWorkerText(userType),
+        if (isAnycast) 'Anycast',
+        if (path.isNotEmpty) path,
+      ];
+
+      final lat = (loc['latitude'] as String? ?? '').trim();
+      final lng = (loc['longitude'] as String? ?? '').trim();
+      final timezone = (loc['timezone'] as String? ?? '').trim();
+      final geoParts = <String>[
+        if (lat.isNotEmpty && lng.isNotEmpty) '$lat, $lng',
+        if (timezone.isNotEmpty) timezone,
+      ];
+
+      final isp = (loc['isp'] as String? ?? '').trim();
+      final asName = (loc['asName'] as String? ?? '').trim();
+      final resolvedIsp = isp.isNotEmpty ? isp : asName;
+      final asn = (loc['asn'] as String? ?? '').trim();
+      final ispLabel = resolvedIsp.isNotEmpty
+          ? (asn.isNotEmpty ? 'ISP: $resolvedIsp (AS$asn)' : 'ISP: $resolvedIsp')
+          : '';
+
+      final locIp = (loc['ipAddress'] as String? ?? '').trim();
+      preparedLoc = _PreparedLocationData(
+        rawId: locId,
+        primaryLocation: primaryParts.join(', '),
+        subLocation: subParts.join(' • '),
+        typeBadges: typeBadges,
+        geoMeta: geoParts.join(' • '),
+        ispLabel: ispLabel,
+        orgName: (loc['org'] as String? ?? '').trim(),
+        displayIp: locIp.isNotEmpty ? locIp : ip,
+        rawPayload: (loc['rawPayload'] as String? ?? '').trim(),
+      );
+    }
+
+    preparedActivities.add(
+      _PreparedActivityItem(
+        statusCode: act['status'] as int? ?? 1,
+        formattedDate: act['formattedDate'] as String? ?? '',
+        rawNotes: (act['notes'] as String? ?? '').trim(),
+        metaLine: metaParts.join(' • '),
+        location: preparedLoc,
+      ),
+    );
+  }
+
+  final rawSections =
+      (payload['sections'] as List<dynamic>? ?? const <dynamic>[])
+          .cast();
+  final sortedSections = [...rawSections]
+    ..sort(
+      (a, b) =>
+          (a['displayOrder'] as int? ?? 0).compareTo(b['displayOrder'] as int? ?? 0),
+    );
+
+  final preparedSections = <_PreparedSectionData>[];
+  for (final sec in sortedSections) {
+    final visibility = sec['visibility'] as int? ?? 1;
+    final title = (sec['title'] as String? ?? '').trim();
+    final showTitle = visibility == 1 && title.isNotEmpty;
+
+    final rawItems = (sec['items'] as List<dynamic>? ?? const <dynamic>[])
+        .cast();
+    if (!showTitle && rawItems.isEmpty) {
+      continue;
+    }
+
+    final sortedItems = [...rawItems]
+      ..sort(
+        (a, b) => (a['displayOrder'] as int? ?? 0).compareTo(
+          b['displayOrder'] as int? ?? 0,
+        ),
+      );
+
+    final cardType = _resolveSectionCardTypeWorker(
+      sec['sectionType'] as String? ?? 'TEXT',
+    );
+
+    final flatItems = <_PreparedSectionItemData>[];
+    int flatCounter = 0;
+    for (final rawItem in sortedItems) {
+      final itemType = (rawItem['itemType'] as String? ?? 'PARAGRAPH')
+          .toUpperCase()
+          .trim();
+      if (itemType == 'ORDERED_LIST') {
+        flatCounter++;
+      } else {
+        flatCounter = 0;
+      }
+      flatItems.add(
+        _PreparedSectionItemData(
+          itemType: itemType,
+          content: rawItem['content'] as String? ?? '',
+          orderedNumber: flatCounter,
+        ),
+      );
+    }
+
+    final groupedItems = <_PreparedSectionGroup>[];
+    int idx = 0;
+    int groupCounter = 0;
+    while (idx < sortedItems.length) {
+      final currentType = (sortedItems[idx]['itemType'] as String? ?? 'PARAGRAPH')
+          .toUpperCase()
+          .trim();
+      if (_isBadgeItemTypeWorker(currentType)) {
+        groupCounter = 0;
+        final badges = <_PreparedSectionItemData>[];
+        while (idx < sortedItems.length) {
+          final nextType =
+              (sortedItems[idx]['itemType'] as String? ?? 'PARAGRAPH')
+                  .toUpperCase()
+                  .trim();
+          if (!_isBadgeItemTypeWorker(nextType)) break;
+          badges.add(
+            _PreparedSectionItemData(
+              itemType: nextType,
+              content: sortedItems[idx]['content'] as String? ?? '',
+              orderedNumber: 0,
+            ),
+          );
+          idx++;
+        }
+        groupedItems.add(
+          _PreparedSectionGroup(isBadgeGroup: true, items: badges),
+        );
+      } else {
+        if (currentType == 'ORDERED_LIST') {
+          groupCounter++;
+        } else {
+          groupCounter = 0;
+        }
+        groupedItems.add(
+          _PreparedSectionGroup(
+            isBadgeGroup: false,
+            items: [
+              _PreparedSectionItemData(
+                itemType: currentType,
+                content: sortedItems[idx]['content'] as String? ?? '',
+                orderedNumber: groupCounter,
+              ),
+            ],
+          ),
+        );
+        idx++;
+      }
+    }
+
+    preparedSections.add(
+      _PreparedSectionData(
+        cardType: cardType,
+        showTitle: showTitle,
+        title: title,
+        flatItems: flatItems,
+        groupedItems: groupedItems,
+      ),
+    );
+  }
+
+  return _PreparedActivityPageData(
+    activities: preparedActivities,
+    sections: preparedSections,
+  );
+}
+
+String _formatJsonPayloadWorker(String rawPayload) {
+  try {
+    final decoded = jsonDecode(rawPayload);
+    return const JsonEncoder.withIndent('  ').convert(decoded);
+  } catch (_) {
+    return rawPayload;
+  }
+}
+
 class JobApplicationActivityPage extends StatefulWidget {
   final int? jobApplicationId;
   const JobApplicationActivityPage({super.key, required this.jobApplicationId});
@@ -13,27 +348,192 @@ class JobApplicationActivityPage extends StatefulWidget {
 
 class _JobApplicationActivityPageState
     extends State<JobApplicationActivityPage> {
+  static const int _initialActivityBatch = 6;
+  static const int _incrementalActivityBatch = 12;
+
+  int? _preparedDataSignature;
+  _PreparedActivityPageData? _preparedData;
+  int _visibleActivityCount = 0;
+  int _prepareGeneration = 0;
+
   @override
   void initState() {
     super.initState();
     _initialize();
   }
 
-  void _initialize() async {
+  void _initialize() {
     context.read<JobApplicationFindCubit>().fetch(
       id: Utils.toStringSafe(widget.jobApplicationId),
     );
   }
 
   Future<void> _refreshData() async {
+    final cubit = context.read<JobApplicationFindCubit>();
     _initialize();
-    await Future.delayed(const Duration(seconds: 2));
+    await cubit.stream
+        .firstWhere((s) => s is! JobApplicationFindInitial)
+        .timeout(const Duration(seconds: 4), onTimeout: () => cubit.state);
+  }
+
+  int _computeDataSignature(JobApplicationModel data) {
+    return Object.hash(
+      data.id,
+      data.updatedAt,
+      data.jobApplicationActivities?.length ?? 0,
+      data.jobApplicationSections?.length ?? 0,
+    );
+  }
+
+  Map<String, dynamic> _extractRawPayload(JobApplicationModel data) {
+    final activities = (data.jobApplicationActivities ?? const [])
+        .map((item) {
+          final loc = item.jobApplicationActivityLocation;
+          Map<String, dynamic>? locMap;
+          if (loc != null) {
+            final postalInt = Utils.toIntSafe(loc.postal);
+            locMap = <String, dynamic>{
+              'id': Utils.toStringSafe(loc.id) ?? '',
+              'ipAddress': Utils.toStringSafe(loc.ipAddress) ?? '',
+              'continent': loc.continent ?? '',
+              'country': loc.country ?? '',
+              'countryName': loc.countryName ?? '',
+              'region': loc.region ?? '',
+              'city': loc.city ?? '',
+              'district': loc.district ?? '',
+              'postal': postalInt != null
+                  ? (loc.postal?.toString().trim() ?? '')
+                  : '',
+              'latitude': loc.latitude?.toString() ?? '',
+              'longitude': loc.longitude?.toString() ?? '',
+              'timezone': loc.timezone ?? '',
+              'asn': Utils.toStringSafe(loc.asn) ?? '',
+              'asName': Utils.toStringSafe(loc.asName) ?? '',
+              'isp': Utils.toStringSafe(loc.isp) ?? '',
+              'org': loc.org ?? '',
+              'connectionType': loc.connectionType ?? '',
+              'userType': loc.userType ?? '',
+              'isAnycast': loc.isAnycast ?? false,
+              'rawPayload': loc.rawPayload ?? '',
+            };
+          }
+
+          return <String, dynamic>{
+            'status': item.status ?? 1,
+            'formattedDate': Utils.formatDateTime(
+              item.activityDate,
+              withDay: true,
+            ),
+            'notes': item.notes ?? '',
+            'ipAddress': item.ipAddress ?? '',
+            'userAgent': item.userAgent ?? '',
+            'path': item.path ?? '',
+            'location': locMap,
+          };
+        })
+        .toList(growable: false);
+
+    final sections = (data.jobApplicationSections ?? const [])
+        .map((sec) {
+          final items = (sec.jobApplicationSectionItems ?? const [])
+              .map(
+                (it) => <String, dynamic>{
+                  'itemType': it.itemType ?? 'PARAGRAPH',
+                  'content': it.content ?? '',
+                  'displayOrder': it.displayOrder ?? 0,
+                },
+              )
+              .toList(growable: false);
+
+          return <String, dynamic>{
+            'title': sec.title ?? '',
+            'sectionType': sec.sectionType ?? 'TEXT',
+            'visibility': sec.visibility ?? 1,
+            'displayOrder': sec.displayOrder ?? 0,
+            'items': items,
+          };
+        })
+        .toList(growable: false);
+
+    return <String, dynamic>{
+      'activities': activities,
+      'sections': sections,
+    };
+  }
+
+  void _scheduleBackgroundPreparation(JobApplicationModel data) {
+    final signature = _computeDataSignature(data);
+    if (_preparedDataSignature == signature) return;
+
+    _preparedDataSignature = signature;
+    final generation = ++_prepareGeneration;
+    final rawPayload = _extractRawPayload(data);
+
+    compute(_prepareActivityPageDataWorker, rawPayload).then((prepared) {
+      if (!mounted || generation != _prepareGeneration) return;
+
+      final totalActivities = prepared.activities.length;
+      final initialCount = totalActivities > _initialActivityBatch
+          ? _initialActivityBatch
+          : totalActivities;
+
+      setState(() {
+        _preparedData = prepared;
+        _visibleActivityCount = initialCount;
+      });
+
+      if (initialCount < totalActivities) {
+        _scheduleRemainingActivities(generation, totalActivities);
+      }
+    });
+  }
+
+  void _scheduleRemainingActivities(int generation, int totalActivities) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || generation != _prepareGeneration) return;
+      if (_visibleActivityCount >= totalActivities) return;
+
+      final nextCount = (_visibleActivityCount + _incrementalActivityBatch)
+          .clamp(0, totalActivities);
+
+      setState(() {
+        _visibleActivityCount = nextCount;
+      });
+
+      if (nextCount < totalActivities) {
+        _scheduleRemainingActivities(generation, totalActivities);
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<JobApplicationFindCubit, JobApplicationFindState>(
+    return BlocConsumer<JobApplicationFindCubit, JobApplicationFindState>(
+      listener: (context, state) {
+        if (state is JobApplicationFindSuccess) {
+          _scheduleBackgroundPreparation(state.data);
+        } else if (state is JobApplicationFindInitial) {
+          _prepareGeneration++;
+          setState(() {
+            _preparedDataSignature = null;
+            _preparedData = null;
+            _visibleActivityCount = 0;
+          });
+        }
+      },
       builder: (context, state) {
+        if (state is JobApplicationFindSuccess &&
+            _preparedDataSignature != _computeDataSignature(state.data)) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              _scheduleBackgroundPreparation(state.data);
+            }
+          });
+        }
+
+        final isReady =
+            state is JobApplicationFindSuccess && _preparedData != null;
+
         return InitialPage(
           state: state,
           onRefresh: _refreshData,
@@ -48,29 +548,35 @@ class _JobApplicationActivityPageState
               onPressed: () {},
             ),
           ],
-          children: (state is JobApplicationFindSuccess)
+          children: isReady
               ? [
                   _JobActivityApplicationWidget(data: state.data),
                   const SizedBox(height: 14),
-                  _JobActivityRecruitmentPipelineWidget(data: state.data),
+                  _JobActivityRecruitmentPipelineWidget(
+                    activities: _preparedData!.activities
+                        .take(_visibleActivityCount)
+                        .toList(growable: false),
+                  ),
                   const SizedBox(height: 14),
                   _JobApplicationDetail(data: state.data),
                   const SizedBox(height: 14),
                   _JobApplicationCompanyProfileWidget(data: state.data),
                   const SizedBox(height: 14),
-                  _JobApplicationSectionWidget(data: state.data),
+                  _JobApplicationSectionWidget(
+                    sections: _preparedData!.sections,
+                  ),
                 ]
-              : [
+              : const [
                   _LoadingCardWidget(),
-                  const SizedBox(height: 14),
+                  SizedBox(height: 14),
                   _LoadingCardWidget(),
-                  const SizedBox(height: 14),
+                  SizedBox(height: 14),
                   _LoadingCardWidget(),
-                  const SizedBox(height: 14),
+                  SizedBox(height: 14),
                   _LoadingCardWidget(),
-                  const SizedBox(height: 14),
+                  SizedBox(height: 14),
                   _LoadingCardWidget(),
-                  const SizedBox(height: 14),
+                  SizedBox(height: 14),
                   _LoadingCardWidget(),
                 ],
         );
@@ -86,12 +592,14 @@ class _JobActivityApplicationWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     CompanyModel company = data?.company ?? CompanyModel();
+    final locationText = Utils.toStringSafe(data?.location) ?? '';
+    final jobTypeText = Utils.toStringSafe(data?.jobType) ?? '';
 
     return Container(
-      padding: EdgeInsets.all(14),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: kWhiteColor,
-        boxShadow: [BoxShadow()],
+        boxShadow: const [BoxShadow()],
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -112,6 +620,8 @@ class _JobActivityApplicationWidget extends StatelessWidget {
                     company.logo ?? '',
                     width: 32,
                     height: 32,
+                    cacheWidth: 96,
+                    cacheHeight: 96,
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) {
                       return Container(
@@ -184,37 +694,34 @@ class _JobActivityApplicationWidget extends StatelessWidget {
             child: Row(
               spacing: 3,
               children: [
-                (Utils.toStringSafe(data!.location)!.isNotEmpty)
-                    ? _BadgeWidget(
-                        icon: Icons.location_pin,
-                        text: data!.location ?? '',
-                        color: kDarkColor,
-                        fontSize: 10,
-                        fontWeight: medium,
-                        borderRadius: 24,
-                      )
-                    : const SizedBox(),
-                (Utils.toStringSafe(data!.jobType)!.isNotEmpty)
-                    ? _BadgeWidget(
-                        icon: Icons.business_center,
-                        text: data!.jobType ?? '',
-                        color: kDarkColor,
-                        fontSize: 10,
-                        fontWeight: medium,
-                        borderRadius: 24,
-                      )
-                    : const SizedBox(),
-                (Utils.isNotEmpty(data!.salary) &&
-                        Utils.toIntSafe(data!.salary) != 0)
-                    ? _BadgeWidget(
-                        icon: Icons.payments,
-                        text: data!.salary!.toIdr(),
-                        color: kDarkColor,
-                        fontSize: 10,
-                        fontWeight: medium,
-                        borderRadius: 24,
-                      )
-                    : const SizedBox(),
+                if (locationText.isNotEmpty)
+                  _BadgeWidget(
+                    icon: Icons.location_pin,
+                    text: locationText,
+                    color: kDarkColor,
+                    fontSize: 10,
+                    fontWeight: medium,
+                    borderRadius: 24,
+                  ),
+                if (jobTypeText.isNotEmpty)
+                  _BadgeWidget(
+                    icon: Icons.business_center,
+                    text: jobTypeText,
+                    color: kDarkColor,
+                    fontSize: 10,
+                    fontWeight: medium,
+                    borderRadius: 24,
+                  ),
+                if (Utils.isNotEmpty(data?.salary) &&
+                    Utils.toIntSafe(data?.salary) != 0)
+                  _BadgeWidget(
+                    icon: Icons.payments,
+                    text: data!.salary!.toIdr(),
+                    color: kDarkColor,
+                    fontSize: 10,
+                    fontWeight: medium,
+                    borderRadius: 24,
+                  ),
               ],
             ),
           ),
@@ -230,6 +737,12 @@ class _JobApplicationDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final activities = data?.jobApplicationActivities;
+    final latestActivityDate =
+        (activities != null && activities.isNotEmpty)
+            ? activities.first.activityDate
+            : null;
+
     return Column(
       children: [
         Row(
@@ -256,7 +769,7 @@ class _JobApplicationDetail extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Container(
-          padding: EdgeInsets.all(14),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             color: kWhiteColor,
@@ -297,33 +810,29 @@ class _JobApplicationDetail extends StatelessWidget {
                     Expanded(
                       child: _BadgeJobApplicationDetailWidget(
                         title: 'LATEST ACTIVITY',
-                        content: Utils.formatDateTime(
-                          data?.jobApplicationActivities?.first.activityDate,
-                        ),
+                        content: Utils.formatDateTime(latestActivityDate),
                       ),
                     ),
                   ],
                 ),
               ),
-              ((data?.notes ?? '').isNotEmpty)
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: 8),
-                        _BadgeJobApplicationDetailWidget(
-                          title: 'NOTES',
-                          content:
-                              Utils.toStringSafe(data?.notes ?? '-') ?? '-',
-                          textOverflow: null,
-                          textMaxLines: null,
-                        ),
-                      ],
-                    )
-                  : const SizedBox(),
+              if ((data?.notes ?? '').isNotEmpty)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 8),
+                    _BadgeJobApplicationDetailWidget(
+                      title: 'NOTES',
+                      content: Utils.toStringSafe(data?.notes ?? '-') ?? '-',
+                      textOverflow: null,
+                      textMaxLines: null,
+                    ),
+                  ],
+                ),
               if ((data?.cvUrl ?? '').isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Container(
-                  padding: EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: kPrimaryColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(14),
@@ -418,7 +927,7 @@ class _BadgeJobApplicationDetailWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.all(10),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: kGreyColor.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
@@ -459,7 +968,7 @@ class _JobApplicationCompanyProfileWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     CompanyModel company = data?.company ?? CompanyModel();
     return Container(
-      padding: EdgeInsets.all(14),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
         color: kWhiteColor,
@@ -496,96 +1005,82 @@ class _JobApplicationCompanyProfileWidget extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ((company.name ?? '').isNotEmpty)
-                        ? Text(
-                            company.name ?? '',
-                            style: textStyle.copyWith(
-                              fontSize: 12,
-                              fontWeight: bold,
-                              color: kBlackColor,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                          )
-                        : const SizedBox(),
-                    ((company.industry ?? '').isNotEmpty)
-                        ? Text(
-                            company.industry ?? '',
-                            style: textStyle.copyWith(
-                              fontSize: 10,
-                              fontWeight: regular,
-                              color: kGreyColor,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                          )
-                        : const SizedBox(),
+                    if ((company.name ?? '').isNotEmpty)
+                      Text(
+                        company.name ?? '',
+                        style: textStyle.copyWith(
+                          fontSize: 12,
+                          fontWeight: bold,
+                          color: kBlackColor,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    if ((company.industry ?? '').isNotEmpty)
+                      Text(
+                        company.industry ?? '',
+                        style: textStyle.copyWith(
+                          fontSize: 10,
+                          fontWeight: regular,
+                          color: kGreyColor,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
                   ],
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          ((company.address ?? '').isNotEmpty)
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.location_pin, size: 14, color: kPrimaryColor),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        company.address ?? '',
-                        style: textStyle.copyWith(
-                          fontSize: 12,
-                          color: kGreyColor,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 1,
-                      ),
-                    ),
-                  ],
-                )
-              : const SizedBox(),
+          if ((company.address ?? '').isNotEmpty)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.location_pin, size: 14, color: kPrimaryColor),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    company.address ?? '',
+                    style: textStyle.copyWith(fontSize: 12, color: kGreyColor),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                ),
+              ],
+            ),
           const SizedBox(height: 8),
-          ((company.website ?? '').isNotEmpty)
-              ? Row(
-                  children: [
-                    Icon(Icons.language, size: 14, color: kPrimaryColor),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        company.website ?? '',
-                        style: textStyle.copyWith(
-                          fontSize: 12,
-                          color: kGreyColor,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 1,
-                      ),
-                    ),
-                  ],
-                )
-              : const SizedBox(),
+          if ((company.website ?? '').isNotEmpty)
+            Row(
+              children: [
+                Icon(Icons.language, size: 14, color: kPrimaryColor),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    company.website ?? '',
+                    style: textStyle.copyWith(fontSize: 12, color: kGreyColor),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                ),
+              ],
+            ),
           const SizedBox(height: 8),
-          ((company.email ?? '').isNotEmpty)
-              ? Row(
-                  children: [
-                    Icon(Icons.email_outlined, size: 14, color: kPrimaryColor),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        company.email ?? '',
-                        style: textStyle.copyWith(
-                          fontSize: 12,
-                          color: kGreyColor,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 1,
-                      ),
-                    ),
-                  ],
-                )
-              : const SizedBox(),
+          if ((company.email ?? '').isNotEmpty)
+            Row(
+              children: [
+                Icon(Icons.email_outlined, size: 14, color: kPrimaryColor),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    company.email ?? '',
+                    style: textStyle.copyWith(fontSize: 12, color: kGreyColor),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
     );
@@ -593,16 +1088,14 @@ class _JobApplicationCompanyProfileWidget extends StatelessWidget {
 }
 
 class _JobActivityRecruitmentPipelineWidget extends StatelessWidget {
-  final JobApplicationModel? data;
+  final List<_PreparedActivityItem> activities;
 
-  const _JobActivityRecruitmentPipelineWidget({this.data});
+  const _JobActivityRecruitmentPipelineWidget({required this.activities});
 
   @override
   Widget build(BuildContext context) {
-    List<JobApplicationActivityModel> jobApplicationActivities =
-        data?.jobApplicationActivities ?? [];
     return Container(
-      padding: EdgeInsets.all(14),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: kWhiteColor,
         borderRadius: BorderRadius.circular(14),
@@ -637,7 +1130,7 @@ class _JobActivityRecruitmentPipelineWidget extends StatelessWidget {
                 onPressed: () {},
                 icon: Row(
                   children: [
-                    Icon(Icons.add, size: 10),
+                    const Icon(Icons.add, size: 10),
                     const SizedBox(width: 4),
                     Text(
                       'Add',
@@ -655,22 +1148,15 @@ class _JobActivityRecruitmentPipelineWidget extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Column(
-            children: List.generate(jobApplicationActivities.length, (index) {
-              final item = jobApplicationActivities[index];
-              final status = JobApplicationStatus.fromInt(item.status ?? 1);
+            children: List.generate(activities.length, (index) {
+              final item = activities[index];
+              final status = JobApplicationStatus.fromInt(item.statusCode);
               final isLatest = index == 0;
-              final isNextData = index < jobApplicationActivities.length - 1;
+              final isNextData = index < activities.length - 1;
 
               return _JobApplicationActivityPipelineDetailWidget(
-                activityType: item.activityType ?? '',
-                path: item.path,
+                item: item,
                 status: status,
-                date: Utils.formatDateTime(item.activityDate, withDay: true),
-                notes: item.notes,
-                ipAddress: item.ipAddress,
-                userAgent: item.userAgent,
-                jobApplicationActivityLocation:
-                    item.jobApplicationActivityLocation,
                 isLatest: isLatest,
                 isNextData: isNextData,
               );
@@ -683,26 +1169,14 @@ class _JobActivityRecruitmentPipelineWidget extends StatelessWidget {
 }
 
 class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
-  final String activityType;
-  final String? path;
+  final _PreparedActivityItem item;
   final JobApplicationStatus status;
-  final String date;
-  final String? notes;
-  final String? ipAddress;
-  final String? userAgent;
-  final JobApplicationActivityLocationModel? jobApplicationActivityLocation;
   final bool isLatest;
   final bool isNextData;
 
   const _JobApplicationActivityPipelineDetailWidget({
-    required this.activityType,
-    this.path,
+    required this.item,
     required this.status,
-    required this.date,
-    this.notes,
-    this.ipAddress,
-    this.userAgent,
-    this.jobApplicationActivityLocation,
     this.isLatest = false,
     this.isNextData = false,
   });
@@ -710,205 +1184,169 @@ class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final config = JobStatusHelper.getConfig(status);
-    String cleanNotes = (notes ?? '').trim();
+    String cleanNotes = item.rawNotes;
 
     if (cleanNotes == 'First activity') cleanNotes = '';
     if (cleanNotes.isEmpty) {
       cleanNotes = JobApplicationStatus.defaultNote(status);
     }
 
-    final metaParts = <String>[
-      if ((ipAddress ?? '').trim().isNotEmpty) 'IP: ${ipAddress!.trim()}',
-      if ((userAgent ?? '').trim().isNotEmpty) 'UA: ${userAgent!.trim()}',
-    ];
-
-    final validLocation =
-        jobApplicationActivityLocation ?? JobApplicationActivityLocationModel();
-    final hasLocation =
-        Utils.toStringSafe(validLocation.id)?.isNotEmpty ?? false;
-
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 20,
-            child: Column(
-              children: [
-                const SizedBox(height: 3),
-                Container(
-                  width: 15,
-                  height: 15,
-                  decoration: BoxDecoration(
-                    color: kWhiteColor,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isLatest ? config.primary : kDarkColor,
-                      width: 2.5,
+    return Stack(
+      children: [
+        if (isNextData)
+          Positioned(
+            left: 9.25,
+            top: 18,
+            bottom: 0,
+            child: Container(
+              width: 1.5,
+              color: kGreyColor.withValues(alpha: 0.25),
+            ),
+          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 20,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Container(
+                    width: 15,
+                    height: 15,
+                    decoration: BoxDecoration(
+                      color: kWhiteColor,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: isLatest ? config.primary : kDarkColor,
+                        width: 2.5,
+                      ),
                     ),
                   ),
                 ),
-                if (isNextData)
-                  Expanded(
-                    child: Center(
-                      child: Container(
-                        width: 1.5,
-                        color: kGreyColor.withValues(alpha: 0.25),
-                      ),
-                    ),
-                  ),
-              ],
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(bottom: isNextData ? 18 : 0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
+            const SizedBox(width: 10),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: isNextData ? 18 : 0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: kGreyColor.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: kGreyColor.withValues(alpha: 0.2),
+                            ),
+                          ),
+                          child: Text(
+                            config.label,
+                            style: textStyle.copyWith(
+                              fontSize: 10,
+                              fontWeight: bold,
+                              letterSpacing: 0.4,
+                              color: kDarkColor,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            item.formattedDate,
+                            textAlign: TextAlign.end,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textStyle.copyWith(
+                              fontSize: 10,
+                              fontWeight: regular,
+                              color: kGreyColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (cleanNotes.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        cleanNotes,
+                        style: textStyle.copyWith(
+                          fontSize: 11,
+                          height: 1.45,
+                          fontWeight: regular,
+                          color: kGreyColor,
+                        ),
+                        textAlign: TextAlign.justify,
+                      ),
+                    ],
+                    if (item.metaLine.isNotEmpty) ...[
+                      const SizedBox(height: 10),
                       Container(
+                        width: double.infinity,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
-                          vertical: 4,
+                          vertical: 7,
                         ),
                         decoration: BoxDecoration(
                           color: kGreyColor.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: kGreyColor.withValues(alpha: 0.2),
-                          ),
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Text(
-                          config.label,
-                          style: textStyle.copyWith(
-                            fontSize: 10,
-                            fontWeight: bold,
-                            letterSpacing: 0.4,
-                            color: kDarkColor,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          date,
-                          textAlign: TextAlign.end,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textStyle.copyWith(
-                            fontSize: 10,
-                            fontWeight: regular,
-                            color: kGreyColor,
-                          ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.fingerprint_rounded,
+                              size: 14,
+                              color: kGreyColor,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                item.metaLine,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textStyle.copyWith(
+                                  fontSize: 10,
+                                  fontWeight: regular,
+                                  color: kGreyColor,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 8),
-                  if (cleanNotes.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      cleanNotes,
-                      style: textStyle.copyWith(
-                        fontSize: 11,
-                        height: 1.45,
-                        fontWeight: regular,
-                        color: kGreyColor,
-                      ),
-                      textAlign: TextAlign.justify,
-                    ),
+                    if (item.location != null) ...[
+                      const SizedBox(height: 8),
+                      _VisitorLocationCardWidget(location: item.location!),
+                    ],
                   ],
-                  if (metaParts.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: kGreyColor.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.fingerprint_rounded,
-                            size: 14,
-                            color: kGreyColor,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              metaParts.join(' • '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: textStyle.copyWith(
-                                fontSize: 10,
-                                fontWeight: regular,
-                                color: kGreyColor,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (hasLocation) ...[
-                    const SizedBox(height: 8),
-                    // ...List.generate(validLocations.length, (locIndex) {
-                    //   final loc = validLocations[locIndex];
-                    //   final isLastLoc = locIndex == validLocations.length - 1;
-                    //   return
-                    // Padding(
-                    //   padding: EdgeInsets.only(bottom: isLastLoc ? 0 : 8),
-                    // child:
-                    _VisitorLocationCardWidget(
-                      location: validLocation,
-                      fallbackIp: ipAddress,
-                      path: path,
-                    ),
-                    // )
-                    // }),
-                  ],
-                ],
+                ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 }
 
 class _VisitorLocationCardWidget extends StatelessWidget {
-  final JobApplicationActivityLocationModel location;
-  final String? fallbackIp;
-  final String? path;
+  final _PreparedLocationData location;
 
-  const _VisitorLocationCardWidget({
-    required this.location,
-    this.fallbackIp,
-    this.path,
-  });
-
-  String _capitalize(String value) {
-    final trimmed = value.trim();
-    if (trimmed.isEmpty) return '';
-    return '${trimmed[0].toUpperCase()}${trimmed.substring(1)}';
-  }
+  const _VisitorLocationCardWidget({required this.location});
 
   void _showRawPayloadSheet(BuildContext context, String rawPayload) {
-    String formatted = rawPayload;
-    try {
-      final decoded = jsonDecode(rawPayload);
-      formatted = const JsonEncoder.withIndent('  ').convert(decoded);
-    } catch (_) {}
+    final formattedFuture = compute(_formatJsonPayloadWorker, rawPayload);
 
     showModalBottomSheet(
       context: context,
@@ -917,92 +1355,99 @@ class _VisitorLocationCardWidget extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
       ),
       builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        return FutureBuilder<String>(
+          future: formattedFuture,
+          initialData: rawPayload,
+          builder: (context, snapshot) {
+            final formatted = snapshot.data ?? rawPayload;
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'RAW VISITOR PAYLOAD',
-                      style: textStyle.copyWith(
-                        fontSize: 11,
-                        fontWeight: bold,
-                        letterSpacing: 0.6,
-                        color: kBlackColor,
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () {
-                        Clipboard.setData(ClipboardData(text: formatted));
-                        Navigator.of(sheetContext).pop();
-                      },
-                      borderRadius: BorderRadius.circular(6),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: kGreyColor.withValues(alpha: 0.25),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'RAW VISITOR PAYLOAD',
+                          style: textStyle.copyWith(
+                            fontSize: 11,
+                            fontWeight: bold,
+                            letterSpacing: 0.6,
+                            color: kBlackColor,
                           ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.copy_rounded,
-                              size: 11,
-                              color: kDarkColor,
+                        InkWell(
+                          onTap: () {
+                            Clipboard.setData(ClipboardData(text: formatted));
+                            Navigator.of(sheetContext).pop();
+                          },
+                          borderRadius: BorderRadius.circular(6),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
                             ),
-                            const SizedBox(width: 4),
-                            Text(
-                              'Copy',
-                              style: textStyle.copyWith(
-                                fontSize: 9.5,
-                                fontWeight: medium,
-                                color: kDarkColor,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: kGreyColor.withValues(alpha: 0.25),
                               ),
                             ),
-                          ],
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.copy_rounded,
+                                  size: 11,
+                                  color: kDarkColor,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Copy',
+                                  style: textStyle.copyWith(
+                                    fontSize: 9.5,
+                                    fontWeight: medium,
+                                    color: kDarkColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Flexible(
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: kGreyColor.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: kGreyColor.withValues(alpha: 0.2),
+                          ),
+                        ),
+                        child: SingleChildScrollView(
+                          child: SelectableText(
+                            formatted,
+                            style: textStyle.copyWith(
+                              fontSize: 10,
+                              height: 1.4,
+                              color: kDarkColor,
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                Flexible(
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: kGreyColor.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: kGreyColor.withValues(alpha: 0.2),
-                      ),
-                    ),
-                    child: SingleChildScrollView(
-                      child: SelectableText(
-                        formatted,
-                        style: textStyle.copyWith(
-                          fontSize: 10,
-                          height: 1.4,
-                          color: kDarkColor,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );
@@ -1010,60 +1455,11 @@ class _VisitorLocationCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    String id = Utils.toStringSafe(location.id) ?? '';
-    id =
-        (id.isNotEmpty &&
-            (kDebugMode ||
-                Config.isDebug ||
-                Config.environment.toUpperCase() != 'PRODUCTION'))
-        ? ('#') + id + (' ')
-        : '';
-
-    final primaryLocationParts = <String>[
-      if ((location.city ?? '').trim().isNotEmpty) location.city!.trim(),
-      if ((location.region ?? '').trim().isNotEmpty) location.region!.trim(),
-      if ((location.countryName ?? '').trim().isNotEmpty)
-        location.countryName!.trim()
-      else if ((location.country ?? '').trim().isNotEmpty)
-        location.country!.trim(),
-    ];
-
-    final subLocationParts = <String>[
-      if ((location.district ?? '').trim().isNotEmpty)
-        location.district!.trim(),
-      if (Utils.toIntSafe(location.postal) != null)
-        'Postal ${location.postal?.toString().trim()}',
-      if ((location.continent ?? '').trim().isNotEmpty)
-        location.continent!.trim(),
-    ];
-
-    final typeBadges = <String>[
-      if ((location.connectionType ?? '').trim().isNotEmpty)
-        _capitalize(location.connectionType!),
-      if ((location.userType ?? '').trim().isNotEmpty)
-        _capitalize(location.userType!),
-      if (location.isAnycast ?? false) 'Anycast',
-      ?path,
-    ];
-
-    final hasCoordinates =
-        location.latitude != null && location.longitude != null;
-    final timezone = (location.timezone ?? '').trim();
-    final geoMetaParts = <String>[
-      if (hasCoordinates) '${location.latitude}, ${location.longitude}',
-      if (timezone.isNotEmpty) timezone,
-    ];
-
-    final ispName = (Utils.toStringSafe(location.isp) ?? '').trim().isNotEmpty
-        ? Utils.toStringSafe(location.isp)?.trim()
-        : (Utils.toStringSafe(location.asName) ?? '').trim();
-    final asnCode = (Utils.toStringSafe(location.asn) ?? '').trim();
-    final orgName = (location.org ?? '').trim();
-
-    final displayIp = Utils.toStringSafe(location.ipAddress)!.isNotEmpty
-        ? location.ipAddress
-        : (Utils.toStringSafe(fallbackIp) ?? '').trim();
-    final rawPayload = (location.rawPayload ?? '').trim();
+    final showDebugId = location.rawId.isNotEmpty &&
+        (kDebugMode ||
+            Config.isDebug ||
+            Config.environment.toUpperCase() != 'PRODUCTION');
+    final idPrefix = showDebugId ? '#${location.rawId} ' : '';
 
     return Container(
       width: double.infinity,
@@ -1094,9 +1490,9 @@ class _VisitorLocationCardWidget extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        if (id.isNotEmpty)
+                        if (idPrefix.isNotEmpty)
                           Text(
-                            id,
+                            idPrefix,
                             style: textStyle.copyWith(
                               fontSize: 10.5,
                               fontWeight: extraBold,
@@ -1105,10 +1501,10 @@ class _VisitorLocationCardWidget extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             maxLines: 1,
                           ),
-                        if (primaryLocationParts.isNotEmpty)
+                        if (location.primaryLocation.isNotEmpty)
                           Flexible(
                             child: Text(
-                              primaryLocationParts.join(', '),
+                              location.primaryLocation,
                               style: textStyle.copyWith(
                                 fontSize: 10.5,
                                 fontWeight: bold,
@@ -1120,10 +1516,10 @@ class _VisitorLocationCardWidget extends StatelessWidget {
                           ),
                       ],
                     ),
-                    if (subLocationParts.isNotEmpty) ...[
+                    if (location.subLocation.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(
-                        subLocationParts.join(' • '),
+                        location.subLocation,
                         style: textStyle.copyWith(
                           fontSize: 9.5,
                           fontWeight: regular,
@@ -1131,12 +1527,12 @@ class _VisitorLocationCardWidget extends StatelessWidget {
                         ),
                       ),
                     ],
-                    if (typeBadges.isNotEmpty) ...[
+                    if (location.typeBadges.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Wrap(
                         spacing: 4,
                         runSpacing: 4,
-                        children: typeBadges.map((label) {
+                        children: location.typeBadges.map((label) {
                           return Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 6,
@@ -1167,7 +1563,7 @@ class _VisitorLocationCardWidget extends StatelessWidget {
               ),
             ],
           ),
-          if (geoMetaParts.isNotEmpty) ...[
+          if (location.geoMeta.isNotEmpty) ...[
             const SizedBox(height: 7),
             Row(
               children: [
@@ -1175,7 +1571,7 @@ class _VisitorLocationCardWidget extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    geoMetaParts.join(' • '),
+                    location.geoMeta,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: textStyle.copyWith(
@@ -1188,16 +1584,16 @@ class _VisitorLocationCardWidget extends StatelessWidget {
               ],
             ),
           ],
-          if (ispName!.isNotEmpty ||
-              orgName.isNotEmpty ||
-              displayIp!.isNotEmpty ||
-              rawPayload.isNotEmpty)
+          if (location.ispLabel.isNotEmpty ||
+              location.orgName.isNotEmpty ||
+              location.displayIp.isNotEmpty ||
+              location.rawPayload.isNotEmpty)
             Divider(
               height: 14,
               thickness: 1,
               color: kGreyColor.withValues(alpha: 0.15),
             ),
-          if (ispName.isNotEmpty || orgName.isNotEmpty) ...[
+          if (location.ispLabel.isNotEmpty || location.orgName.isNotEmpty) ...[
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1210,11 +1606,9 @@ class _VisitorLocationCardWidget extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (ispName.isNotEmpty)
+                      if (location.ispLabel.isNotEmpty)
                         Text(
-                          asnCode.isNotEmpty
-                              ? 'ISP: $ispName (AS$asnCode)'
-                              : 'ISP: $ispName',
+                          location.ispLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: textStyle.copyWith(
@@ -1223,10 +1617,10 @@ class _VisitorLocationCardWidget extends StatelessWidget {
                             color: kDarkColor,
                           ),
                         ),
-                      if (orgName.isNotEmpty) ...[
+                      if (location.orgName.isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(
-                          'Org: $orgName',
+                          'Org: ${location.orgName}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: textStyle.copyWith(
@@ -1241,17 +1635,19 @@ class _VisitorLocationCardWidget extends StatelessWidget {
                 ),
               ],
             ),
-            if (displayIp!.isNotEmpty || rawPayload.isNotEmpty)
+            if (location.displayIp.isNotEmpty || location.rawPayload.isNotEmpty)
               const SizedBox(height: 6),
           ],
-          if (displayIp!.isNotEmpty || rawPayload.isNotEmpty)
+          if (location.displayIp.isNotEmpty || location.rawPayload.isNotEmpty)
             Row(
               children: [
                 Icon(Icons.lan_outlined, size: 12, color: kGreyColor),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    displayIp.isNotEmpty ? 'IP: $displayIp' : 'Visitor Payload',
+                    location.displayIp.isNotEmpty
+                        ? 'IP: ${location.displayIp}'
+                        : 'Visitor Payload',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: textStyle.copyWith(
@@ -1261,10 +1657,11 @@ class _VisitorLocationCardWidget extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (rawPayload.isNotEmpty) ...[
+                if (location.rawPayload.isNotEmpty) ...[
                   const SizedBox(width: 8),
                   InkWell(
-                    onTap: () => _showRawPayloadSheet(context, rawPayload),
+                    onTap: () =>
+                        _showRawPayloadSheet(context, location.rawPayload),
                     borderRadius: BorderRadius.circular(6),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -1306,28 +1703,15 @@ class _VisitorLocationCardWidget extends StatelessWidget {
 }
 
 class _JobApplicationSectionWidget extends StatelessWidget {
-  final JobApplicationModel? data;
+  final List<_PreparedSectionData> sections;
 
-  const _JobApplicationSectionWidget({this.data});
+  const _JobApplicationSectionWidget({required this.sections});
 
   @override
   Widget build(BuildContext context) {
-    final rawSections = data?.jobApplicationSections;
-    if (rawSections == null || rawSections.isEmpty) {
+    if (sections.isEmpty) {
       return const SizedBox.shrink();
     }
-
-    final sortedSections = [...rawSections]
-      ..sort((a, b) => (a.displayOrder ?? 0).compareTo(b.displayOrder ?? 0));
-
-    final renderableSections = sortedSections.where((s) {
-      final isTitleVisible =
-          (s.visibility ?? 1) == 1 && (s.title ?? '').trim().isNotEmpty;
-      final hasItems = (s.jobApplicationSectionItems ?? []).isNotEmpty;
-      return isTitleVisible || hasItems;
-    }).toList();
-
-    if (renderableSections.isEmpty) return const SizedBox.shrink();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1357,9 +1741,9 @@ class _JobApplicationSectionWidget extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        ...List.generate(renderableSections.length, (index) {
-          final section = renderableSections[index];
-          final isLast = index == renderableSections.length - 1;
+        ...List.generate(sections.length, (index) {
+          final section = sections[index];
+          final isLast = index == sections.length - 1;
 
           return Padding(
             padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
@@ -1372,41 +1756,13 @@ class _JobApplicationSectionWidget extends StatelessWidget {
 }
 
 class _DynamicSectionCardWidget extends StatelessWidget {
-  final JobApplicationSectionModel section;
+  final _PreparedSectionData section;
 
   const _DynamicSectionCardWidget({required this.section});
 
-  _SectionCardType _resolveSectionType() {
-    switch ((section.sectionType ?? 'TEXT').toUpperCase().trim()) {
-      case 'HEADING':
-        return _SectionCardType.heading;
-      case 'CALLOUT':
-        return _SectionCardType.callout;
-      case 'H_SCROLL':
-        return _SectionCardType.hScroll;
-      case 'TEXT':
-      default:
-        return _SectionCardType.text;
-    }
-  }
-
-  bool _isBadgeType(String? itemType) {
-    final type = (itemType ?? '').toUpperCase().trim();
-    return type == 'BADGE' || type == 'BADGE_CHECK' || type == 'BADGE_ICON';
-  }
-
   @override
   Widget build(BuildContext context) {
-    final items = [
-      ...(section.jobApplicationSectionItems ??
-          <JobApplicationSectionItemModel>[]),
-    ]..sort((a, b) => (a.displayOrder ?? 0).compareTo(b.displayOrder ?? 0));
-
-    final cardType = _resolveSectionType();
-    final isCalloutCard = cardType == _SectionCardType.callout;
-    final showTitle =
-        (section.visibility ?? 1) == 1 &&
-        (section.title ?? '').trim().isNotEmpty;
+    final isCalloutCard = section.cardType == _SectionCardType.callout;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1425,8 +1781,8 @@ class _DynamicSectionCardWidget extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (showTitle) ...[
-            _buildSectionHeader(cardType),
+          if (section.showTitle) ...[
+            _buildSectionHeader(),
             Divider(
               height: 20,
               thickness: 1,
@@ -1435,29 +1791,27 @@ class _DynamicSectionCardWidget extends StatelessWidget {
                   : kGreyColor.withValues(alpha: 0.15),
             ),
           ],
-          if (items.isEmpty)
+          if (section.flatItems.isEmpty)
             Text(
               'No details provided.',
               style: textStyle.copyWith(fontSize: 12, color: kGreyColor),
             )
           else
-            _buildItemsContainer(items, cardType),
+            _buildItemsContainer(),
         ],
       ),
     );
   }
 
-  Widget _buildSectionHeader(_SectionCardType cardType) {
-    final titleText = (section.title ?? '').trim();
-
-    if (cardType == _SectionCardType.callout) {
+  Widget _buildSectionHeader() {
+    if (section.cardType == _SectionCardType.callout) {
       return Row(
         children: [
           Icon(Icons.campaign_rounded, size: 16, color: kPrimaryColor),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              titleText,
+              section.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: textStyle.copyWith(
@@ -1471,7 +1825,7 @@ class _DynamicSectionCardWidget extends StatelessWidget {
       );
     }
 
-    final isHeading = cardType == _SectionCardType.heading;
+    final isHeading = section.cardType == _SectionCardType.heading;
 
     return Row(
       children: [
@@ -1486,7 +1840,7 @@ class _DynamicSectionCardWidget extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           child: Text(
-            titleText,
+            section.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: textStyle.copyWith(
@@ -1501,35 +1855,20 @@ class _DynamicSectionCardWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildItemsContainer(
-    List<JobApplicationSectionItemModel> items,
-    _SectionCardType cardType,
-  ) {
-    if (cardType == _SectionCardType.hScroll) {
-      int orderedCounter = 0;
-
+  Widget _buildItemsContainer() {
+    if (section.cardType == _SectionCardType.hScroll) {
+      final items = section.flatItems;
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: List.generate(items.length, (index) {
             final item = items[index];
-            final itemType = (item.itemType ?? 'PARAGRAPH')
-                .toUpperCase()
-                .trim();
-
-            if (itemType == 'ORDERED_LIST') {
-              orderedCounter++;
-            } else {
-              orderedCounter = 0;
-            }
-
             final isLast = index == items.length - 1;
-            final isBadge = _isBadgeType(item.itemType);
+            final isBadge = _isBadgeItemTypeWorker(item.itemType);
 
             final child = _DynamicSectionItemWidget(
               item: item,
-              orderedNumber: orderedCounter,
               isLast: true,
             );
 
@@ -1542,105 +1881,76 @@ class _DynamicSectionCardWidget extends StatelessWidget {
       );
     }
 
-    return _buildGroupedVerticalItems(items);
-  }
-
-  Widget _buildGroupedVerticalItems(
-    List<JobApplicationSectionItemModel> items,
-  ) {
-    final children = <Widget>[];
-    int i = 0;
-    int orderedCounter = 0;
-
-    while (i < items.length) {
-      if (_isBadgeType(items[i].itemType)) {
-        orderedCounter = 0;
-        final badgeGroup = <Widget>[];
-        while (i < items.length && _isBadgeType(items[i].itemType)) {
-          badgeGroup.add(
-            _DynamicSectionItemWidget(
-              item: items[i],
-              orderedNumber: 0,
-              isLast: true,
-            ),
-          );
-          i++;
-        }
-        final isLastGroup = i == items.length;
-        children.add(
-          Padding(
-            padding: EdgeInsets.only(bottom: isLastGroup ? 0 : 8),
-            child: Wrap(spacing: 6, runSpacing: 6, children: badgeGroup),
-          ),
-        );
-      } else {
-        final itemType = (items[i].itemType ?? 'PARAGRAPH')
-            .toUpperCase()
-            .trim();
-
-        if (itemType == 'ORDERED_LIST') {
-          orderedCounter++;
-        } else {
-          orderedCounter = 0;
-        }
-
-        final isLast = i == items.length - 1;
-        children.add(
-          _DynamicSectionItemWidget(
-            item: items[i],
-            orderedNumber: orderedCounter,
-            isLast: isLast,
-          ),
-        );
-        i++;
-      }
-    }
-
+    final groups = section.groupedItems;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: children,
+      children: List.generate(groups.length, (index) {
+        final group = groups[index];
+        final isLast = index == groups.length - 1;
+
+        if (group.isBadgeGroup) {
+          return Padding(
+            padding: EdgeInsets.only(bottom: isLast ? 0 : 8),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: group.items
+                  .map(
+                    (badge) => _DynamicSectionItemWidget(
+                      item: badge,
+                      isLast: true,
+                    ),
+                  )
+                  .toList(growable: false),
+            ),
+          );
+        }
+
+        return _DynamicSectionItemWidget(
+          item: group.items.first,
+          isLast: isLast,
+        );
+      }),
     );
   }
 }
 
 class _DynamicSectionItemWidget extends StatelessWidget {
-  final JobApplicationSectionItemModel item;
-  final int orderedNumber;
+  final _PreparedSectionItemData item;
   final bool isLast;
 
   const _DynamicSectionItemWidget({
     required this.item,
-    required this.orderedNumber,
     required this.isLast,
   });
 
   @override
   Widget build(BuildContext context) {
-    final itemType = (item.itemType ?? 'PARAGRAPH').toUpperCase().trim();
-    final content = item.content ?? '';
-
-    switch (itemType) {
+    switch (item.itemType) {
       case 'PARAGRAPH':
-        return _buildParagraph(content);
+        return _buildParagraph(item.content);
 
       case 'UNORDERED_LIST':
-        return _buildUnorderedListItem(content);
+        return _buildUnorderedListItem(item.content);
 
       case 'ORDERED_LIST':
-        return _buildOrderedListItem(content: content, number: orderedNumber);
+        return _buildOrderedListItem(
+          content: item.content,
+          number: item.orderedNumber,
+        );
 
       case 'CHECKLIST':
-        return _buildChecklistRow(content);
+        return _buildChecklistRow(item.content);
 
       case 'QUOTE':
-        return _buildQuoteBox(content);
+        return _buildQuoteBox(item.content);
 
       case 'CALLOUT':
-        return _buildCalloutBox(content);
+        return _buildCalloutBox(item.content);
 
       case 'BADGE':
         return _BadgeWidget(
-          text: content,
+          text: item.content,
           fontSize: 11,
           color: kGreyColor,
           borderRadius: 6,
@@ -1649,7 +1959,7 @@ class _DynamicSectionItemWidget extends StatelessWidget {
       case 'BADGE_CHECK':
       case 'BADGE_ICON':
         return _BadgeWidget(
-          text: content,
+          text: item.content,
           fontSize: 11,
           color: kGreyColor,
           borderRadius: 6,
@@ -1657,7 +1967,7 @@ class _DynamicSectionItemWidget extends StatelessWidget {
         );
 
       default:
-        return _buildParagraph(content);
+        return _buildParagraph(item.content);
     }
   }
 
