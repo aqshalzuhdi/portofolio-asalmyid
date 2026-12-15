@@ -105,6 +105,13 @@ class JobApplicationTailoredCvController extends Controller {
             return failResponse("WEBHOOK_TAILORED_CV_URL belum dikonfigurasi.", 500);
         }
 
+        var requestedModel = (data.model !== undefined && data.model !== null) ? String(data.model).trim() : "";
+        var configuredDefaultModel = CONFIG.getOptional("CAREER_OPS_DEFAULT_MODEL", "");
+        if (!configuredDefaultModel) {
+            configuredDefaultModel = CONFIG.getOptional("CAREER_OPS_MODEL", "");
+        }
+        var initialModel = requestedModel || configuredDefaultModel;
+
         var requestId = "req-" + jobApplication.id + "-" + Utilities.getUuid();
         var companyName = this._resolveCompanyName(jobApplication);
 
@@ -114,7 +121,7 @@ class JobApplicationTailoredCvController extends Controller {
             username: "",
             status: "processing",
             reference_format: "pdf",
-            model: data.model ? String(data.model).trim() : "",
+            model: initialModel,
             model_scope: "",
             company: companyName,
             role: jobApplication.position ? String(jobApplication.position) : "",
@@ -161,8 +168,8 @@ class JobApplicationTailoredCvController extends Controller {
             payload.callbackToken = callbackToken;
         }
 
-        if (data.model) {
-            payload.model = String(data.model).trim();
+        if (requestedModel) {
+            payload.model = requestedModel;
         }
 
         try {
@@ -203,13 +210,31 @@ class JobApplicationTailoredCvController extends Controller {
                 );
             }
 
-            if (parsedResponse.model && insertedId !== null) {
+            var responseModelInfo = this._extractModelFromResponse(parsedResponse);
+            var finalModel = responseModelInfo.model || requestedModel || configuredDefaultModel;
+            var finalModelScope = responseModelInfo.modelScope;
+
+            if (!finalModel) {
+                var fetchedDefaultInfo = this._fetchDefaultModelFromCareerOps(apiUrl, apiToken);
+                if (fetchedDefaultInfo.model) {
+                    finalModel = fetchedDefaultInfo.model;
+                }
+                if (!finalModelScope && fetchedDefaultInfo.modelScope) {
+                    finalModelScope = fetchedDefaultInfo.modelScope;
+                }
+            }
+
+            if (insertedId !== null && (finalModel || finalModelScope)) {
                 var updatedRecord = JobApplicationTailoredCv.find(insertedId);
                 if (updatedRecord) {
-                    updatedRecord.update({
-                        model: String(parsedResponse.model),
-                        model_scope: parsedResponse.modelScope ? String(parsedResponse.modelScope) : ""
-                    });
+                    var updateData = {};
+                    if (finalModel) {
+                        updateData.model = String(finalModel);
+                    }
+                    if (finalModelScope) {
+                        updateData.model_scope = String(finalModelScope);
+                    }
+                    updatedRecord.update(updateData);
                 }
             }
 
@@ -291,248 +316,488 @@ class JobApplicationTailoredCvController extends Controller {
             return failResponse("requestId wajib ada pada payload webhook.", 400);
         }
 
-        var record = JobApplicationTailoredCv.where("request_id", requestId).first();
-        if (!record) {
-            return failResponse("Record dengan requestId " + requestId + " tidak ditemukan.", 404);
+        var lock = null;
+        if (typeof LockService !== "undefined" && LockService && typeof LockService.getScriptLock === "function") {
+            try {
+                lock = LockService.getScriptLock();
+                lock.waitLock(15000);
+            } catch (lockErr) {
+                lock = null;
+            }
         }
 
-        var jobApplication = null;
-        if (record.job_application_id) {
-            jobApplication = JobApplication.with(["company"]).find(Number(record.job_application_id));
-        }
+        try {
+            var record = JobApplicationTailoredCv.where("request_id", requestId).first();
+            if (!record) {
+                return failResponse("Record dengan requestId " + requestId + " tidak ditemukan.", 404);
+            }
 
-        var rawStatus = this._pickField(body, ["status"]);
-        var rawEvent = this._pickField(body, ["event"]);
-        var status = rawStatus !== undefined && rawStatus !== null ? String(rawStatus).trim() : "";
-        var event = rawEvent !== undefined && rawEvent !== null ? String(rawEvent).trim() : "";
+            var currentStatus = record.status ? String(record.status).trim().toLowerCase() : "";
+            if (currentStatus === "completed" || currentStatus === "failed") {
+                return {
+                    status: true,
+                    code: 200,
+                    message: "Webhook Tailored CV sudah pernah diproses sebelumnya.",
+                    data: {
+                        ok: true,
+                        duplicate: true,
+                        requestId: requestId,
+                        status: currentStatus,
+                        cv_pdf_url: record.cv_pdf_url ? String(record.cv_pdf_url) : "",
+                        cover_letter_pdf_url: record.cover_letter_pdf_url ? String(record.cover_letter_pdf_url) : "",
+                        tailored_cv: this._formatRecord(record),
+                        notification: {
+                            status: true,
+                            skipped: true,
+                            message: "Notification already dispatched."
+                        }
+                    }
+                };
+            }
 
-        if (status === "failed" || event === "tailored_cv.failed") {
-            var rawError = this._pickField(body, ["error", "errorMessage", "error_message"]);
-            var resolvedErrorMessage = rawError !== undefined && rawError !== null && String(rawError).trim() !== ""
-                ? String(rawError)
-                : "Proses Tailored CV gagal pada worker";
+            var jobApplication = null;
+            if (record.job_application_id) {
+                jobApplication = JobApplication.with(["company"]).find(Number(record.job_application_id));
+            }
+
+            var rawStatus = this._pickField(body, ["status"]);
+            var rawEvent = this._pickField(body, ["event"]);
+            var status = rawStatus !== undefined && rawStatus !== null ? String(rawStatus).trim().toLowerCase() : "";
+            var event = rawEvent !== undefined && rawEvent !== null ? String(rawEvent).trim().toLowerCase() : "";
+
+            if (status === "processing" || status === "queued" || event === "tailored_cv.processing" || event === "tailored_cv.queued") {
+                return {
+                    status: true,
+                    code: 200,
+                    message: "Webhook intermediate status acknowledged.",
+                    data: {
+                        ok: true,
+                        requestId: requestId,
+                        status: status || "processing",
+                        tailored_cv: this._formatRecord(record),
+                        notification: {
+                            status: true,
+                            skipped: true,
+                            message: "Intermediate status does not trigger notification."
+                        }
+                    }
+                };
+            }
+
+            if (status === "failed" || event === "tailored_cv.failed") {
+                var rawError = this._pickField(body, ["error", "errorMessage", "error_message"]);
+                var resolvedErrorMessage = rawError !== undefined && rawError !== null && String(rawError).trim() !== ""
+                    ? String(rawError)
+                    : "Proses Tailored CV gagal pada worker";
+
+                record.update({
+                    status: "failed",
+                    error_message: resolvedErrorMessage
+                });
+
+                var failedUpdated = JobApplicationTailoredCv.find(record.id) || record;
+                var failedNotifMeta = this._dispatchTailoredCvNotification(failedUpdated, {
+                    status: "failed",
+                    errorMessage: resolvedErrorMessage,
+                    jobApplication: jobApplication
+                });
+
+                return {
+                    status: true,
+                    code: 200,
+                    message: "Webhook failure status recorded.",
+                    data: {
+                        ok: true,
+                        requestId: requestId,
+                        status: "failed",
+                        tailored_cv: this._formatRecord(failedUpdated),
+                        notification: failedNotifMeta
+                    }
+                };
+            }
+
+            var rawCompany = this._pickField(body, ["company"]);
+            var resolvedCompany = (rawCompany !== undefined && rawCompany !== null && String(rawCompany).trim() !== "")
+                ? String(rawCompany).trim()
+                : (record.company ? String(record.company).trim() : "");
+            if (!resolvedCompany && jobApplication) {
+                resolvedCompany = this._resolveCompanyName(jobApplication);
+            }
+
+            var jobIdentity = (jobApplication && jobApplication.job_identity)
+                ? String(jobApplication.job_identity).trim()
+                : "";
+            var sanitizedCompany = this._sanitizeFileSegment(resolvedCompany);
+            var cleanIdentity = this._sanitizeFileSegment(jobIdentity);
+            if (!sanitizedCompany) {
+                sanitizedCompany = cleanIdentity || "Tailored";
+                cleanIdentity = "";
+            }
+            var identityGenerate = cleanIdentity ? ("_" + cleanIdentity) : "";
+            var pdfFileName = "CV_" + sanitizedCompany + identityGenerate + ".pdf";
+            var coverLetterPdfFileName = "Cover_Letter_" + sanitizedCompany + identityGenerate + ".pdf";
+
+            var rawPdfErrors = this._pickField(body, ["pdfErrors", "pdf_errors"]);
+            var parsedPdfErrors = this._parseJsonSafe(rawPdfErrors, []);
+            var uploadErrors = Array.isArray(parsedPdfErrors) ? parsedPdfErrors.slice() : [];
+
+            var rawCvBase64 = this._pickField(body, ["cvPdfBase64", "cv_pdf_base64"]);
+            var rawCvFileName = this._pickField(body, ["cvPdfFileName", "cv_pdf_file_name"]);
+            var rawCoverLetterBase64 = this._pickField(body, ["coverLetterPdfBase64", "cover_letter_pdf_base64"]);
+            var rawCoverLetterFileName = this._pickField(body, ["coverLetterPdfFileName", "cover_letter_pdf_file_name"]);
+
+            var hasCvBase64 = typeof rawCvBase64 === "string" && rawCvBase64.trim() !== "";
+            var hasCoverLetterBase64 = typeof rawCoverLetterBase64 === "string" && rawCoverLetterBase64.trim() !== "";
+
+            var targetFolder = (hasCvBase64 || hasCoverLetterBase64) ? this._getOrCreateTailoredCvFolder() : null;
+            var cvDriveFile = {
+                id: record.cv_pdf_file_id ? String(record.cv_pdf_file_id) : "",
+                url: record.cv_pdf_url ? String(record.cv_pdf_url) : ""
+            };
+            var coverLetterDriveFile = {
+                id: record.cover_letter_pdf_file_id ? String(record.cover_letter_pdf_file_id) : "",
+                url: record.cover_letter_pdf_url ? String(record.cover_letter_pdf_url) : ""
+            };
+            var resolvedCvFileName = record.cv_pdf_file_name ? String(record.cv_pdf_file_name) : "";
+            var resolvedCoverLetterFileName = record.cover_letter_pdf_file_name ? String(record.cover_letter_pdf_file_name) : "";
+            var cvDecodeUploadSuccess = false;
+
+            if (hasCvBase64) {
+                resolvedCvFileName = pdfFileName;
+                try {
+                    cvDriveFile = this._saveBase64PdfToDrive(targetFolder, rawCvBase64, pdfFileName);
+                    cvDecodeUploadSuccess = Boolean(cvDriveFile && cvDriveFile.url);
+                } catch (cvErr) {
+                    uploadErrors.push("Drive CV upload error: " + (cvErr && cvErr.message ? cvErr.message : String(cvErr)));
+                }
+            } else if (rawCvFileName !== undefined && rawCvFileName !== null && String(rawCvFileName).trim() !== "") {
+                resolvedCvFileName = String(rawCvFileName).trim();
+            }
+
+            if (cvDecodeUploadSuccess && record.job_application_id) {
+                var targetJobApplication = JobApplication.find(Number(record.job_application_id));
+                if (targetJobApplication && typeof targetJobApplication.update === "function") {
+                    targetJobApplication.update({
+                        cv_ai_filename: resolvedCvFileName,
+                        cv_ai_url: cvDriveFile.url
+                    });
+                    jobApplication = JobApplication.with(["company"]).find(Number(record.job_application_id)) || targetJobApplication;
+                }
+            }
+
+            if (hasCoverLetterBase64) {
+                resolvedCoverLetterFileName = coverLetterPdfFileName;
+                try {
+                    coverLetterDriveFile = this._saveBase64PdfToDrive(targetFolder, rawCoverLetterBase64, coverLetterPdfFileName);
+                } catch (clErr) {
+                    uploadErrors.push("Drive Cover Letter upload error: " + (clErr && clErr.message ? clErr.message : String(clErr)));
+                }
+            } else if (rawCoverLetterFileName !== undefined && rawCoverLetterFileName !== null && String(rawCoverLetterFileName).trim() !== "") {
+                resolvedCoverLetterFileName = String(rawCoverLetterFileName).trim();
+            }
+
+            var rawOutreach = this._pickField(body, ["outreach"]);
+            var outreachObj = this._normalizeOutreach(rawOutreach, record);
+
+            var rawGaps = this._pickField(body, ["gaps"]);
+            var parsedGaps = this._parseJsonSafe(rawGaps, []);
+            var gapsArr = Array.isArray(parsedGaps) ? parsedGaps : [];
+
+            var rawAnswers = this._pickField(body, ["answers"]);
+            var answersArr = this._normalizeAnswers(rawAnswers);
+
+            var rawCvPayload = this._pickField(body, ["cvPayload", "cv_payload"]);
+            var cvPayloadStr = "{}";
+            if (rawCvPayload !== undefined && rawCvPayload !== null) {
+                cvPayloadStr = typeof rawCvPayload === "string"
+                    ? rawCvPayload
+                    : JSON.stringify(rawCvPayload);
+            } else if (record.cv_payload) {
+                cvPayloadStr = typeof record.cv_payload === "string"
+                    ? record.cv_payload
+                    : JSON.stringify(record.cv_payload);
+            }
+
+            var rawUsername = this._pickField(body, ["username"]);
+            var rawReferenceFormat = this._pickField(body, ["referenceFormat", "reference_format"]);
+            var rawModel = this._pickField(body, ["model"]);
+            var rawModelScope = this._pickField(body, ["modelScope", "model_scope"]);
+            var rawRole = this._pickField(body, ["role"]);
+            var rawFitSummary = this._pickField(body, ["fitSummary", "fit_summary"]);
+            var rawMatchScore = this._pickField(body, ["matchScore", "match_score"]);
+            var rawCoverLetter = this._pickField(body, ["coverLetter", "cover_letter"]);
+            var rawTailoredCvMarkdown = this._pickField(body, ["tailoredCvMarkdown", "tailored_cv_markdown"]);
+            var rawGeneratedAt = this._pickField(body, ["generatedAt", "generated_at"]);
+
+            var parsedMatchScore = null;
+            if (rawMatchScore !== undefined && rawMatchScore !== null && String(rawMatchScore).trim() !== "") {
+                var numericScore = Number(rawMatchScore);
+                if (!isNaN(numericScore)) {
+                    parsedMatchScore = numericScore;
+                }
+            }
+
+            var resolvedRole = (rawRole !== undefined && rawRole !== null && String(rawRole).trim() !== "")
+                ? String(rawRole).trim()
+                : (record.role || "");
 
             record.update({
-                status: "failed",
-                error_message: resolvedErrorMessage
+                status: "completed",
+                username: (rawUsername !== undefined && rawUsername !== null && String(rawUsername).trim() !== "")
+                    ? String(rawUsername).trim()
+                    : (record.username || ""),
+                reference_format: (rawReferenceFormat !== undefined && rawReferenceFormat !== null && String(rawReferenceFormat).trim() !== "")
+                    ? String(rawReferenceFormat).trim()
+                    : (record.reference_format || "pdf"),
+                model: (rawModel !== undefined && rawModel !== null && String(rawModel).trim() !== "")
+                    ? String(rawModel).trim()
+                    : (record.model || ""),
+                model_scope: (rawModelScope !== undefined && rawModelScope !== null && String(rawModelScope).trim() !== "")
+                    ? String(rawModelScope).trim()
+                    : (record.model_scope || ""),
+                company: resolvedCompany,
+                role: resolvedRole,
+                fit_summary: (rawFitSummary !== undefined && rawFitSummary !== null) ? String(rawFitSummary) : "",
+                match_score: parsedMatchScore,
+                gaps: JSON.stringify(gapsArr),
+                answers: JSON.stringify(answersArr),
+                cover_letter: (rawCoverLetter !== undefined && rawCoverLetter !== null) ? String(rawCoverLetter) : "",
+                linkedin_recruiter_note: outreachObj.linkedinRecruiterNote || "",
+                hiring_manager_cold_email_subject: outreachObj.hiringManagerColdEmailSubject || "",
+                outreach: JSON.stringify(outreachObj),
+                cv_payload: cvPayloadStr,
+                tailored_cv_markdown: (rawTailoredCvMarkdown !== undefined && rawTailoredCvMarkdown !== null)
+                    ? String(rawTailoredCvMarkdown)
+                    : "",
+                cv_pdf_file_name: resolvedCvFileName,
+                cv_pdf_file_id: cvDriveFile.id,
+                cv_pdf_url: cvDriveFile.url,
+                cover_letter_pdf_file_name: resolvedCoverLetterFileName,
+                cover_letter_pdf_file_id: coverLetterDriveFile.id,
+                cover_letter_pdf_url: coverLetterDriveFile.url,
+                error_message: "",
+                pdf_errors: JSON.stringify(uploadErrors),
+                generated_at: (rawGeneratedAt !== undefined && rawGeneratedAt !== null && String(rawGeneratedAt).trim() !== "")
+                    ? String(rawGeneratedAt).trim()
+                    : new Date().toISOString()
             });
 
-            var failedUpdated = JobApplicationTailoredCv.find(record.id) || record;
-            var failedNotifMeta = this._dispatchTailoredCvNotification(failedUpdated, {
-                status: "failed",
-                errorMessage: resolvedErrorMessage,
+            var latestRecord = JobApplicationTailoredCv.find(record.id) || record;
+            var completedNotifMeta = this._dispatchTailoredCvNotification(latestRecord, {
+                status: "completed",
+                company: resolvedCompany,
+                role: resolvedRole,
+                matchScore: parsedMatchScore,
+                cvPdfUrl: cvDriveFile.url,
+                coverLetterPdfUrl: coverLetterDriveFile.url,
                 jobApplication: jobApplication
             });
 
             return {
                 status: true,
                 code: 200,
-                message: "Webhook failure status recorded.",
+                message: "Webhook Tailored CV berhasil diproses.",
                 data: {
                     ok: true,
                     requestId: requestId,
-                    status: "failed",
-                    tailored_cv: this._formatRecord(failedUpdated),
-                    notification: failedNotifMeta
+                    status: "completed",
+                    cv_pdf_url: cvDriveFile.url,
+                    cover_letter_pdf_url: coverLetterDriveFile.url,
+                    tailored_cv: this._formatRecord(latestRecord),
+                    notification: completedNotifMeta
                 }
             };
+        } finally {
+            if (lock) {
+                try {
+                    lock.releaseLock();
+                } catch (releaseErr) {}
+            }
         }
+    }
 
-        var rawCompany = this._pickField(body, ["company"]);
-        var resolvedCompany = (rawCompany !== undefined && rawCompany !== null && String(rawCompany).trim() !== "")
-            ? String(rawCompany).trim()
-            : (record.company ? String(record.company).trim() : "");
-        if (!resolvedCompany && jobApplication) {
-            resolvedCompany = this._resolveCompanyName(jobApplication);
-        }
-
-        var jobIdentity = (jobApplication && jobApplication.job_identity)
-            ? String(jobApplication.job_identity).trim()
-            : "";
-        var sanitizedCompany = this._sanitizeFileSegment(resolvedCompany);
-        var cleanIdentity = this._sanitizeFileSegment(jobIdentity);
-        if (!sanitizedCompany) {
-            sanitizedCompany = cleanIdentity || "Tailored";
-            cleanIdentity = "";
-        }
-        var identityGenerate = cleanIdentity ? ("_" + cleanIdentity) : "";
-        var pdfFileName = "CV_" + sanitizedCompany + identityGenerate + ".pdf";
-        var coverLetterPdfFileName = "Cover_Letter_" + sanitizedCompany + identityGenerate + ".pdf";
-
-        var rawPdfErrors = this._pickField(body, ["pdfErrors", "pdf_errors"]);
-        var parsedPdfErrors = this._parseJsonSafe(rawPdfErrors, []);
-        var uploadErrors = Array.isArray(parsedPdfErrors) ? parsedPdfErrors.slice() : [];
-
-        var rawCvBase64 = this._pickField(body, ["cvPdfBase64", "cv_pdf_base64"]);
-        var rawCvFileName = this._pickField(body, ["cvPdfFileName", "cv_pdf_file_name"]);
-        var rawCoverLetterBase64 = this._pickField(body, ["coverLetterPdfBase64", "cover_letter_pdf_base64"]);
-        var rawCoverLetterFileName = this._pickField(body, ["coverLetterPdfFileName", "cover_letter_pdf_file_name"]);
-
-        var hasCvBase64 = typeof rawCvBase64 === "string" && rawCvBase64.trim() !== "";
-        var hasCoverLetterBase64 = typeof rawCoverLetterBase64 === "string" && rawCoverLetterBase64.trim() !== "";
-
-        var targetFolder = (hasCvBase64 || hasCoverLetterBase64) ? this._getOrCreateTailoredCvFolder() : null;
-        var cvDriveFile = {
-            id: record.cv_pdf_file_id ? String(record.cv_pdf_file_id) : "",
-            url: record.cv_pdf_url ? String(record.cv_pdf_url) : ""
+    _extractModelFromResponse(parsedResponse) {
+        var result = {
+            model: "",
+            modelScope: ""
         };
-        var coverLetterDriveFile = {
-            id: record.cover_letter_pdf_file_id ? String(record.cover_letter_pdf_file_id) : "",
-            url: record.cover_letter_pdf_url ? String(record.cover_letter_pdf_url) : ""
+        if (!parsedResponse || typeof parsedResponse !== "object") {
+            return result;
+        }
+
+        var candidates = [
+            parsedResponse,
+            parsedResponse.data,
+            parsedResponse.job,
+            parsedResponse.result
+        ];
+
+        for (var i = 0; i < candidates.length; i++) {
+            var candidate = candidates[i];
+            if (!candidate || typeof candidate !== "object") {
+                continue;
+            }
+            if (!result.model) {
+                var rawModel = this._pickField(candidate, ["model", "defaultModel", "default_model"]);
+                if (rawModel !== undefined && rawModel !== null && String(rawModel).trim() !== "") {
+                    result.model = String(rawModel).trim();
+                }
+            }
+            if (!result.modelScope) {
+                var rawScope = this._pickField(candidate, ["modelScope", "model_scope", "scope"]);
+                if (rawScope !== undefined && rawScope !== null && String(rawScope).trim() !== "") {
+                    result.modelScope = String(rawScope).trim();
+                }
+            }
+            if (result.model && result.modelScope) {
+                break;
+            }
+        }
+
+        return result;
+    }
+
+    _fetchDefaultModelFromCareerOps(apiUrl, apiToken) {
+        var result = {
+            model: "",
+            modelScope: ""
         };
-        var resolvedCvFileName = record.cv_pdf_file_name ? String(record.cv_pdf_file_name) : "";
-        var resolvedCoverLetterFileName = record.cover_letter_pdf_file_name ? String(record.cover_letter_pdf_file_name) : "";
-        var cvDecodeUploadSuccess = false;
-
-        if (hasCvBase64) {
-            resolvedCvFileName = pdfFileName;
-            try {
-                cvDriveFile = this._saveBase64PdfToDrive(targetFolder, rawCvBase64, pdfFileName);
-                cvDecodeUploadSuccess = Boolean(cvDriveFile && cvDriveFile.url);
-            } catch (cvErr) {
-                uploadErrors.push("Drive CV upload error: " + (cvErr && cvErr.message ? cvErr.message : String(cvErr)));
-            }
-        } else if (rawCvFileName !== undefined && rawCvFileName !== null && String(rawCvFileName).trim() !== "") {
-            resolvedCvFileName = String(rawCvFileName).trim();
+        if (!apiUrl || !apiToken) {
+            return result;
         }
 
-        if (cvDecodeUploadSuccess && record.job_application_id) {
-            var targetJobApplication = JobApplication.find(Number(record.job_application_id));
-            if (targetJobApplication && typeof targetJobApplication.update === "function") {
-                targetJobApplication.update({
-                    cv_ai_filename: resolvedCvFileName,
-                    cv_ai_url: cvDriveFile.url
-                });
-                jobApplication = JobApplication.with(["company"]).find(Number(record.job_application_id)) || targetJobApplication;
-            }
+        var modelsUrl = String(apiUrl).replace(/\/tailored-cv\/?$/i, "/models");
+        if (modelsUrl === String(apiUrl)) {
+            return result;
         }
 
-        if (hasCoverLetterBase64) {
-            resolvedCoverLetterFileName = coverLetterPdfFileName;
-            try {
-                coverLetterDriveFile = this._saveBase64PdfToDrive(targetFolder, rawCoverLetterBase64, coverLetterPdfFileName);
-            } catch (clErr) {
-                uploadErrors.push("Drive Cover Letter upload error: " + (clErr && clErr.message ? clErr.message : String(clErr)));
+        try {
+            var response = UrlFetchApp.fetch(modelsUrl, {
+                method: "get",
+                headers: {
+                    Authorization: "Bearer " + apiToken
+                },
+                muteHttpExceptions: true
+            });
+
+            var statusCode = response.getResponseCode();
+            if (statusCode < 200 || statusCode >= 300) {
+                return result;
             }
-        } else if (rawCoverLetterFileName !== undefined && rawCoverLetterFileName !== null && String(rawCoverLetterFileName).trim() !== "") {
-            resolvedCoverLetterFileName = String(rawCoverLetterFileName).trim();
+
+            var parsed = JSON.parse(response.getContentText());
+            var extracted = this._extractModelFromResponse(parsed);
+            if (extracted.model) {
+                return extracted;
+            }
+
+            var list = null;
+            if (Array.isArray(parsed)) {
+                list = parsed;
+            } else if (parsed && Array.isArray(parsed.models)) {
+                list = parsed.models;
+            } else if (parsed && parsed.data && Array.isArray(parsed.data.models)) {
+                list = parsed.data.models;
+            } else if (parsed && Array.isArray(parsed.data)) {
+                list = parsed.data;
+            }
+
+            if (list && list.length > 0) {
+                var chosen = null;
+                for (var i = 0; i < list.length; i++) {
+                    var entry = list[i];
+                    if (entry && typeof entry === "object" && (entry.isDefault === true || entry.default === true || entry.is_default === true)) {
+                        chosen = entry;
+                        break;
+                    }
+                }
+                if (!chosen) {
+                    chosen = list[0];
+                }
+
+                if (typeof chosen === "string" && chosen.trim() !== "") {
+                    result.model = chosen.trim();
+                } else if (chosen && typeof chosen === "object") {
+                    var modelId = this._pickField(chosen, ["id", "model", "name", "slug"]);
+                    if (modelId !== undefined && modelId !== null && String(modelId).trim() !== "") {
+                        result.model = String(modelId).trim();
+                    }
+                    var scopeVal = this._pickField(chosen, ["modelScope", "model_scope", "scope"]);
+                    if (scopeVal !== undefined && scopeVal !== null && String(scopeVal).trim() !== "") {
+                        result.modelScope = String(scopeVal).trim();
+                    }
+                }
+            }
+        } catch (err) {}
+
+        return result;
+    }
+
+    _findExistingTailoredCvNotification(record) {
+        if (typeof Notification === "undefined" || !record) {
+            return null;
         }
 
-        var rawOutreach = this._pickField(body, ["outreach"]);
-        var outreachObj = this._normalizeOutreach(rawOutreach, record);
-
-        var rawGaps = this._pickField(body, ["gaps"]);
-        var parsedGaps = this._parseJsonSafe(rawGaps, []);
-        var gapsArr = Array.isArray(parsedGaps) ? parsedGaps : [];
-
-        var rawAnswers = this._pickField(body, ["answers"]);
-        var answersArr = this._normalizeAnswers(rawAnswers);
-
-        var rawCvPayload = this._pickField(body, ["cvPayload", "cv_payload"]);
-        var cvPayloadStr = "{}";
-        if (rawCvPayload !== undefined && rawCvPayload !== null) {
-            cvPayloadStr = typeof rawCvPayload === "string"
-                ? rawCvPayload
-                : JSON.stringify(rawCvPayload);
-        } else if (record.cv_payload) {
-            cvPayloadStr = typeof record.cv_payload === "string"
-                ? record.cv_payload
-                : JSON.stringify(record.cv_payload);
+        var targetRequestId = record.request_id ? String(record.request_id).trim() : "";
+        var targetTailoredCvId = (record.id !== undefined && record.id !== null) ? String(record.id).trim() : "";
+        if (!targetRequestId && !targetTailoredCvId) {
+            return null;
         }
 
-        var rawUsername = this._pickField(body, ["username"]);
-        var rawReferenceFormat = this._pickField(body, ["referenceFormat", "reference_format"]);
-        var rawModel = this._pickField(body, ["model"]);
-        var rawModelScope = this._pickField(body, ["modelScope", "model_scope"]);
-        var rawRole = this._pickField(body, ["role"]);
-        var rawFitSummary = this._pickField(body, ["fitSummary", "fit_summary"]);
-        var rawMatchScore = this._pickField(body, ["matchScore", "match_score"]);
-        var rawCoverLetter = this._pickField(body, ["coverLetter", "cover_letter"]);
-        var rawTailoredCvMarkdown = this._pickField(body, ["tailoredCvMarkdown", "tailored_cv_markdown"]);
-        var rawGeneratedAt = this._pickField(body, ["generatedAt", "generated_at"]);
-
-        var parsedMatchScore = null;
-        if (rawMatchScore !== undefined && rawMatchScore !== null && String(rawMatchScore).trim() !== "") {
-            var numericScore = Number(rawMatchScore);
-            if (!isNaN(numericScore)) {
-                parsedMatchScore = numericScore;
+        try {
+            var rawNotifications = [];
+            if (record.job_application_id !== undefined && record.job_application_id !== null && String(record.job_application_id).trim() !== "") {
+                rawNotifications = Notification.where("job_application_id", record.job_application_id).get();
+            } else {
+                rawNotifications = Notification.where("type", "tailored_cv_completed").get();
             }
+
+            var list = Array.isArray(rawNotifications)
+                ? rawNotifications
+                : (rawNotifications && Array.isArray(rawNotifications.data) ? rawNotifications.data : []);
+
+            for (var i = 0; i < list.length; i++) {
+                var item = list[i];
+                if (!item || typeof item !== "object") {
+                    continue;
+                }
+                var itemType = item.type ? String(item.type).trim() : "";
+                if (itemType !== "tailored_cv_completed" && itemType !== "tailored_cv_failed") {
+                    continue;
+                }
+
+                var payload = this._parseJsonSafe(item.data_payload, {});
+                var payloadRequestId = payload.request_id ? String(payload.request_id).trim() : "";
+                var payloadTailoredCvId = (payload.tailored_cv_id !== undefined && payload.tailored_cv_id !== null)
+                    ? String(payload.tailored_cv_id).trim()
+                    : "";
+
+                if (targetRequestId && payloadRequestId && payloadRequestId === targetRequestId) {
+                    return item;
+                }
+                if (targetTailoredCvId && payloadTailoredCvId && payloadTailoredCvId === targetTailoredCvId) {
+                    return item;
+                }
+            }
+        } catch (err) {
+            return null;
         }
 
-        var resolvedRole = (rawRole !== undefined && rawRole !== null && String(rawRole).trim() !== "")
-            ? String(rawRole).trim()
-            : (record.role || "");
-
-        record.update({
-            status: "completed",
-            username: (rawUsername !== undefined && rawUsername !== null && String(rawUsername).trim() !== "")
-                ? String(rawUsername).trim()
-                : (record.username || ""),
-            reference_format: (rawReferenceFormat !== undefined && rawReferenceFormat !== null && String(rawReferenceFormat).trim() !== "")
-                ? String(rawReferenceFormat).trim()
-                : (record.reference_format || "pdf"),
-            model: (rawModel !== undefined && rawModel !== null && String(rawModel).trim() !== "")
-                ? String(rawModel).trim()
-                : (record.model || ""),
-            model_scope: (rawModelScope !== undefined && rawModelScope !== null && String(rawModelScope).trim() !== "")
-                ? String(rawModelScope).trim()
-                : (record.model_scope || ""),
-            company: resolvedCompany,
-            role: resolvedRole,
-            fit_summary: (rawFitSummary !== undefined && rawFitSummary !== null) ? String(rawFitSummary) : "",
-            match_score: parsedMatchScore,
-            gaps: JSON.stringify(gapsArr),
-            answers: JSON.stringify(answersArr),
-            cover_letter: (rawCoverLetter !== undefined && rawCoverLetter !== null) ? String(rawCoverLetter) : "",
-            linkedin_recruiter_note: outreachObj.linkedinRecruiterNote || "",
-            hiring_manager_cold_email_subject: outreachObj.hiringManagerColdEmailSubject || "",
-            outreach: JSON.stringify(outreachObj),
-            cv_payload: cvPayloadStr,
-            tailored_cv_markdown: (rawTailoredCvMarkdown !== undefined && rawTailoredCvMarkdown !== null)
-                ? String(rawTailoredCvMarkdown)
-                : "",
-            cv_pdf_file_name: resolvedCvFileName,
-            cv_pdf_file_id: cvDriveFile.id,
-            cv_pdf_url: cvDriveFile.url,
-            cover_letter_pdf_file_name: resolvedCoverLetterFileName,
-            cover_letter_pdf_file_id: coverLetterDriveFile.id,
-            cover_letter_pdf_url: coverLetterDriveFile.url,
-            error_message: "",
-            pdf_errors: JSON.stringify(uploadErrors),
-            generated_at: (rawGeneratedAt !== undefined && rawGeneratedAt !== null && String(rawGeneratedAt).trim() !== "")
-                ? String(rawGeneratedAt).trim()
-                : new Date().toISOString()
-        });
-
-        var latestRecord = JobApplicationTailoredCv.find(record.id) || record;
-        var completedNotifMeta = this._dispatchTailoredCvNotification(latestRecord, {
-            status: "completed",
-            company: resolvedCompany,
-            role: resolvedRole,
-            matchScore: parsedMatchScore,
-            cvPdfUrl: cvDriveFile.url,
-            coverLetterPdfUrl: coverLetterDriveFile.url,
-            jobApplication: jobApplication
-        });
-
-        return {
-            status: true,
-            code: 200,
-            message: "Webhook Tailored CV berhasil diproses.",
-            data: {
-                ok: true,
-                requestId: requestId,
-                status: "completed",
-                cv_pdf_url: cvDriveFile.url,
-                cover_letter_pdf_url: coverLetterDriveFile.url,
-                tailored_cv: this._formatRecord(latestRecord),
-                notification: completedNotifMeta
-            }
-        };
+        return null;
     }
 
     _dispatchTailoredCvNotification(record, options) {
         try {
+            var existingNotif = this._findExistingTailoredCvNotification(record);
+            if (existingNotif) {
+                return {
+                    status: true,
+                    skipped: true,
+                    notification_id: existingNotif.id || null,
+                    message: "Notification already created for this tailored CV request."
+                };
+            }
+
             var opts = options || {};
             var isFailed = String(opts.status || (record && record.status) || "").trim().toLowerCase() === "failed";
             var jobApplication = opts.jobApplication || null;
@@ -656,7 +921,7 @@ class JobApplicationTailoredCvController extends Controller {
             var workerRes = null;
             if (typeof QueueWorkerService !== "undefined" && typeof QueueWorkerService.work === "function") {
                 try {
-                    workerRes = QueueWorkerService.work({ batchSize: 5 });
+                    workerRes = QueueWorkerService.work({ queue: "notifications", batchSize: 1 });
                 } catch (workerErr) {
                     workerRes = {
                         status: false,
