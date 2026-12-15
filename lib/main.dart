@@ -14,6 +14,7 @@ import 'package:portofolio_backoffice_asalmyid_flutter/cubit/education_cubit.dar
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/experience_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/job_application_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/job_application_find_cubit.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/cubit/job_application_tailored_cv_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/notification_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/skill_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/user_cubit.dart';
@@ -141,6 +142,7 @@ class MyApp extends StatelessWidget {
         BlocProvider(create: (_) => SkillCubit()),
         BlocProvider(create: (_) => ExperienceCubit()),
         BlocProvider(create: (_) => UserCubit()),
+        BlocProvider(create: (_) => JobApplicationTailoredCvCubit()),
       ],
       child: GetMaterialApp(
         debugShowCheckedModeBanner: (kDebugMode || Config.isDebug || Config.environment != 'production'),
