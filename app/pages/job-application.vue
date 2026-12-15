@@ -743,7 +743,7 @@ const tailoredCvInitTable = async () => {
                 searchable: true,
                 orderable: true,
                 defaultContent: 'Default Model',
-                render: (data) => data ? escapeHtml(data) : '-'
+                render: (data) => data ? escapeHtml(data) : 'Default Model'
             },
             {
                 data: null,
