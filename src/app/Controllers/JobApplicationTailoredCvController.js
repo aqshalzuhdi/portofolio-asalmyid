@@ -154,6 +154,7 @@ class JobApplicationTailoredCvController extends Controller {
 
         var payload = {
             async: true,
+            language: "en",
             requestId: requestId,
             jobDescription: jobDescription,
             referenceCv: referenceCvBase64,

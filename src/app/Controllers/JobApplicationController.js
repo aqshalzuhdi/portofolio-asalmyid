@@ -57,12 +57,7 @@ class JobApplicationController extends Controller {
                 return failResponse("Generate CV PDF Error: output pdf URL does not exist!", 500);
             }
 
-            if (!generateCVPdf.base64) {
-                return failResponse("Generate CV PDF Error: output pdf base64 does not exist!", 500);
-            }
-
             data.cv_url = generateCVPdf.output;
-            data.cv_origin_base64 = generateCVPdf.base64;
             data.cv_origin_filename = generateCVPdf.fileName;
         }
 
