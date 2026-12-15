@@ -22,6 +22,7 @@ function registerRoutes() {
     });
 
     Route.post("queue/work", "QueueController@work");
+    Route.post('webhook/tailored-cv', 'JobApplicationTailoredCvController@webhook');
 
     Route.middleware("auth", function () {
         Route.post("logout", "AuthController@logout");
@@ -97,5 +98,10 @@ function registerRoutes() {
         Route.get("queue/jobs", "QueueController@jobs");
         Route.get("queue/logs", "QueueController@logs");
         Route.post("/queue/prune", "QueueController@prune");
+
+        Route.get('job_application_tailored_cvs', 'JobApplicationTailoredCvController@index');
+        Route.get('job_application_tailored_cvs/{id}', 'JobApplicationTailoredCvController@show');
+        Route.post('job_application_tailored_cvs', 'JobApplicationTailoredCvController@store');
+        Route.delete('job_application_tailored_cvs/{id}', 'JobApplicationTailoredCvController@destroy');
     });
 }
