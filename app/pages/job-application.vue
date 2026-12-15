@@ -25,6 +25,9 @@ const { jobApplicationStatusOptions, jobApplicationStatusToHtml } = useJobApplic
 const { jobApplicationSectionTypeOptions, jobApplicationSectionItemTypeOptions } = useJobApplicationSectionTypeData();
 
 const isLoading = ref(false);
+const isGeneratingTailoredCv = ref(false);
+const isLoadingTailoredCvDetail = ref(false);
+const copiedFieldKey = ref('');
 
 const tableRef = ref(null)
 let dataTableInstance = null
@@ -34,6 +37,9 @@ let jobApplicationSectionDataTableInstance = null
 
 const jobApplicationSectionItemTableRef = ref(null)
 let jobApplicationSectionItemDataTableInstance = null
+
+const tailoredCvTableRef = ref(null)
+let tailoredCvDataTableInstance = null
 
 const companyOptions = ref([]);
 const companyLoadingOption = ref(true);
@@ -78,6 +84,25 @@ const jobApplicationSectionItemTableModalTitle = ref("Job Application Section It
 const jobApplicationSectionItemFormModalTitle = ref("Create Job Application Section Item")
 const jobApplicationSectionItemFormModalAction = ref("create");
 
+const tailoredCvTableModalTitle = ref("Tailored CV");
+const tailoredCvDetailModalTitle = ref("Tailored CV Detail");
+
+const selectedTailoredCvJob = ref({
+    id: 0,
+    job_identity: '',
+    company_name: '',
+    position: '',
+    cv_url: '',
+    cv_ai_url: '',
+    cv_ai_filename: '',
+});
+
+const selectedTailoredCvDetail = ref(null);
+
+const formTailoredCv = ref({
+    model: '',
+});
+
 const form = ref({
     id: '',
     job_identity: '',
@@ -104,7 +129,7 @@ const formActivity = ref({
 const formSection = ref({
     id: '',
     job_application_id: 0,
-    section_type: '', //TEXT, HEADING, CALLOUT
+    section_type: '',
     title: '',
     visibility: 1,
     display_order: 1,
@@ -113,7 +138,7 @@ const formSection = ref({
 const formSectionItem = ref({
     id: '',
     job_application_section_id: 0,
-    item_type: '', //PARAGRAPH, UNORDERED_LIST, ORDERED_LIST, CHECKLIST, QUOTE, CALLOUT
+    item_type: '',
     content: '',
     display_order: 1,
 });
@@ -121,38 +146,119 @@ const formSectionItem = ref({
 const sectionModalNavigation = ref(false);
 const sectionItemModalNavigation = ref(false);
 
+const escapeHtml = (value) => {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+const parseJsonSafe = (value, fallback) => {
+    if (value === null || value === undefined || value === '') return fallback;
+    if (typeof value !== 'string') return value;
+    try {
+        return JSON.parse(value);
+    } catch (error) {
+        return fallback;
+    }
+}
+
+const normalizeTailoredCvRecord = (row) => {
+    if (!row || typeof row !== 'object') return null;
+
+    const parsedGaps = parseJsonSafe(row.gaps, []);
+    const parsedAnswers = parseJsonSafe(row.answers, []);
+    const parsedOutreach = parseJsonSafe(row.outreach, null);
+    const parsedPdfErrors = parseJsonSafe(row.pdf_errors, []);
+
+    return {
+        ...row,
+        cv_drive_url: row.cv_drive_url || row.cv_pdf_url || '',
+        cv_drive_file_name: row.cv_pdf_file_name || row.cv_drive_file_name || '',
+        cover_letter_drive_url: row.cover_letter_drive_url || row.cover_letter_pdf_url || '',
+        cover_letter_drive_file_name: row.cover_letter_pdf_file_name || row.cover_letter_drive_file_name || '',
+        error_message: row.error_message || row.error || '',
+        gaps: Array.isArray(parsedGaps) ? parsedGaps : [],
+        answers: Array.isArray(parsedAnswers) ? parsedAnswers : [],
+        outreach: parsedOutreach && typeof parsedOutreach === 'object' ? parsedOutreach : null,
+        pdf_errors: Array.isArray(parsedPdfErrors) ? parsedPdfErrors : [],
+    };
+}
+
+const formatTailoredCvStatusBadge = (status) => {
+    const normalized = String(status || '').trim().toLowerCase();
+    if (normalized === 'completed') {
+        return '<span class="badge bg-success">COMPLETED</span>';
+    }
+    if (normalized === 'failed') {
+        return '<span class="badge bg-danger">FAILED</span>';
+    }
+    return '<span class="badge bg-warning text-dark">PROCESSING</span>';
+}
+
+const toggleModalFocusTrap = (modalId, enabled) => {
+    if (typeof window === 'undefined' || !window.bootstrap) return;
+    const modalEl = document.getElementById(modalId);
+    if (!modalEl) return;
+    const modalInstance = window.bootstrap.Modal.getInstance(modalEl);
+    if (!modalInstance || !modalInstance._focustrap) return;
+
+    if (enabled) {
+        if (modalEl.classList.contains('show')) {
+            modalInstance._focustrap.activate();
+        }
+    } else {
+        modalInstance._focustrap.deactivate();
+    }
+}
+
+const copyToClipboard = async (text, key) => {
+    const value = String(text ?? '');
+    if (!value) return;
+
+    try {
+        await navigator.clipboard.writeText(value);
+        copiedFieldKey.value = key;
+        setTimeout(() => {
+            if (copiedFieldKey.value === key) {
+                copiedFieldKey.value = '';
+            }
+        }, 1800);
+    } catch (error) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Gagal',
+            text: 'Tidak dapat menyalin teks ke clipboard.'
+        });
+    }
+}
+
 const initTable = async () => {
     await nextTick()
 
-    // 1. Hancurkan instance lama dulu kalau ada, supaya gak numpuk/bug
     if ($.fn.DataTable.isDataTable(tableRef.value)) {
         $(tableRef.value).off('click', '.btn-section')
+        $(tableRef.value).off('click', '.btn-tailored-cv')
         $(tableRef.value).off('click', '.btn-activity')
         $(tableRef.value).off('click', '.btn-history')
         $(tableRef.value).off('click', '.btn-edit')
         $(tableRef.value).off('click', '.btn-delete')
 
-        // Jangan gunakan destroy(true)
         $(tableRef.value).off('.dt-custom');
         $(tableRef.value).DataTable().destroy()
     }
 
-    // 2. Buat instance baru
     dataTableInstance = $(tableRef.value).DataTable({
         responsive: true,
         pageLength: 10,
-        // destroy: true,
         serverSide: true,
         processing: true,
-
-        // 2. Tarik data langsung lewat AJAX DataTables (otomatis muncul loading saat fetch)
         ajax: {
             url: `/api/job-application`,
             type: 'GET',
             cache: true,
-            // headers: {
-            //     'Authorization': `Bearer ${localStorage.getItem('token')}` 
-            // },
             data: function (d) {
                 const currentOrder = d.order?.[0];
 
@@ -190,9 +296,6 @@ const initTable = async () => {
                 };
             },
             dataSrc: function (json) {
-                // json.recordsTotal = json.meta?.total ?? 0;
-                // json.recordsFiltered = json.meta?.total ?? 0;
-
                 touchSession();
                 return json.data || [];
             },
@@ -205,8 +308,6 @@ const initTable = async () => {
                 console.error('Gagal memuat DataTables AJAX:', error, code, xhr.responseText);
             }
         },
-
-        // 3. Petakan kolom sesuai key JSON API
         columns: [
             {
                 data: null,
@@ -225,10 +326,18 @@ const initTable = async () => {
                 defaultContent: '-',
                 render: function (data, type, row) {
                     const cvURL = row.cv_url ?? '';
+                    const cvAiURL = row.cv_ai_url || row.cv_drive_url || '';
+                    const cvAiTitle = escapeHtml(row.cv_ai_filename || 'Tailored CV PDF');
 
-                    return cvURL
+                    const mainLink = cvURL
                         ? `<a href="${cvURL}" target="_blank" rel="noopener noreferrer">${data} <i class="uil-file-check-alt"></i></a>`
                         : data;
+
+                    const aiBadge = cvAiURL
+                        ? ` <a href="${cvAiURL}" target="_blank" rel="noopener noreferrer" title="${cvAiTitle}" class="badge bg-dark text-white ms-1"><i class="uil-robot"></i> AI CV</a>`
+                        : '';
+
+                    return `${mainLink}${aiBadge}`;
                 }
             },
             {
@@ -309,6 +418,10 @@ const initTable = async () => {
                             data-id="${row.id}">
                             <i class="uil-layer-group"></i>
                         </button>
+                        <button type="button" title="Tailored CV" class="btn btn-sm btn-dark btn-tailored-cv me-1"
+                            data-id="${row.id}">
+                            <i class="uil-file-edit-alt"></i>
+                        </button>
                         <button type="button" title="Job Application Status" class="btn btn-sm btn-success btn-activity me-1"
                             data-job-application-id="${row.id}"
                             data-job-application-activity-status-latest="${row.job_application_activities?.[0]?.status ?? 1}">
@@ -345,30 +458,25 @@ const initTable = async () => {
         }
     })
 
-    // Menangkap event klik pada tombol .btn-edit di dalam tabel
     $(tableRef.value).on(
         'click.dt-custom',
         '.btn-edit',
         function () {
             const id = $(this).data('id')
-            // Ambil data baris tersebut dari instance DataTables
             const rowData = dataTableInstance.rows().data().toArray().find(item => item.id == id)
 
             if (rowData) {
                 resetForm();
 
-                // Masukkan data ke state form
                 form.value = { ...rowData }
                 if (config.public.appEnv != 'production') console.log(form.value)
 
                 jobApplicationModalAction.value = "update";
                 jobApplicationModalTitle.value = "Edit Job Application";
-                // form.value.applied_at = form.value.applied_at;
                 salarySetValue(rowData.salary)
 
                 fetchCompanies();
 
-                // Tampilkan Bootstrap Modal menggunakan JS API Bootstrap 5
                 const modalEl = document.getElementById('jobApplicationModal')
                 const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
                 modal.show()
@@ -382,7 +490,6 @@ const initTable = async () => {
             const jobApplicationId = $(this).data('job-application-id')
             const jobApplicationActivityStatusLatest = $(this).data('job-application-activity-status-latest');
 
-            // Ambil data baris tersebut dari instance DataTables
             const rowData = dataTableInstance.rows().data().toArray().find(item => item.id == jobApplicationId)
 
             if (rowData) {
@@ -395,7 +502,6 @@ const initTable = async () => {
                 jobApplicationActivityModalAction.value = "create";
                 jobApplicationActivityModalTitle.value = "Create Job Application Activity";
 
-                // Tampilkan Bootstrap Modal menggunakan JS API Bootstrap 5
                 const modalEl = document.getElementById('jobApplicationActivityModal')
                 const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
                 modal.show()
@@ -408,7 +514,6 @@ const initTable = async () => {
         function () {
             const jobApplicationId = $(this).data('id')
 
-            // Ambil data baris tersebut dari instance DataTables
             const rowData = dataTableInstance.rows().data().toArray().find(item => item.id == jobApplicationId)
 
             if (rowData) {
@@ -419,7 +524,6 @@ const initTable = async () => {
 
                 jobApplicationSectionTableModalTitle.value = "Job Application Section";
 
-                // Tampilkan Bootstrap Modal menggunakan JS API Bootstrap 5
                 const modalEl = document.getElementById('jobApplicationSectionTableModal')
                 const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
                 modal.show()
@@ -433,6 +537,18 @@ const initTable = async () => {
 
     $(tableRef.value).on(
         'click.dt-custom',
+        '.btn-tailored-cv',
+        function () {
+            const jobApplicationId = $(this).data('id')
+            const rowData = dataTableInstance.rows().data().toArray().find(item => item.id == jobApplicationId)
+
+            if (rowData) {
+                openTailoredCvModal(rowData);
+            }
+        })
+
+    $(tableRef.value).on(
+        'click.dt-custom',
         '.btn-delete',
         function () {
             const id = $(this).data('id')
@@ -440,35 +556,59 @@ const initTable = async () => {
         })
 }
 
-const jobApplicationSectionInitTable = async () => {
-    if ($.fn.DataTable.isDataTable(jobApplicationSectionTableRef.value)) {
-        $(jobApplicationSectionTableRef.value).off('click', '.btn-section-item')
-        $(jobApplicationSectionTableRef.value).off('click', '.btn-edit')
-        $(jobApplicationSectionTableRef.value).off('click', '.btn-delete')
+const openTailoredCvModal = (rowData) => {
+    selectedTailoredCvJob.value = {
+        id: rowData.id,
+        job_identity: rowData.job_identity || '-',
+        company_name: rowData.company?.name || '-',
+        position: rowData.position || '-',
+        cv_url: rowData.cv_url || '',
+        cv_ai_url: rowData.cv_ai_url || rowData.cv_drive_url || '',
+        cv_ai_filename: rowData.cv_ai_filename || '',
+    };
+    formTailoredCv.value.model = '';
+    tailoredCvTableModalTitle.value = `Tailored CV (${selectedTailoredCvJob.value.job_identity})`;
 
-        $(jobApplicationSectionTableRef.value).off('.dt-custom');
-        $(jobApplicationSectionTableRef.value).DataTable().destroy();
-        $(jobApplicationSectionTableRef.value).find('tbody').empty();
+    const modalEl = document.getElementById('tailoredCvTableModal');
+    const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
+
+    modalEl.addEventListener('shown.bs.modal', function () {
+        if (tailoredCvDataTableInstance) {
+            tailoredCvDataTableInstance.columns.adjust();
+            tailoredCvDataTableInstance.responsive.recalc();
+        }
+    }, { once: true });
+
+    modal.show();
+
+    tailoredCvInitTable();
+}
+
+const tailoredCvInitTable = async () => {
+    await nextTick();
+
+    if (!tailoredCvTableRef.value) return;
+
+    if ($.fn.DataTable.isDataTable(tailoredCvTableRef.value)) {
+        $(tailoredCvTableRef.value).off('click', '.btn-tailored-cv-detail');
+        $(tailoredCvTableRef.value).off('click', '.btn-delete');
+        $(tailoredCvTableRef.value).off('.dt-custom');
+        $(tailoredCvTableRef.value).DataTable().destroy();
+        $(tailoredCvTableRef.value).find('tbody').empty();
+        tailoredCvDataTableInstance = null;
     }
 
-    const jobApplicationId = formSection.value?.job_application_id ?? 0;
+    const jobApplicationId = selectedTailoredCvJob.value?.id ?? 0;
 
-    // 2. Buat instance baru
-    jobApplicationSectionDataTableInstance = $(jobApplicationSectionTableRef.value).DataTable({
+    tailoredCvDataTableInstance = $(tailoredCvTableRef.value).DataTable({
         responsive: true,
         pageLength: 10,
-        // destroy: true,
         serverSide: true,
         processing: true,
-
-        // 2. Tarik data langsung lewat AJAX DataTables (otomatis muncul loading saat fetch)
         ajax: {
-            url: `/api/job-application/section`,
+            url: `/api/job-application/tailored-cv`,
             type: 'GET',
             cache: true,
-            // headers: {
-            //     'Authorization': `Bearer ${localStorage.getItem('token')}` 
-            // },
             data: function (d) {
                 const currentOrder = d.order?.[0];
 
@@ -509,9 +649,420 @@ const jobApplicationSectionInitTable = async () => {
                 };
             },
             dataSrc: function (json) {
-                // json.recordsTotal = json.meta?.total ?? 0;
-                // json.recordsFiltered = json.meta?.total ?? 0;
+                touchSession();
 
+                if (!json || json.status === 'error' || json.status === false) {
+                    const errMessage = json?.message || 'Gagal memuat data Tailored CV.';
+                    if (config.public.appEnv != 'production') {
+                        console.error('Tailored CV API Error:', json);
+                    }
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal Memuat Data',
+                        text: errMessage
+                    });
+                    if (json) {
+                        json.recordsTotal = 0;
+                        json.recordsFiltered = 0;
+                    }
+                    return [];
+                }
+
+                const rawRows = Array.isArray(json.data) ? json.data : [];
+                const rows = rawRows.map(normalizeTailoredCvRecord);
+
+                if (typeof json.recordsTotal !== 'number') {
+                    json.recordsTotal = rows.length;
+                }
+                if (typeof json.recordsFiltered !== 'number') {
+                    json.recordsFiltered = rows.length;
+                }
+
+                const completedRow = rows.find(item => item.status === 'completed' && item.cv_drive_url);
+                if (completedRow) {
+                    selectedTailoredCvJob.value.cv_ai_url = completedRow.cv_drive_url;
+                    selectedTailoredCvJob.value.cv_ai_filename = completedRow.cv_drive_file_name || '';
+                } else {
+                    selectedTailoredCvJob.value.cv_ai_url = '';
+                    selectedTailoredCvJob.value.cv_ai_filename = '';
+                }
+
+                return rows;
+            },
+            error: function (xhr, error, code) {
+                if (xhr.status === 401) {
+                    clearSessionAndRedirect();
+                    return;
+                }
+
+                if (config.public.appEnv != 'production') {
+                    console.error('Gagal memuat DataTables Tailored CV:', error, code, xhr.responseText);
+                }
+            }
+        },
+        columns: [
+            {
+                data: null,
+                searchable: false,
+                orderable: false,
+                className: 'text-center',
+                defaultContent: '-',
+                render: function (data, type, row, meta) {
+                    return meta.row + meta.settings._iDisplayStart + 1;
+                }
+            },
+            {
+                data: 'created_at',
+                name: 'created_at',
+                searchable: false,
+                orderable: true,
+                defaultContent: '-',
+                render: (data) => data ? fullDateTimeFormat(data) : '-'
+            },
+            {
+                data: 'status',
+                name: 'status',
+                searchable: true,
+                orderable: true,
+                className: 'text-center',
+                defaultContent: '-',
+                render: (data) => formatTailoredCvStatusBadge(data)
+            },
+            {
+                data: 'match_score',
+                name: 'match_score',
+                searchable: false,
+                orderable: true,
+                className: 'text-center',
+                defaultContent: '-',
+                render: (data) => (data !== null && data !== undefined && data !== '') ? `${data} / 5` : '-'
+            },
+            {
+                data: 'model',
+                name: 'model',
+                searchable: true,
+                orderable: true,
+                defaultContent: '-',
+                render: (data) => data ? escapeHtml(data) : '-'
+            },
+            {
+                data: null,
+                searchable: false,
+                orderable: false,
+                defaultContent: '-',
+                render: function (data, type, row) {
+                    const links = [];
+                    const cvUrl = row.cv_drive_url || row.cv_pdf_url || '';
+                    const coverLetterUrl = row.cover_letter_drive_url || row.cover_letter_pdf_url || '';
+
+                    if (cvUrl) {
+                        const cvTitle = escapeHtml(row.cv_drive_file_name || row.cv_pdf_file_name || 'CV PDF');
+                        links.push(`<a href="${cvUrl}" target="_blank" rel="noopener noreferrer" title="${cvTitle}" class="btn btn-xs btn-outline-dark me-1"><i class="uil-file-alt"></i> CV</a>`);
+                    }
+                    if (coverLetterUrl) {
+                        const clTitle = escapeHtml(row.cover_letter_drive_file_name || row.cover_letter_pdf_file_name || 'Cover Letter PDF');
+                        links.push(`<a href="${coverLetterUrl}" target="_blank" rel="noopener noreferrer" title="${clTitle}" class="btn btn-xs btn-outline-secondary"><i class="uil-envelope-alt"></i> Cover Letter</a>`);
+                    }
+                    return links.length > 0 ? links.join('') : '-';
+                }
+            },
+            {
+                data: null,
+                searchable: false,
+                orderable: false,
+                className: 'align-middle',
+                defaultContent: '-',
+                render: function (data, type, row) {
+                    return `
+                        <button type="button" title="Detail Tailored CV" class="btn btn-sm btn-info btn-tailored-cv-detail me-1"
+                            data-id="${row.id}">
+                            <i class="uil-eye"></i>
+                        </button>
+                        <button type="button" title="Hapus Tailored CV" class="btn btn-sm btn-danger btn-delete"
+                            data-id="${row.id}">
+                            <i class="mdi mdi-trash-can-outline"></i>
+                        </button>
+                    `;
+                }
+            }
+        ],
+        dom:
+            "<'row pt-3'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6'f>>" +
+            "<'row'<'col-sm-12 table-responsive'tr>>" +
+            "<'row pb-3'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
+        language: {
+            paginate: {
+                previous: "<i class='mdi mdi-chevron-left'>",
+                next: "<i class='mdi mdi-chevron-right'>"
+            }
+        },
+        drawCallback: function () {
+            $(tailoredCvTableRef.value).find('.dataTables_paginate > .pagination')
+                .addClass('pagination-rounded');
+        }
+    });
+
+    $(tailoredCvTableRef.value).on(
+        'click.dt-custom',
+        '.btn-tailored-cv-detail',
+        function () {
+            const id = $(this).attr('data-id');
+            const rowData = tailoredCvDataTableInstance.rows().data().toArray().find(item => String(item.id) === String(id));
+
+            if (rowData) {
+                openTailoredCvDetailModal(rowData);
+            }
+        }
+    );
+
+    $(tailoredCvTableRef.value).on(
+        'click.dt-custom',
+        '.btn-delete',
+        function () {
+            const id = $(this).attr('data-id');
+            if (id) {
+                tailoredCvHandleDelete(id);
+            }
+        }
+    );
+}
+
+const reloadTailoredCvTable = () => {
+    if (tailoredCvDataTableInstance) {
+        tailoredCvDataTableInstance.ajax.reload(function () {
+            tailoredCvDataTableInstance.columns.adjust();
+            tailoredCvDataTableInstance.responsive.recalc();
+        }, false);
+    }
+    if (dataTableInstance) {
+        dataTableInstance.ajax.reload(null, false);
+    }
+}
+
+const handleGenerateTailoredCv = async () => {
+    const jobApplicationId = selectedTailoredCvJob.value?.id;
+    if (!jobApplicationId) return;
+
+    isGeneratingTailoredCv.value = true;
+
+    try {
+        const modelValue = formTailoredCv.value.model ? formTailoredCv.value.model.trim() : '';
+        const payloadData = {
+            job_application_id: jobApplicationId,
+            async: true,
+        };
+
+        if (modelValue) {
+            payloadData.model = modelValue;
+        }
+
+        const response = await apiFetch(`/job-application/tailored-cv`, {
+            method: 'POST',
+            body: {
+                action: 'create',
+                data: payloadData,
+            }
+        });
+
+        if (response && response.status && response.status !== 'error') {
+            formTailoredCv.value.model = '';
+            reloadTailoredCvTable();
+
+            Swal.fire({
+                icon: 'success',
+                title: 'Terkirim ke Antrean',
+                text: response.message || 'Permintaan Tailored CV berhasil dikirim ke antrean.',
+                timer: 2200,
+                showConfirmButton: false
+            });
+        } else {
+            Swal.fire({
+                icon: 'error',
+                title: 'Gagal',
+                text: response?.message || 'Gagal mengirim permintaan Tailored CV.'
+            });
+        }
+    } catch (error) {
+        if (isUnauthorizedError(error)) return;
+
+        Swal.fire({
+            icon: 'error',
+            title: 'Gagal',
+            text: error.data?.message || error.message || 'Terjadi kesalahan saat memproses Tailored CV.'
+        });
+    } finally {
+        isGeneratingTailoredCv.value = false;
+    }
+}
+
+const openTailoredCvDetailModal = async (rowData) => {
+    const initialRecord = normalizeTailoredCvRecord(rowData);
+    selectedTailoredCvDetail.value = initialRecord;
+    copiedFieldKey.value = '';
+    tailoredCvDetailModalTitle.value = `Detail Tailored CV (${initialRecord.request_id || '#' + initialRecord.id})`;
+
+    const detailModalEl = document.getElementById('tailoredCvDetailModal');
+    const tableModalEl = document.getElementById('tailoredCvTableModal');
+    const detailModal = window.bootstrap.Modal.getOrCreateInstance(detailModalEl);
+    const tableModal = window.bootstrap.Modal.getOrCreateInstance(tableModalEl);
+
+    detailModalEl.addEventListener('shown.bs.modal', function () {
+        tableModal.hide();
+    }, { once: true });
+
+    detailModalEl.addEventListener('hidden.bs.modal', function () {
+        tableModal.show();
+        if (tailoredCvDataTableInstance) {
+            tailoredCvDataTableInstance.columns.adjust();
+            tailoredCvDataTableInstance.responsive.recalc();
+        }
+    }, { once: true });
+
+    detailModal.show();
+
+    if (!initialRecord?.id) return;
+
+    isLoadingTailoredCvDetail.value = true;
+    try {
+        const response = await apiFetch(`/job-application/tailored-cv/${initialRecord.id}`);
+        const detailData = response?.data && !Array.isArray(response.data) ? response.data : response;
+        const normalizedDetail = normalizeTailoredCvRecord(detailData);
+        if (normalizedDetail && normalizedDetail.id) {
+            selectedTailoredCvDetail.value = {
+                ...initialRecord,
+                ...normalizedDetail,
+            };
+        }
+    } catch (error) {
+        if (isUnauthorizedError(error)) return;
+        if (config.public.appEnv != 'production') {
+            console.error('Gagal memuat detail Tailored CV:', error);
+        }
+    } finally {
+        isLoadingTailoredCvDetail.value = false;
+    }
+}
+
+const tailoredCvHandleDelete = async (id) => {
+    if (!id) return;
+
+    const result = await Swal.fire({
+        title: 'Apakah kamu yakin?',
+        text: "Data Tailored CV ini akan dihapus!",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Ya, Hapus!',
+        cancelButtonText: 'Batal',
+        showLoaderOnConfirm: true,
+        didOpen: () => {
+            toggleModalFocusTrap('tailoredCvTableModal', false);
+        },
+        didClose: () => {
+            toggleModalFocusTrap('tailoredCvTableModal', true);
+        },
+        preConfirm: async () => {
+            try {
+                const response = await apiFetch(`/job-application/tailored-cv/${id}`, {
+                    method: 'POST',
+                    body: {
+                        action: 'delete'
+                    }
+                });
+
+                if (response && (response.status === false || response.status === 'error')) {
+                    Swal.showValidationMessage(response.message || 'Gagal menghapus data Tailored CV.');
+                    return null;
+                }
+
+                return response;
+            } catch (error) {
+                if (isUnauthorizedError(error)) return null;
+
+                const errMsg = error.data?.message || error.message || 'Terjadi kesalahan saat menghapus data.';
+                Swal.showValidationMessage(`Request gagal: ${errMsg}`);
+                return null;
+            }
+        },
+        allowOutsideClick: () => !Swal.isLoading()
+    });
+
+    if (result.isConfirmed && result.value) {
+        reloadTailoredCvTable();
+
+        Swal.fire({
+            icon: 'success',
+            title: 'Terhapus!',
+            text: 'Data Tailored CV berhasil dihapus.',
+            timer: 2000,
+            showConfirmButton: false
+        });
+    }
+}
+
+const jobApplicationSectionInitTable = async () => {
+    if ($.fn.DataTable.isDataTable(jobApplicationSectionTableRef.value)) {
+        $(jobApplicationSectionTableRef.value).off('click', '.btn-section-item')
+        $(jobApplicationSectionTableRef.value).off('click', '.btn-edit')
+        $(jobApplicationSectionTableRef.value).off('click', '.btn-delete')
+
+        $(jobApplicationSectionTableRef.value).off('.dt-custom');
+        $(jobApplicationSectionTableRef.value).DataTable().destroy();
+        $(jobApplicationSectionTableRef.value).find('tbody').empty();
+    }
+
+    const jobApplicationId = formSection.value?.job_application_id ?? 0;
+
+    jobApplicationSectionDataTableInstance = $(jobApplicationSectionTableRef.value).DataTable({
+        responsive: true,
+        pageLength: 10,
+        serverSide: true,
+        processing: true,
+        ajax: {
+            url: `/api/job-application/section`,
+            type: 'GET',
+            cache: true,
+            data: function (d) {
+                const currentOrder = d.order?.[0];
+
+                let sort = '-id';
+
+                if (currentOrder) {
+                    const orderedColumn = d.columns[currentOrder.column];
+
+                    if (orderedColumn && orderedColumn.orderable !== false) {
+                        const columnName = orderedColumn.name || orderedColumn.data;
+
+                        if (typeof columnName === 'string' && columnName !== '') {
+                            sort = currentOrder.dir === 'asc'
+                                ? columnName
+                                : `-${columnName}`;
+                        }
+                    }
+                }
+
+                return {
+                    draw: d.draw,
+                    page: Math.floor(d.start / d.length) + 1,
+                    per_page: d.length,
+                    search: d.search.value,
+                    sort: sort,
+                    filter: {
+                        job_application_id: jobApplicationId,
+                    },
+                    columns: d.columns.map(column => ({
+                        data: column.data,
+                        name: column.name,
+                        searchable: column.searchable,
+                        orderable: column.orderable,
+                        search: {
+                            value: column.search.value
+                        }
+                    }))
+                };
+            },
+            dataSrc: function (json) {
                 touchSession();
                 return json.data || [];
             },
@@ -526,8 +1077,6 @@ const jobApplicationSectionInitTable = async () => {
                 }
             }
         },
-
-        // 3. Petakan kolom sesuai key JSON API
         columns: [
             {
                 data: null,
@@ -654,7 +1203,6 @@ const jobApplicationSectionInitTable = async () => {
         '.btn-edit',
         function () {
             const id = $(this).data('id')
-            // Ambil data baris tersebut dari instance DataTables
             const rowData = jobApplicationSectionDataTableInstance.rows().data().toArray().find(item => item.id == id)
 
             if (rowData) {
@@ -668,7 +1216,6 @@ const jobApplicationSectionInitTable = async () => {
                 jobApplicationSectionFormModalAction.value = "update";
                 jobApplicationSectionFormModalTitle.value = "Edit Job Application Section";
 
-                // Tampilkan Bootstrap Modal menggunakan JS API Bootstrap 5
                 const modalEl = document.getElementById('jobApplicationSectionFormModal')
                 const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
                 modal.show()
@@ -705,7 +1252,6 @@ const jobApplicationSectionInitTable = async () => {
         function () {
             const jobApplicationSectionId = $(this).data('job-application-section-id')
 
-            // Ambil data baris tersebut dari instance DataTables
             const rowData = jobApplicationSectionDataTableInstance.rows().data().toArray().find(item => item.id == jobApplicationSectionId)
 
             if (rowData) {
@@ -722,7 +1268,6 @@ const jobApplicationSectionInitTable = async () => {
 
                 jobApplicationSectionItemTableModalTitle.value = "Job Application Section Item";
 
-                // Tampilkan Bootstrap Modal menggunakan JS API Bootstrap 5
                 const modalEl = document.getElementById('jobApplicationSectionItemTableModal')
                 const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
                 modal.show();
@@ -781,22 +1326,15 @@ const jobApplicationSectionItemInitTable = async () => {
 
     const jobApplicationSectionId = formSectionItem.value?.job_application_section_id ?? 0;
 
-    // 2. Buat instance baru
     jobApplicationSectionItemDataTableInstance = $(jobApplicationSectionItemTableRef.value).DataTable({
         responsive: true,
         pageLength: 10,
-        // destroy: true,
         serverSide: true,
         processing: true,
-
-        // 2. Tarik data langsung lewat AJAX DataTables (otomatis muncul loading saat fetch)
         ajax: {
             url: `/api/job-application/section/item`,
             type: 'GET',
             cache: true,
-            // headers: {
-            //     'Authorization': `Bearer ${localStorage.getItem('token')}` 
-            // },
             data: function (d) {
                 const currentOrder = d.order?.[0];
 
@@ -837,9 +1375,6 @@ const jobApplicationSectionItemInitTable = async () => {
                 };
             },
             dataSrc: function (json) {
-                // json.recordsTotal = json.meta?.total ?? 0;
-                // json.recordsFiltered = json.meta?.total ?? 0;
-
                 touchSession();
                 return json.data || [];
             },
@@ -854,8 +1389,6 @@ const jobApplicationSectionItemInitTable = async () => {
                 }
             }
         },
-
-        // 3. Petakan kolom sesuai key JSON API
         columns: [
             {
                 data: null,
@@ -950,13 +1483,11 @@ const jobApplicationSectionItemInitTable = async () => {
             jobApplicationSectionItemCreateBtn();
         });
 
-    // Menangkap event klik pada tombol .btn-edit di dalam tabel
     $(jobApplicationSectionItemTableRef.value).on(
         'click.dt-custom',
         '.btn-edit',
         function () {
             const id = $(this).data('id')
-            // Ambil data baris tersebut dari instance DataTables
             const rowData = jobApplicationSectionItemDataTableInstance.rows().data().toArray().find(item => item.id == id)
 
             if (rowData) {
@@ -970,7 +1501,6 @@ const jobApplicationSectionItemInitTable = async () => {
                 jobApplicationSectionItemFormModalAction.value = "update";
                 jobApplicationSectionItemFormModalTitle.value = "Edit Job Application Section Item";
 
-                // Tampilkan Bootstrap Modal menggunakan JS API Bootstrap 5
                 const modalEl = document.getElementById('jobApplicationSectionItemFormModal')
                 const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl)
                 modal.show()
@@ -1015,6 +1545,30 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+    if (tailoredCvDataTableInstance) {
+        if (tailoredCvTableRef.value) {
+            $(tailoredCvTableRef.value).off('.dt-custom')
+        }
+        tailoredCvDataTableInstance.destroy()
+        tailoredCvDataTableInstance = null
+    }
+
+    if (jobApplicationSectionItemDataTableInstance) {
+        if (jobApplicationSectionItemTableRef.value) {
+            $(jobApplicationSectionItemTableRef.value).off('.dt-custom')
+        }
+        jobApplicationSectionItemDataTableInstance.destroy()
+        jobApplicationSectionItemDataTableInstance = null
+    }
+
+    if (jobApplicationSectionDataTableInstance) {
+        if (jobApplicationSectionTableRef.value) {
+            $(jobApplicationSectionTableRef.value).off('.dt-custom')
+        }
+        jobApplicationSectionDataTableInstance.destroy()
+        jobApplicationSectionDataTableInstance = null
+    }
+
     if (dataTableInstance) {
         if (tableRef.value) {
             $(tableRef.value).off('.dt-custom')
@@ -1026,7 +1580,6 @@ onBeforeUnmount(() => {
 })
 
 const resetForm = () => {
-    // Reset form
     form.value.id = '';
     form.value.job_identity = '';
     form.value.company_id = '';
@@ -1053,19 +1606,15 @@ const resetFormActivity = () => {
 
 const resetFormSection = () => {
     formSection.value.id = '';
-    // formSection.value.job_application_id = 0;
     formSection.value.section_type = 'TEXT';
     formSection.value.title = '';
     formSection.value.visibility = 1;
-    // formSection.value.display_order = 1;
 }
 
 const resetFormSectionItem = () => {
     formSectionItem.value.id = '';
-    // formSectionItem.value.job_application_section_id = 0;
     formSectionItem.value.item_type = 'PARAGRAPH';
     formSectionItem.value.content = '';
-    // formSectionItem.value.display_order = 1;
 }
 
 const generateIdentity = () => {
@@ -1087,7 +1636,6 @@ const createBtn = () => {
 
     form.value.job_identity = generateIdentity()
 
-    // Pastikan window.bootstrap ada sebelum menggunakannya
     if (typeof window !== 'undefined' && window.bootstrap) {
         const modalEl = document.getElementById('jobApplicationModal')
         if (modalEl) {
@@ -1112,7 +1660,6 @@ const jobApplicationSectionCreateBtn = () => {
     resetFormSection();
     formSection.value.job_application_id = jobApplicationId;
 
-    // Pastikan window.bootstrap ada sebelum menggunakannya
     if (typeof window !== 'undefined' && window.bootstrap) {
         const modalEl = document.getElementById('jobApplicationSectionFormModal')
         if (modalEl) {
@@ -1162,7 +1709,6 @@ const jobApplicationSectionItemCreateBtn = () => {
     formSectionItem.value.job_application_section_id = jobApplicationSectionId;
     if (config.public.appEnv != 'production') console.log('jobApplicationSectionId', jobApplicationSectionId);
 
-    // Pastikan window.bootstrap ada sebelum menggunakannya
     if (typeof window !== 'undefined' && window.bootstrap) {
         const modalEl = document.getElementById('jobApplicationSectionItemFormModal')
         if (modalEl) {
@@ -1236,21 +1782,17 @@ const handleFormSubmit = async () => {
                 formActivity.value.activity_date = new Date();
                 formActivity.value.activity_type = 'JOB_CREATED';
                 formActivity.value.status = 1;
-
-                // activityHandleFormSubmit(false);
             }
 
-            // Optional: Tutup modal secara otomatis via JS Bootstrap setelah sukses
             const modalEl = document.getElementById('jobApplicationModal')
             const modalInstance = window.bootstrap.Modal.getInstance(modalEl)
             if (modalInstance) modalInstance.hide()
 
-            // 2. Reload data pada DataTable secara otomatis agar data terbaru muncul
             if (dataTableInstance) {
                 dataTableInstance.ajax.reload(function () {
                     dataTableInstance.columns.adjust();
                     dataTableInstance.responsive.recalc();
-                }, false) // false menjaga posisi pagination tetap di halaman saat ini
+                }, false)
             }
 
             Swal.fire({
@@ -1303,17 +1845,15 @@ const jobApplicationSectionHandleFormSubmit = async () => {
 
             formSection.value.job_application_id = jobApplicationId;
 
-            // Optional: Tutup modal secara otomatis via JS Bootstrap setelah sukses
             const modalEl = document.getElementById('jobApplicationSectionFormModal')
             const modalInstance = window.bootstrap.Modal.getInstance(modalEl)
             if (modalInstance) modalInstance.hide()
 
-            // 2. Reload data pada DataTable secara otomatis agar data terbaru muncul
             if (jobApplicationSectionDataTableInstance) {
                 jobApplicationSectionDataTableInstance.ajax.reload(function () {
                     jobApplicationSectionDataTableInstance.columns.adjust();
                     jobApplicationSectionDataTableInstance.responsive.recalc();
-                }, false) // false menjaga posisi pagination tetap di halaman saat ini
+                }, false)
             }
 
             Swal.fire({
@@ -1347,7 +1887,7 @@ const jobApplicationSectionItemHandleFormSubmit = async () => {
     isLoading.value = true
 
     const action = jobApplicationSectionItemFormModalAction.value;
-    
+
     try {
         const jobApplicationSectionId = formSectionItem.value.job_application_section_id;
 
@@ -1366,17 +1906,15 @@ const jobApplicationSectionItemHandleFormSubmit = async () => {
             resetFormSectionItem();
             formSectionItem.value.job_application_section_id = jobApplicationSectionId;
 
-            // Optional: Tutup modal secara otomatis via JS Bootstrap setelah sukses
             const modalEl = document.getElementById('jobApplicationSectionItemFormModal')
             const modalInstance = window.bootstrap.Modal.getInstance(modalEl)
             if (modalInstance) modalInstance.hide()
 
-            // 2. Reload data pada DataTable secara otomatis agar data terbaru muncul
             if (jobApplicationSectionItemDataTableInstance) {
                 jobApplicationSectionItemDataTableInstance.ajax.reload(function () {
                     jobApplicationSectionItemDataTableInstance.columns.adjust();
                     jobApplicationSectionItemDataTableInstance.responsive.recalc();
-                }, false) // false menjaga posisi pagination tetap di halaman saat ini
+                }, false)
             }
 
             Swal.fire({
@@ -1426,17 +1964,15 @@ const activityHandleFormSubmit = async (showMsgBox = true) => {
 
             resetFormActivity();
 
-            // Optional: Tutup modal secara otomatis via JS Bootstrap setelah sukses
             const modalEl = document.getElementById('jobApplicationActivityModal')
             const modalInstance = window.bootstrap.Modal.getInstance(modalEl)
             if (modalInstance && showMsgBox) modalInstance.hide()
 
-            // 2. Reload data pada DataTable secara otomatis agar data terbaru muncul
             if (dataTableInstance && showMsgBox) {
                 dataTableInstance.ajax.reload(function () {
                     dataTableInstance.columns.adjust();
                     dataTableInstance.responsive.recalc();
-                }, false) // false menjaga posisi pagination tetap di halaman saat ini
+                }, false)
             }
 
             if (showMsgBox) Swal.fire({
@@ -1476,9 +2012,7 @@ const handleDelete = async (id) => {
         cancelButtonColor: '#6c757d',
         confirmButtonText: 'Ya, Hapus!',
         cancelButtonText: 'Batal',
-        // 1. Aktifkan loader saat tombol konfirmasi ditekan
         showLoaderOnConfirm: true,
-        // 2. Jalankan fungsi async di dalam preConfirm
         preConfirm: async () => {
             try {
                 const payload = {
@@ -1490,12 +2024,6 @@ const handleDelete = async (id) => {
                     body: payload
                 })
 
-                if (!response || !response.status) {
-                    // Lempar pesan error jika status API false/gagal
-                    // throw new Error(response?.message || 'Gagal menghapus data.')
-                    // throw Swal.fire('Gagal!', response.message || 'Gagal menghapus data.', 'error')
-                }
-
                 return response
             } catch (error) {
                 if (isUnauthorizedError(error)) return null;
@@ -1503,13 +2031,10 @@ const handleDelete = async (id) => {
                 Swal.showValidationMessage(`Request gagal: ${error.message}`)
             }
         },
-        // Mencegah modal tertutup otomatis jika klik di luar
         allowOutsideClick: () => !Swal.isLoading()
     })
 
-    // Jika proses preConfirm berhasil tanpa error
     if (result.isConfirmed) {
-        // Reload DataTable agar baris yang dihapus hilang dari tabel
         if (dataTableInstance) {
             dataTableInstance.ajax.reload(function () {
                 dataTableInstance.columns.adjust();
@@ -1542,9 +2067,7 @@ const jobApplicationSectionHandleDelete = async (id) => {
         cancelButtonColor: '#6c757d',
         confirmButtonText: 'Ya, Hapus!',
         cancelButtonText: 'Batal',
-        // 1. Aktifkan loader saat tombol konfirmasi ditekan
         showLoaderOnConfirm: true,
-        // 2. Jalankan fungsi async di dalam preConfirm
         preConfirm: async () => {
             try {
                 const payload = {
@@ -1556,12 +2079,6 @@ const jobApplicationSectionHandleDelete = async (id) => {
                     body: payload
                 })
 
-                if (!response || !response.status) {
-                    // Lempar pesan error jika status API false/gagal
-                    // throw new Error(response?.message || 'Gagal menghapus data.')
-                    // throw Swal.fire('Gagal!', response.message || 'Gagal menghapus data.', 'error')
-                }
-
                 return response
             } catch (error) {
                 if (isUnauthorizedError(error)) return null;
@@ -1569,13 +2086,10 @@ const jobApplicationSectionHandleDelete = async (id) => {
                 Swal.showValidationMessage(`Request gagal: ${error.message}`)
             }
         },
-        // Mencegah modal tertutup otomatis jika klik di luar
         allowOutsideClick: () => !Swal.isLoading()
     })
 
-    // Jika proses preConfirm berhasil tanpa error
     if (result.isConfirmed) {
-        // Reload DataTable agar baris yang dihapus hilang dari tabel
         if (jobApplicationSectionDataTableInstance) {
             jobApplicationSectionDataTableInstance.ajax.reload(function () {
                 jobApplicationSectionDataTableInstance.columns.adjust();
@@ -1608,9 +2122,7 @@ const jobApplicationSectionItemHandleDelete = async (id) => {
         cancelButtonColor: '#6c757d',
         confirmButtonText: 'Ya, Hapus!',
         cancelButtonText: 'Batal',
-        // 1. Aktifkan loader saat tombol konfirmasi ditekan
         showLoaderOnConfirm: true,
-        // 2. Jalankan fungsi async di dalam preConfirm
         preConfirm: async () => {
             try {
                 const payload = {
@@ -1622,12 +2134,6 @@ const jobApplicationSectionItemHandleDelete = async (id) => {
                     body: payload
                 })
 
-                if (!response || !response.status) {
-                    // Lempar pesan error jika status API false/gagal
-                    // throw new Error(response?.message || 'Gagal menghapus data.')
-                    // throw Swal.fire('Gagal!', response.message || 'Gagal menghapus data.', 'error')
-                }
-
                 return response
             } catch (error) {
                 if (isUnauthorizedError(error)) return null;
@@ -1635,13 +2141,10 @@ const jobApplicationSectionItemHandleDelete = async (id) => {
                 Swal.showValidationMessage(`Request gagal: ${error.message}`)
             }
         },
-        // Mencegah modal tertutup otomatis jika klik di luar
         allowOutsideClick: () => !Swal.isLoading()
     })
 
-    // Jika proses preConfirm berhasil tanpa error
     if (result.isConfirmed) {
-        // Reload DataTable agar baris yang dihapus hilang dari tabel
         if (jobApplicationSectionItemDataTableInstance) {
             jobApplicationSectionItemDataTableInstance.ajax.reload(function () {
                 jobApplicationSectionItemDataTableInstance.columns.adjust();
@@ -1667,9 +2170,7 @@ const jobApplicationSectionItemHandleDelete = async (id) => {
 
 <template>
     <div>
-        <!-- Start Content-->
         <div class="container-fluid">
-            <!-- start page title -->
             <div class="row">
                 <div class="col-12">
                     <div class="page-title-box">
@@ -1682,7 +2183,6 @@ const jobApplicationSectionItemHandleDelete = async (id) => {
                     </div>
                 </div>
             </div>
-            <!-- end page title -->
             <div class="card">
                 <div class="card-body py-0">
                     <table ref="tableRef" class="table table-centered dt-responsive nowrap w-100">
@@ -1882,6 +2382,222 @@ const jobApplicationSectionItemHandleDelete = async (id) => {
                     </div>
                 </div>
             </form>
+        </Modal>
+
+        <Modal modalId="tailoredCvTableModal" :modalTitle="tailoredCvTableModalTitle" modalSize="modal-xl"
+            formId="tableTailoredCv" :isLoading="isGeneratingTailoredCv" :saveButton="false">
+            <div class="modal-body">
+                <div class="border rounded-1 p-3 mb-3 bg-light">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-4">
+                            <div class="small text-muted">Company &amp; Position</div>
+                            <div class="fw-semibold">
+                                {{ selectedTailoredCvJob.company_name }} - {{ selectedTailoredCvJob.position }}
+                            </div>
+                            <div class="mt-1">
+                                <a v-if="selectedTailoredCvJob.cv_url" :href="selectedTailoredCvJob.cv_url"
+                                    target="_blank" rel="noopener noreferrer" class="small text-dark me-2">
+                                    <i class="uil-file-check-alt"></i> Reference CV
+                                </a>
+                                <a v-if="selectedTailoredCvJob.cv_ai_url" :href="selectedTailoredCvJob.cv_ai_url"
+                                    target="_blank" rel="noopener noreferrer" class="small text-dark">
+                                    <i class="uil-robot"></i> {{ selectedTailoredCvJob.cv_ai_filename || 'Latest AI CV' }}
+                                </a>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small mb-1">Custom Model (Opsional)</label>
+                            <input v-model="formTailoredCv.model" type="text" class="form-control form-control-sm"
+                                placeholder="Kosongkan untuk model default" :disabled="isGeneratingTailoredCv" />
+                        </div>
+                        <div class="col-md-4 d-flex justify-content-md-end gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary"
+                                @click="reloadTailoredCvTable" :disabled="isGeneratingTailoredCv">
+                                <i class="uil-refresh"></i> Refresh
+                            </button>
+                            <button type="button" class="btn btn-sm btn-dark" @click="handleGenerateTailoredCv"
+                                :disabled="isGeneratingTailoredCv">
+                                <span v-if="isGeneratingTailoredCv" class="spinner-border spinner-border-sm me-1"
+                                    role="status" aria-hidden="true"></span>
+                                <i v-else class="uil-file-edit-alt me-1"></i>
+                                Generate Tailored CV
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <table ref="tailoredCvTableRef" class="table table-centered dt-responsive nowrap w-100">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Created At</th>
+                            <th>Status</th>
+                            <th>Match Score</th>
+                            <th>Model</th>
+                            <th>Documents</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </Modal>
+
+        <Modal modalId="tailoredCvDetailModal" :modalTitle="tailoredCvDetailModalTitle" modalSize="modal-xl"
+            formId="detailTailoredCv" :isLoading="isLoadingTailoredCvDetail" :saveButton="false">
+            <div class="modal-body" v-if="selectedTailoredCvDetail">
+                <div class="border rounded-1 p-3 mb-3 bg-light">
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <div class="small text-muted">Status</div>
+                            <div v-html="formatTailoredCvStatusBadge(selectedTailoredCvDetail.status)"></div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="small text-muted">Match Score</div>
+                            <div class="fw-semibold">
+                                {{ selectedTailoredCvDetail.match_score !== null && selectedTailoredCvDetail.match_score !== undefined
+                                    ? `${selectedTailoredCvDetail.match_score} / 5`
+                                    : '-' }}
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="small text-muted">Model</div>
+                            <div class="fw-semibold">{{ selectedTailoredCvDetail.model || '-' }}</div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="small text-muted">Generated At</div>
+                            <div class="fw-semibold">
+                                {{ selectedTailoredCvDetail.generated_at
+                                    ? fullDateTimeFormat(selectedTailoredCvDetail.generated_at)
+                                    : (selectedTailoredCvDetail.created_at
+                                        ? fullDateTimeFormat(selectedTailoredCvDetail.created_at)
+                                        : '-') }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-3 pt-2 border-top d-flex flex-wrap gap-2"
+                        v-if="selectedTailoredCvDetail.cv_drive_url || selectedTailoredCvDetail.cover_letter_drive_url">
+                        <a v-if="selectedTailoredCvDetail.cv_drive_url" :href="selectedTailoredCvDetail.cv_drive_url"
+                            target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-dark">
+                            <i class="uil-file-alt me-1"></i>
+                            {{ selectedTailoredCvDetail.cv_drive_file_name || 'Buka CV PDF' }}
+                        </a>
+                        <a v-if="selectedTailoredCvDetail.cover_letter_drive_url"
+                            :href="selectedTailoredCvDetail.cover_letter_drive_url" target="_blank"
+                            rel="noopener noreferrer" class="btn btn-sm btn-outline-dark">
+                            <i class="uil-envelope-alt me-1"></i>
+                            {{ selectedTailoredCvDetail.cover_letter_drive_file_name || 'Buka Cover Letter PDF' }}
+                        </a>
+                    </div>
+                </div>
+
+                <div v-if="selectedTailoredCvDetail.error_message" class="alert alert-danger py-2 px-3 mb-3">
+                    <strong>Error:</strong> {{ selectedTailoredCvDetail.error_message }}
+                </div>
+
+                <div v-if="Array.isArray(selectedTailoredCvDetail.pdf_errors) && selectedTailoredCvDetail.pdf_errors.length > 0"
+                    class="alert alert-warning py-2 px-3 mb-3">
+                    <strong>PDF Warning:</strong>
+                    <ul class="mb-0 ps-3">
+                        <li v-for="(errItem, idx) in selectedTailoredCvDetail.pdf_errors" :key="idx">{{ errItem }}</li>
+                    </ul>
+                </div>
+
+                <div v-if="selectedTailoredCvDetail.fit_summary" class="border rounded-1 p-3 mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="mb-0 fw-semibold">Fit Summary</h6>
+                        <button type="button" class="btn btn-xs btn-outline-secondary"
+                            @click="copyToClipboard(selectedTailoredCvDetail.fit_summary, 'fit_summary')">
+                            {{ copiedFieldKey === 'fit_summary' ? 'Copied' : 'Copy' }}
+                        </button>
+                    </div>
+                    <p class="mb-0" style="white-space: pre-wrap;">{{ selectedTailoredCvDetail.fit_summary }}</p>
+                </div>
+
+                <div v-if="Array.isArray(selectedTailoredCvDetail.gaps) && selectedTailoredCvDetail.gaps.length > 0"
+                    class="border rounded-1 p-3 mb-3">
+                    <h6 class="fw-semibold mb-2">Skill / Requirement Gaps</h6>
+                    <ul class="mb-0 ps-3">
+                        <li v-for="(gap, idx) in selectedTailoredCvDetail.gaps" :key="idx" class="mb-1">{{ gap }}</li>
+                    </ul>
+                </div>
+
+                <div v-if="Array.isArray(selectedTailoredCvDetail.answers) && selectedTailoredCvDetail.answers.length > 0"
+                    class="border rounded-1 p-3 mb-3">
+                    <h6 class="fw-semibold mb-2">Form Questions &amp; Answers</h6>
+                    <div v-for="(ans, idx) in selectedTailoredCvDetail.answers" :key="idx"
+                        class="border rounded-1 p-2 mb-2 bg-light">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                            <div class="fw-semibold">
+                                {{ ans.question }}
+                                <span v-if="ans.needsConfirmation" class="badge bg-warning text-dark ms-1">
+                                    Needs Confirmation
+                                </span>
+                            </div>
+                            <button type="button" class="btn btn-xs btn-outline-secondary"
+                                @click="copyToClipboard(ans.answer, `answer_${idx}`)">
+                                {{ copiedFieldKey === `answer_${idx}` ? 'Copied' : 'Copy' }}
+                            </button>
+                        </div>
+                        <div style="white-space: pre-wrap;">{{ ans.answer }}</div>
+                    </div>
+                </div>
+
+                <div v-if="selectedTailoredCvDetail.outreach && (selectedTailoredCvDetail.outreach.hiringManagerColdEmailSubject || selectedTailoredCvDetail.outreach.linkedinRecruiterNote)"
+                    class="border rounded-1 p-3 mb-3">
+                    <h6 class="fw-semibold mb-2">Outreach</h6>
+                    <div v-if="selectedTailoredCvDetail.outreach.hiringManagerColdEmailSubject" class="mb-2">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="small text-muted">Cold Email Subject</span>
+                            <button type="button" class="btn btn-xs btn-outline-secondary"
+                                @click="copyToClipboard(selectedTailoredCvDetail.outreach.hiringManagerColdEmailSubject, 'email_subject')">
+                                {{ copiedFieldKey === 'email_subject' ? 'Copied' : 'Copy' }}
+                            </button>
+                        </div>
+                        <div class="border rounded-1 p-2 bg-light">
+                            {{ selectedTailoredCvDetail.outreach.hiringManagerColdEmailSubject }}
+                        </div>
+                    </div>
+                    <div v-if="selectedTailoredCvDetail.outreach.linkedinRecruiterNote">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="small text-muted">LinkedIn Recruiter Note</span>
+                            <button type="button" class="btn btn-xs btn-outline-secondary"
+                                @click="copyToClipboard(selectedTailoredCvDetail.outreach.linkedinRecruiterNote, 'linkedin_note')">
+                                {{ copiedFieldKey === 'linkedin_note' ? 'Copied' : 'Copy' }}
+                            </button>
+                        </div>
+                        <div class="border rounded-1 p-2 bg-light" style="white-space: pre-wrap;">
+                            {{ selectedTailoredCvDetail.outreach.linkedinRecruiterNote }}
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="selectedTailoredCvDetail.cover_letter" class="border rounded-1 p-3 mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="mb-0 fw-semibold">Cover Letter</h6>
+                        <button type="button" class="btn btn-xs btn-outline-secondary"
+                            @click="copyToClipboard(selectedTailoredCvDetail.cover_letter, 'cover_letter')">
+                            {{ copiedFieldKey === 'cover_letter' ? 'Copied' : 'Copy' }}
+                        </button>
+                    </div>
+                    <div class="border rounded-1 p-2 bg-light" style="white-space: pre-wrap;">
+                        {{ selectedTailoredCvDetail.cover_letter }}
+                    </div>
+                </div>
+
+                <div v-if="selectedTailoredCvDetail.tailored_cv_markdown" class="border rounded-1 p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="mb-0 fw-semibold">Tailored CV Markdown</h6>
+                        <button type="button" class="btn btn-xs btn-outline-secondary"
+                            @click="copyToClipboard(selectedTailoredCvDetail.tailored_cv_markdown, 'cv_markdown')">
+                            {{ copiedFieldKey === 'cv_markdown' ? 'Copied' : 'Copy' }}
+                        </button>
+                    </div>
+                    <pre class="border rounded-1 p-2 bg-light mb-0"
+                        style="white-space: pre-wrap; max-height: 360px; overflow-y: auto;">{{ selectedTailoredCvDetail.tailored_cv_markdown }}</pre>
+                </div>
+            </div>
         </Modal>
     </div>
 </template>
