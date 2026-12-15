@@ -10,9 +10,11 @@ import 'package:intl/intl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/models/model.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/services/service.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 part 'snackbar_message.dart';
 part 'theme.dart';
 part 'utils.dart';
 part 'session.dart';
 part 'config.dart';
+part 'url_launcher_helper.dart';
