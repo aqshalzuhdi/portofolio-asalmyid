@@ -422,9 +422,13 @@ class _JobApplicationActivityPageState
   }
 
   void _initialize() {
-    context.read<JobApplicationFindCubit>().fetch(
-      id: Utils.toStringSafe(widget.jobApplicationId),
-    );
+    final idStr = Utils.toStringSafe(widget.jobApplicationId);
+    context.read<JobApplicationFindCubit>().fetch(id: idStr);
+    if (widget.jobApplicationId != null) {
+      context.read<JobApplicationTailoredCvCubit>().fetch(
+        jobApplicationId: widget.jobApplicationId!,
+      );
+    }
   }
 
   Future<void> _refreshData() async {
@@ -1000,7 +1004,15 @@ class _JobApplicationActivityPageState
                     },
                   ),
                   const SizedBox(height: 14),
-                  _JobApplicationDetail(data: state.data),
+                  _JobApplicationDetail(
+                    data: state.data,
+                    onFeedback: _showFeedback,
+                  ),
+                  const SizedBox(height: 14),
+                  _JobApplicationTailoredCvCardWidget(
+                    application: state.data,
+                    onFeedback: _showFeedback,
+                  ),
                   const SizedBox(height: 14),
                   _JobApplicationCompanyProfileWidget(data: state.data),
                   const SizedBox(height: 14),
@@ -1244,7 +1256,36 @@ class _JobActivityApplicationWidget extends StatelessWidget {
 
 class _JobApplicationDetail extends StatelessWidget {
   final JobApplicationModel? data;
-  const _JobApplicationDetail({this.data});
+  final void Function(String message, {bool isError})? onFeedback;
+
+  const _JobApplicationDetail({this.data, this.onFeedback});
+
+  void _copyToClipboard(BuildContext context, String text, String message) {
+    Clipboard.setData(ClipboardData(text: text));
+    if (onFeedback != null) {
+      onFeedback!(message);
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            message,
+            style: textStyle.copyWith(
+              fontSize: 12,
+              fontWeight: medium,
+              color: kWhiteColor,
+            ),
+          ),
+          backgroundColor: kDarkColor,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          margin: const EdgeInsets.all(16),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1252,6 +1293,11 @@ class _JobApplicationDetail extends StatelessWidget {
     final latestActivity = (activities != null && activities.isNotEmpty)
         ? activities.first
         : null;
+    final cvUrl = (data?.cvUrl ?? '').trim();
+    final isDriveCv = UrlLauncherHelper.isGoogleDriveUrl(cvUrl);
+    final aiCvUrl = (data?.cvAiUrl ?? '').trim();
+    final isDriveAiCv = UrlLauncherHelper.isGoogleDriveUrl(aiCvUrl);
+    final hasAnyCv = cvUrl.isNotEmpty || aiCvUrl.isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1356,124 +1402,310 @@ class _JobApplicationDetail extends StatelessWidget {
                     ),
                   ],
                 ),
-              if ((data?.cvUrl ?? '').isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: kSurfaceMutedColor,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: kBorderColor, width: 1),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                color: kWhiteColor,
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: kBorderColor,
-                                  width: 1,
-                                ),
-                              ),
-                              child: Icon(
-                                Icons.picture_as_pdf_outlined,
-                                color: kDarkColor,
-                                size: 16,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Flexible(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    Utils.generateCvFileName(
-                                      companyName: data?.company?.name ?? '',
-                                      jobIdentity: data?.jobIdentity ?? '',
-                                    ),
-                                    style: textStyle.copyWith(
-                                      fontSize: 11,
-                                      fontWeight: bold,
-                                      color: kBlackColor,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  Text(
-                                    data!.cvUrl!,
-                                    style: textStyle.copyWith(
-                                      fontSize: 10,
-                                      fontWeight: regular,
-                                      color: kTextMutedColor,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+              if (hasAnyCv) ...[
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.folder_open_outlined,
+                      size: 13,
+                      color: kTextMutedColor,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'CV DOCUMENTS',
+                      style: textStyle.copyWith(
+                        fontSize: 10,
+                        fontWeight: extraBold,
+                        letterSpacing: 0.8,
+                        color: kTextMutedColor,
                       ),
-                      const SizedBox(width: 10),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(6),
-                        onTap: () {
-                          Clipboard.setData(ClipboardData(text: data!.cvUrl!));
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'CV link copied to clipboard.',
-                                  style: textStyle.copyWith(
-                                    fontSize: 12,
-                                    fontWeight: medium,
-                                    color: kWhiteColor,
-                                  ),
-                                ),
-                                backgroundColor: kDarkColor,
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                margin: const EdgeInsets.all(16),
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: kWhiteColor,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: kBorderColor, width: 1),
-                          ),
-                          child: Icon(
-                            Icons.copy_outlined,
-                            color: kDarkColor,
-                            size: 14,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(child: Container(height: 1, color: kBorderColor)),
+                  ],
                 ),
+                const SizedBox(height: 10),
+                if (cvUrl.isNotEmpty)
+                  _ApplicationCvDocumentCard(
+                    categoryLabel: 'CV ORIGIN',
+                    categoryIcon: Icons.description_outlined,
+                    fileName: Utils.generateCvFileName(
+                      companyName: data?.company?.name ?? '',
+                      jobIdentity: data?.jobIdentity ?? '',
+                    ),
+                    url: cvUrl,
+                    isDrive: isDriveCv,
+                    isTailored: false,
+                    onOpen: () => UrlLauncherHelper.openUrl(
+                      context,
+                      cvUrl,
+                      onFeedback: onFeedback,
+                    ),
+                    onCopy: () => _copyToClipboard(
+                      context,
+                      cvUrl,
+                      'CV Origin link copied to clipboard.',
+                    ),
+                  ),
+                if (cvUrl.isNotEmpty && aiCvUrl.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Container(height: 1, color: kBorderColor),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Text(
+                            'AI GENERATED VERSION',
+                            style: textStyle.copyWith(
+                              fontSize: 9,
+                              fontWeight: bold,
+                              letterSpacing: 0.7,
+                              color: kTextMutedColor,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Container(height: 1, color: kBorderColor),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (aiCvUrl.isNotEmpty)
+                  _ApplicationCvDocumentCard(
+                    categoryLabel: 'CV TAILORED (AI)',
+                    categoryIcon: Icons.auto_awesome_outlined,
+                    fileName: (data?.cvAiFilename ?? '').trim().isNotEmpty
+                        ? data!.cvAiFilename!.trim()
+                        : 'Tailored AI CV.pdf',
+                    url: aiCvUrl,
+                    isDrive: isDriveAiCv,
+                    isTailored: true,
+                    onOpen: () => UrlLauncherHelper.openUrl(
+                      context,
+                      aiCvUrl,
+                      onFeedback: onFeedback,
+                    ),
+                    onCopy: () => _copyToClipboard(
+                      context,
+                      aiCvUrl,
+                      'Tailored CV link copied to clipboard.',
+                    ),
+                  ),
               ],
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ApplicationCvDocumentCard extends StatelessWidget {
+  final String categoryLabel;
+  final IconData categoryIcon;
+  final String fileName;
+  final String url;
+  final bool isDrive;
+  final bool isTailored;
+  final VoidCallback onOpen;
+  final VoidCallback onCopy;
+
+  const _ApplicationCvDocumentCard({
+    required this.categoryLabel,
+    required this.categoryIcon,
+    required this.fileName,
+    required this.url,
+    required this.isDrive,
+    required this.isTailored,
+    required this.onOpen,
+    required this.onCopy,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accentColor = isTailored ? kPrimaryColor : kDarkColor;
+    final bgColor = isTailored
+        ? kPrimaryColor.withValues(alpha: 0.05)
+        : kSurfaceMutedColor;
+    final borderColor = isTailored
+        ? kPrimaryColor.withValues(alpha: 0.25)
+        : kBorderColor;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onOpen,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: borderColor, width: 1),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isTailored ? kPrimaryColor : kDarkColor,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(categoryIcon, size: 11, color: kWhiteColor),
+                      const SizedBox(width: 4),
+                      Text(
+                        categoryLabel,
+                        style: textStyle.copyWith(
+                          fontSize: 9.5,
+                          fontWeight: extraBold,
+                          letterSpacing: 0.5,
+                          color: kWhiteColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: kWhiteColor,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: kBorderColor, width: 1),
+                  ),
+                  child: Text(
+                    isDrive ? 'Google Drive' : 'External URL',
+                    style: textStyle.copyWith(
+                      fontSize: 9.5,
+                      fontWeight: semiBold,
+                      color: kDarkColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: kWhiteColor,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: borderColor, width: 1),
+                  ),
+                  child: Icon(
+                    isDrive
+                        ? Icons.add_to_drive_outlined
+                        : Icons.picture_as_pdf_outlined,
+                    color: accentColor,
+                    size: 17,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        fileName,
+                        style: textStyle.copyWith(
+                          fontSize: 11.5,
+                          fontWeight: bold,
+                          color: kBlackColor,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        url,
+                        style: textStyle.copyWith(
+                          fontSize: 10,
+                          fontWeight: regular,
+                          color: kTextMutedColor,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: onOpen,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accentColor,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isDrive
+                              ? Icons.add_to_drive_outlined
+                              : Icons.open_in_new_rounded,
+                          color: kWhiteColor,
+                          size: 13,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          isDrive ? 'Open Drive' : 'Open',
+                          style: textStyle.copyWith(
+                            fontSize: 10,
+                            fontWeight: semiBold,
+                            color: kWhiteColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: onCopy,
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: kWhiteColor,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: kBorderColor, width: 1),
+                    ),
+                    child: Icon(
+                      Icons.copy_outlined,
+                      color: kDarkColor,
+                      size: 14,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1889,7 +2121,7 @@ class _JobApplicationActivityPipelineDetailWidget extends StatelessWidget {
                               ),
                             ),
                             child: Text(
-                              'AUTO', //item.activityType,
+                              'AUTO',
                               style: textStyle.copyWith(
                                 fontSize: 9.5,
                                 fontWeight: medium,
@@ -5344,6 +5576,1705 @@ class _BadgeWidget extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _JobApplicationTailoredCvCardWidget extends StatelessWidget {
+  final JobApplicationModel application;
+  final void Function(String message, {bool isError}) onFeedback;
+
+  const _JobApplicationTailoredCvCardWidget({
+    required this.application,
+    required this.onFeedback,
+  });
+
+  bool get _hasReferenceCv => (application.cvUrl ?? '').trim().isNotEmpty;
+
+  Future<void> _openGenerateSheet(BuildContext context) async {
+    final appId = application.id;
+    if (appId == null) return;
+
+    if (!_hasReferenceCv) {
+      onFeedback(
+        'Please attach a Google Drive CV URL on this application first.',
+        isError: true,
+      );
+      return;
+    }
+
+    final created = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kWhiteColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
+      ),
+      builder: (_) => _TailoredCvGenerateSheet(
+        application: application,
+        onFeedback: onFeedback,
+      ),
+    );
+
+    if (created == true && context.mounted) {
+      await context.read<JobApplicationFindCubit>().reloadCurrent();
+    }
+  }
+
+  Future<void> _openDetailSheet(
+    BuildContext context,
+    JobApplicationTailoredCvModel item,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kWhiteColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
+      ),
+      builder: (_) =>
+          _TailoredCvDetailSheet(initialItem: item, onFeedback: onFeedback),
+    );
+
+    if (context.mounted) {
+      await context.read<JobApplicationTailoredCvCubit>().reloadCurrent();
+      await context.read<JobApplicationFindCubit>().reloadCurrent();
+    }
+  }
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    JobApplicationTailoredCvModel item,
+  ) async {
+    final id = item.id;
+    if (id == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: kWhiteColor,
+        surfaceTintColor: kTransparentColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: kBorderColor, width: 1),
+        ),
+        title: Text(
+          'Delete Tailored CV',
+          style: textStyle.copyWith(
+            fontSize: 16,
+            fontWeight: bold,
+            color: kBlackColor,
+          ),
+        ),
+        content: Text(
+          'Delete this Tailored CV record (${item.model?.isNotEmpty == true ? item.model : 'Default Model'})?',
+          style: textStyle.copyWith(
+            fontSize: 13,
+            color: kGreyColor,
+            height: 1.5,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(
+              'Cancel',
+              style: textStyle.copyWith(
+                fontSize: 13,
+                fontWeight: semiBold,
+                color: kGreyColor,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: kRedColor,
+              foregroundColor: kWhiteColor,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(6),
+              ),
+            ),
+            child: Text(
+              'Delete',
+              style: textStyle.copyWith(
+                fontSize: 13,
+                fontWeight: semiBold,
+                color: kWhiteColor,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+    final res = await context.read<JobApplicationTailoredCvCubit>().delete(id);
+    onFeedback(
+      res.message ??
+          (res.status == true
+              ? 'Tailored CV deleted.'
+              : 'Failed to delete Tailored CV.'),
+      isError: res.status != true,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: kWhiteColor,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: kBorderColor, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.auto_awesome_outlined,
+                          size: 15,
+                          color: kPrimaryColor,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'TAILORED CV (AI)',
+                          style: textStyle.copyWith(
+                            fontSize: 12,
+                            fontWeight: extraBold,
+                            letterSpacing: 0.6,
+                            color: kBlackColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'AI-tailored CV, cover letter, & outreach',
+                      style: textStyle.copyWith(
+                        fontSize: 11,
+                        fontWeight: regular,
+                        color: kTextMutedColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (application.id != null) ...[
+                _MiniIconOnlyAction(
+                  icon: Icons.refresh_outlined,
+                  color: kBlackColor,
+                  borderColor: kBorderColor,
+                  backgroundColor: kSurfaceMutedColor,
+                  onTap: () => context
+                      .read<JobApplicationTailoredCvCubit>()
+                      .fetch(jobApplicationId: application.id!),
+                ),
+                const SizedBox(width: 6),
+              ],
+              _HeaderActionButton(
+                icon: Icons.auto_awesome,
+                label: 'Generate',
+                isPrimary: true,
+                onTap: () => _openGenerateSheet(context),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          BlocBuilder<
+            JobApplicationTailoredCvCubit,
+            JobApplicationTailoredCvState
+          >(
+            builder: (context, state) {
+              if (state is JobApplicationTailoredCvInitial) {
+                return Shimmer.fromColors(
+                  baseColor: kSurfaceMutedColor,
+                  highlightColor: kBorderColor,
+                  child: Container(
+                    height: 84,
+                    decoration: BoxDecoration(
+                      color: kWhiteColor,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: kBorderColor, width: 1),
+                    ),
+                  ),
+                );
+              }
+
+              if (state is JobApplicationTailoredCvFailed) {
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: kRedColor.withValues(alpha: 0.05),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: kRedColor.withValues(alpha: 0.25),
+                      width: 1,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.error_outline, size: 16, color: kRedColor),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          state.message,
+                          style: textStyle.copyWith(
+                            fontSize: 11,
+                            color: kRedColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              if (state is JobApplicationTailoredCvSuccess) {
+                if (state.data.isEmpty) {
+                  return Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 18,
+                    ),
+                    decoration: BoxDecoration(
+                      color: kSurfaceMutedColor,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: kBorderColor, width: 1),
+                    ),
+                    child: Text(
+                      _hasReferenceCv
+                          ? 'No Tailored CV generated yet. Tap Generate to tailor your CV for this role.'
+                          : 'Attach a Google Drive CV URL on this application to generate a Tailored CV.',
+                      textAlign: TextAlign.center,
+                      style: textStyle.copyWith(
+                        fontSize: 12,
+                        color: kTextMutedColor,
+                      ),
+                    ),
+                  );
+                }
+
+                return Column(
+                  children: List.generate(state.data.length, (index) {
+                    final item = state.data[index];
+                    final isLast = index == state.data.length - 1;
+                    return Padding(
+                      padding: EdgeInsets.only(bottom: isLast ? 0 : 10),
+                      child: _TailoredCvItemCard(
+                        item: item,
+                        onOpenDetail: () => _openDetailSheet(context, item),
+                        onDelete: () => _confirmDelete(context, item),
+                        onFeedback: onFeedback,
+                      ),
+                    );
+                  }),
+                );
+              }
+
+              return const SizedBox.shrink();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TailoredCvItemCard extends StatelessWidget {
+  final JobApplicationTailoredCvModel item;
+  final VoidCallback onOpenDetail;
+  final VoidCallback onDelete;
+  final void Function(String message, {bool isError}) onFeedback;
+
+  const _TailoredCvItemCard({
+    required this.item,
+    required this.onOpenDetail,
+    required this.onDelete,
+    required this.onFeedback,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final modelLabel = (item.model ?? '').trim().isNotEmpty
+        ? item.model!.trim()
+        : 'Default Model';
+    final dateLabel = Utils.formatDateTime(
+      item.generatedAt?.isNotEmpty == true ? item.generatedAt : item.createdAt,
+    );
+    final hasAnyDocument = item.hasCvPdf || item.hasCoverLetterPdf;
+    final isProcessing = item.isProcessing;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: isProcessing ? null : onOpenDetail,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: kSurfaceMutedColor,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: kBorderColor, width: 1),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _TailoredCvStatusBadge(status: item.status),
+                if (item.matchScore != null) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: kPrimaryColor.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                        color: kPrimaryColor.withValues(alpha: 0.25),
+                        width: 1,
+                      ),
+                    ),
+                    child: Text(
+                      'Score ${item.matchScore!.toStringAsFixed(item.matchScore! % 1 == 0 ? 0 : 1)}/5',
+                      style: textStyle.copyWith(
+                        fontSize: 10,
+                        fontWeight: bold,
+                        color: kPrimaryColor,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    dateLabel,
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textStyle.copyWith(
+                      fontSize: 10,
+                      color: kTextMutedColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(
+                  Icons.smart_toy_outlined,
+                  size: 13,
+                  color: kTextMutedColor,
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    modelLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textStyle.copyWith(
+                      fontSize: 11,
+                      fontWeight: semiBold,
+                      color: kBlackColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if ((item.fitSummary ?? '').trim().isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                item.fitSummary!.trim(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: textStyle.copyWith(
+                  fontSize: 11.5,
+                  height: 1.4,
+                  color: kGreyColor,
+                ),
+              ),
+            ] else if (item.isFailed &&
+                (item.errorMessage ?? '').trim().isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                item.errorMessage!.trim(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: textStyle.copyWith(
+                  fontSize: 11,
+                  height: 1.4,
+                  color: kRedColor,
+                ),
+              ),
+            ] else if (isProcessing) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Processing in background queue. Pull to refresh or tap refresh icon to check status.',
+                style: textStyle.copyWith(
+                  fontSize: 11,
+                  fontStyle: FontStyle.italic,
+                  color: kWarningColor,
+                ),
+              ),
+            ],
+            if (hasAnyDocument) ...[
+              Divider(height: 18, thickness: 1, color: kBorderColor),
+              Text(
+                'GENERATED FILES',
+                style: textStyle.copyWith(
+                  fontSize: 9,
+                  fontWeight: extraBold,
+                  letterSpacing: 0.7,
+                  color: kTextMutedColor,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (item.hasCvPdf)
+                    _TailoredCvExternalLinkButton(
+                      url: item.cvPdfUrl!,
+                      documentTag: 'CV',
+                      defaultLabel: 'Tailored CV',
+                      driveLabel: 'Tailored CV (Drive)',
+                      leadingIcon: Icons.description_outlined,
+                      isPrimaryStyle: true,
+                      onTap: () => UrlLauncherHelper.openUrl(
+                        context,
+                        item.cvPdfUrl,
+                        onFeedback: onFeedback,
+                      ),
+                    ),
+                  if (item.hasCvPdf && item.hasCoverLetterPdf)
+                    Container(width: 1, height: 22, color: kBorderColor),
+                  if (item.hasCoverLetterPdf)
+                    _TailoredCvExternalLinkButton(
+                      url: item.coverLetterPdfUrl!,
+                      documentTag: 'LETTER',
+                      defaultLabel: 'Cover Letter',
+                      driveLabel: 'Cover Letter (Drive)',
+                      leadingIcon: Icons.article_outlined,
+                      isPrimaryStyle: false,
+                      onTap: () => UrlLauncherHelper.openUrl(
+                        context,
+                        item.coverLetterPdfUrl,
+                        onFeedback: onFeedback,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            if (!isProcessing) ...[
+              Divider(height: 18, thickness: 1, color: kBorderColor),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  _MiniIconAction(
+                    icon: Icons.visibility_outlined,
+                    label: 'Detail',
+                    color: kBlackColor,
+                    borderColor: kBorderColor,
+                    backgroundColor: kWhiteColor,
+                    onTap: onOpenDetail,
+                  ),
+                  if (item.id != null) ...[
+                    const SizedBox(width: 6),
+                    _MiniIconOnlyAction(
+                      icon: Icons.delete_outline,
+                      color: kRedColor,
+                      borderColor: kRedColor.withValues(alpha: 0.25),
+                      backgroundColor: kRedColor.withValues(alpha: 0.06),
+                      onTap: onDelete,
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TailoredCvStatusBadge extends StatelessWidget {
+  final String status;
+
+  const _TailoredCvStatusBadge({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final normalized = status.trim().toLowerCase();
+    Color textColor;
+    Color bgColor;
+    Color borderColor;
+    String label;
+
+    if (normalized == 'completed') {
+      label = 'Completed';
+      textColor = kSuccessColor;
+      bgColor = kSuccessColor.withValues(alpha: 0.1);
+      borderColor = kSuccessColor.withValues(alpha: 0.3);
+    } else if (normalized == 'failed') {
+      label = 'Failed';
+      textColor = kRedColor;
+      bgColor = kRedColor.withValues(alpha: 0.08);
+      borderColor = kRedColor.withValues(alpha: 0.25);
+    } else {
+      label = 'Processing';
+      textColor = kWarningColor;
+      bgColor = kWarningBgColor;
+      borderColor = kWarningBorderColor;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: borderColor, width: 1),
+      ),
+      child: Text(
+        label,
+        style: textStyle.copyWith(
+          fontSize: 10,
+          fontWeight: bold,
+          color: textColor,
+        ),
+      ),
+    );
+  }
+}
+
+class _TailoredCvExternalLinkButton extends StatelessWidget {
+  final String url;
+  final String documentTag;
+  final String defaultLabel;
+  final String driveLabel;
+  final IconData leadingIcon;
+  final bool isPrimaryStyle;
+  final VoidCallback onTap;
+
+  const _TailoredCvExternalLinkButton({
+    required this.url,
+    required this.documentTag,
+    required this.defaultLabel,
+    required this.driveLabel,
+    required this.leadingIcon,
+    required this.isPrimaryStyle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDrive = UrlLauncherHelper.isGoogleDriveUrl(url);
+    final backgroundColor = isPrimaryStyle ? kDarkColor : kWhiteColor;
+    final foregroundColor = isPrimaryStyle ? kWhiteColor : kDarkColor;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(4),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: kDarkColor, width: 1),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+              decoration: BoxDecoration(
+                color: isPrimaryStyle
+                    ? kWhiteColor.withValues(alpha: 0.16)
+                    : kSurfaceMutedColor,
+                borderRadius: BorderRadius.circular(3),
+                border: isPrimaryStyle
+                    ? null
+                    : Border.all(color: kBorderColor, width: 1),
+              ),
+              child: Text(
+                documentTag,
+                style: textStyle.copyWith(
+                  fontSize: 8.5,
+                  fontWeight: extraBold,
+                  letterSpacing: 0.4,
+                  color: foregroundColor,
+                ),
+              ),
+            ),
+            const SizedBox(width: 5),
+            Icon(
+              isDrive ? Icons.add_to_drive_outlined : leadingIcon,
+              size: 12,
+              color: foregroundColor,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              isDrive ? driveLabel : defaultLabel,
+              style: textStyle.copyWith(
+                fontSize: 10,
+                fontWeight: semiBold,
+                color: foregroundColor,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TailoredCvGenerateSheet extends StatefulWidget {
+  final JobApplicationModel application;
+  final void Function(String message, {bool isError}) onFeedback;
+
+  const _TailoredCvGenerateSheet({
+    required this.application,
+    required this.onFeedback,
+  });
+
+  @override
+  State<_TailoredCvGenerateSheet> createState() =>
+      _TailoredCvGenerateSheetState();
+}
+
+class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
+  final TextEditingController _modelController = TextEditingController();
+  bool _isSubmitting = false;
+
+  @override
+  void dispose() {
+    _modelController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final appId = widget.application.id;
+    if (appId == null || _isSubmitting) return;
+
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _isSubmitting = true);
+
+    final res = await context.read<JobApplicationTailoredCvCubit>().generate(
+      jobApplicationId: appId,
+      model: _modelController.text.trim(),
+    );
+
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    if (res.status == true) {
+      Navigator.pop(context, true);
+      widget.onFeedback(res.message ?? 'Tailored CV request sent to queue.');
+    } else {
+      widget.onFeedback(
+        res.message ?? 'Failed to generate Tailored CV.',
+        isError: true,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final position = widget.application.position ?? 'Untitled Position';
+    final company = widget.application.company?.name ?? '';
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Generate Tailored CV',
+                          style: textStyle.copyWith(
+                            fontSize: 15,
+                            fontWeight: bold,
+                            color: kBlackColor,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          company.isNotEmpty
+                              ? '$position • $company'
+                              : position,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textStyle.copyWith(
+                            fontSize: 11,
+                            color: kTextMutedColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.close, size: 20, color: kBlackColor),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: kSurfaceMutedColor,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: kBorderColor, width: 1),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.info_outline, size: 16, color: kDarkColor),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Uses your attached Google Drive CV and job sections (descriptions & form questions) to generate a tailored PDF CV, cover letter, and outreach notes.',
+                        style: textStyle.copyWith(
+                          fontSize: 11,
+                          height: 1.45,
+                          color: kGreyColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Custom AI Model (Optional)',
+                style: textStyle.copyWith(
+                  fontSize: 12,
+                  fontWeight: semiBold,
+                  color: kBlackColor,
+                ),
+              ),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _modelController,
+                style: textStyle.copyWith(
+                  fontSize: 13,
+                  fontWeight: medium,
+                  color: kBlackColor,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Leave blank to use default model',
+                  hintStyle: textStyle.copyWith(
+                    fontSize: 13,
+                    color: kTextMutedColor,
+                  ),
+                  filled: true,
+                  fillColor: kWhiteColor,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: kBorderColor, width: 1),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: kDarkColor, width: 1.2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              ButtonWidget(
+                text: 'Generate Tailored CV',
+                loadingText: 'Queueing...',
+                icon: Icons.auto_awesome,
+                iconLeading: true,
+                isLoading: _isSubmitting,
+                color: kDarkColor,
+                borderRadius: 8,
+                onPressed: _submit,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TailoredCvDetailSheet extends StatefulWidget {
+  final JobApplicationTailoredCvModel initialItem;
+  final void Function(String message, {bool isError}) onFeedback;
+
+  const _TailoredCvDetailSheet({
+    required this.initialItem,
+    required this.onFeedback,
+  });
+
+  @override
+  State<_TailoredCvDetailSheet> createState() => _TailoredCvDetailSheetState();
+}
+
+class _TailoredCvDetailSheetState extends State<_TailoredCvDetailSheet> {
+  late JobApplicationTailoredCvModel _item;
+  bool _isRefreshing = false;
+  OverlayEntry? _feedbackOverlay;
+  int _feedbackGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _item = widget.initialItem;
+    if (_item.id != null) {
+      _refreshDetail();
+    }
+  }
+
+  @override
+  void dispose() {
+    _removeFeedbackOverlay();
+    super.dispose();
+  }
+
+  void _removeFeedbackOverlay() {
+    _feedbackOverlay?.remove();
+    _feedbackOverlay = null;
+  }
+
+  void _showSheetFeedback(String message, {bool isError = false}) {
+    if (!mounted) return;
+    _removeFeedbackOverlay();
+    final generation = ++_feedbackGeneration;
+
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final bottomPadding = MediaQuery.of(context).padding.bottom;
+
+    final entry = OverlayEntry(
+      builder: (overlayContext) {
+        return Positioned(
+          left: 16,
+          right: 16,
+          bottom: (bottomInset > 0 ? bottomInset : bottomPadding) + 16,
+          child: IgnorePointer(
+            child: Material(
+              color: kTransparentColor,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: isError ? kRedColor : kDarkColor,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      isError
+                          ? Icons.error_outline
+                          : Icons.check_circle_outline,
+                      size: 16,
+                      color: kWhiteColor,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        message,
+                        style: textStyle.copyWith(
+                          fontSize: 12,
+                          fontWeight: medium,
+                          color: kWhiteColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    _feedbackOverlay = entry;
+    overlay.insert(entry);
+
+    Future.delayed(const Duration(seconds: 2), () {
+      if (!mounted || generation != _feedbackGeneration) return;
+      _removeFeedbackOverlay();
+    });
+  }
+
+  Future<void> _refreshDetail() async {
+    final id = _item.id;
+    if (id == null || _isRefreshing) return;
+
+    setState(() => _isRefreshing = true);
+    final res = await context.read<JobApplicationTailoredCvCubit>().fetchDetail(
+      id,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isRefreshing = false;
+      if (res.status == true && res.data != null) {
+        _item = res.data!;
+      }
+    });
+  }
+
+  void _copyText(String text, String label) {
+    Clipboard.setData(ClipboardData(text: text));
+    _showSheetFeedback('$label copied to clipboard.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final modelText = (_item.model ?? '').trim().isNotEmpty
+        ? _item.model!.trim()
+        : 'Default Model';
+    final scopeText = (_item.modelScope ?? '').trim();
+
+    return SafeArea(
+      child: DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.85,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        builder: (context, scrollController) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: kBorderColor,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _item.role?.isNotEmpty == true
+                                ? _item.role!
+                                : 'Tailored CV Detail',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textStyle.copyWith(
+                              fontSize: 15,
+                              fontWeight: bold,
+                              color: kBlackColor,
+                            ),
+                          ),
+                          if ((_item.company ?? '').isNotEmpty)
+                            Text(
+                              _item.company!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textStyle.copyWith(
+                                fontSize: 12,
+                                color: kGreyColor,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (_item.id != null)
+                      IconButton(
+                        icon: _isRefreshing
+                            ? SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: kDarkColor,
+                                ),
+                              )
+                            : Icon(
+                                Icons.refresh_outlined,
+                                size: 20,
+                                color: kBlackColor,
+                              ),
+                        onPressed: _isRefreshing ? null : _refreshDetail,
+                      ),
+                    IconButton(
+                      icon: Icon(Icons.close, size: 20, color: kBlackColor),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _TailoredCvStatusBadge(status: _item.status),
+                    if (_item.matchScore != null)
+                      _BadgeWidget(
+                        icon: Icons.analytics_outlined,
+                        text:
+                            'Match Score: ${_item.matchScore!.toStringAsFixed(_item.matchScore! % 1 == 0 ? 0 : 1)}/5',
+                        color: kPrimaryColor,
+                        fontWeight: bold,
+                      ),
+                    _BadgeWidget(
+                      icon: Icons.smart_toy_outlined,
+                      text: scopeText.isNotEmpty
+                          ? '$modelText ($scopeText)'
+                          : modelText,
+                      color: kDarkColor,
+                    ),
+                  ],
+                ),
+                if (_item.hasCvPdf || _item.hasCoverLetterPdf) ...[
+                  const SizedBox(height: 12),
+                  if (_item.hasCvPdf)
+                    _TailoredCvDocumentCard(
+                      categoryLabel: 'CV TAILORED (AI)',
+                      categoryIcon: Icons.description_outlined,
+                      isTailoredCv: true,
+                      title: _item.cvPdfFileName?.isNotEmpty == true
+                          ? _item.cvPdfFileName!
+                          : 'Tailored_CV.pdf',
+                      url: _item.cvPdfUrl!,
+                      onOpen: () => UrlLauncherHelper.openUrl(
+                        context,
+                        _item.cvPdfUrl,
+                        onFeedback: widget.onFeedback,
+                      ),
+                      onCopy: () =>
+                          _copyText(_item.cvPdfUrl!, 'Tailored CV PDF URL'),
+                    ),
+                  if (_item.hasCvPdf && _item.hasCoverLetterPdf)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Container(height: 1, color: kBorderColor),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: Text(
+                              'COVER LETTER ATTACHMENT',
+                              style: textStyle.copyWith(
+                                fontSize: 9,
+                                fontWeight: bold,
+                                letterSpacing: 0.7,
+                                color: kTextMutedColor,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Container(height: 1, color: kBorderColor),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (_item.hasCoverLetterPdf)
+                    _TailoredCvDocumentCard(
+                      categoryLabel: 'COVER LETTER',
+                      categoryIcon: Icons.article_outlined,
+                      isTailoredCv: false,
+                      title: _item.coverLetterPdfFileName?.isNotEmpty == true
+                          ? _item.coverLetterPdfFileName!
+                          : 'Cover_Letter.pdf',
+                      url: _item.coverLetterPdfUrl!,
+                      onOpen: () => UrlLauncherHelper.openUrl(
+                        context,
+                        _item.coverLetterPdfUrl,
+                        onFeedback: widget.onFeedback,
+                      ),
+                      onCopy: () => _copyText(
+                        _item.coverLetterPdfUrl!,
+                        'Cover Letter PDF URL',
+                      ),
+                    ),
+                ],
+                const SizedBox(height: 12),
+                Divider(height: 1, thickness: 1, color: kBorderColor),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: ListView(
+                    controller: scrollController,
+                    children: [
+                      if ((_item.errorMessage ?? '').trim().isNotEmpty) ...[
+                        _TailoredCvDetailBlock(
+                          title: 'ERROR MESSAGE',
+                          borderColor: kRedColor.withValues(alpha: 0.3),
+                          backgroundColor: kRedColor.withValues(alpha: 0.05),
+                          child: Text(
+                            _item.errorMessage!.trim(),
+                            style: textStyle.copyWith(
+                              fontSize: 12,
+                              color: kRedColor,
+                              height: 1.45,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if (_item.pdfErrors.isNotEmpty) ...[
+                        _TailoredCvDetailBlock(
+                          title: 'PDF WARNINGS',
+                          borderColor: kWarningBorderColor,
+                          backgroundColor: kWarningBgColor,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: _item.pdfErrors
+                                .map(
+                                  (err) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 4),
+                                    child: Text(
+                                      '• $err',
+                                      style: textStyle.copyWith(
+                                        fontSize: 11.5,
+                                        color: kWarningColor,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if ((_item.fitSummary ?? '').trim().isNotEmpty) ...[
+                        _TailoredCvDetailBlock(
+                          title: 'FIT SUMMARY',
+                          onCopy: () => _copyText(
+                            _item.fitSummary!.trim(),
+                            'Fit Summary',
+                          ),
+                          child: SelectableText(
+                            _item.fitSummary!.trim(),
+                            style: textStyle.copyWith(
+                              fontSize: 12,
+                              height: 1.5,
+                              color: kBlackColor,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if (_item.gaps.isNotEmpty) ...[
+                        _TailoredCvDetailBlock(
+                          title: 'SKILL GAPS (${_item.gaps.length})',
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: _item.gaps
+                                .map(
+                                  (gap) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Container(
+                                          margin: const EdgeInsets.only(top: 6),
+                                          width: 5,
+                                          height: 5,
+                                          decoration: BoxDecoration(
+                                            color: kDarkColor,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            gap,
+                                            style: textStyle.copyWith(
+                                              fontSize: 12,
+                                              height: 1.45,
+                                              color: kBlackColor,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if (_item.answers.isNotEmpty) ...[
+                        _TailoredCvDetailBlock(
+                          title: 'FORM Q&A (${_item.answers.length})',
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: List.generate(_item.answers.length, (i) {
+                              final qa = _item.answers[i];
+                              return Container(
+                                margin: EdgeInsets.only(
+                                  bottom: i == _item.answers.length - 1
+                                      ? 0
+                                      : 10,
+                                ),
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: kWhiteColor,
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: kBorderColor,
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            qa.question,
+                                            style: textStyle.copyWith(
+                                              fontSize: 12,
+                                              fontWeight: bold,
+                                              color: kBlackColor,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        InkWell(
+                                          onTap: () =>
+                                              _copyText(qa.answer, 'Answer'),
+                                          child: Icon(
+                                            Icons.copy_outlined,
+                                            size: 14,
+                                            color: kDarkColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (qa.needsConfirmation) ...[
+                                      const SizedBox(height: 4),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: kWarningBgColor,
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
+                                          border: Border.all(
+                                            color: kWarningBorderColor,
+                                            width: 1,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          'Needs Confirmation',
+                                          style: textStyle.copyWith(
+                                            fontSize: 9.5,
+                                            fontWeight: semiBold,
+                                            color: kWarningColor,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                    const SizedBox(height: 6),
+                                    SelectableText(
+                                      qa.answer,
+                                      style: textStyle.copyWith(
+                                        fontSize: 12,
+                                        height: 1.45,
+                                        color: kGreyColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if (_item.outreach.isNotEmpty) ...[
+                        _TailoredCvDetailBlock(
+                          title: 'OUTREACH TEMPLATES',
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: _item.outreach.entries.map((entry) {
+                              final label = entry.key
+                                  .replaceAllMapped(
+                                    RegExp(r'([a-z])([A-Z])'),
+                                    (m) => '${m[1]} ${m[2]}',
+                                  )
+                                  .toUpperCase();
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: kWhiteColor,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: kBorderColor,
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              label,
+                                              style: textStyle.copyWith(
+                                                fontSize: 9.5,
+                                                fontWeight: bold,
+                                                letterSpacing: 0.6,
+                                                color: kTextMutedColor,
+                                              ),
+                                            ),
+                                          ),
+                                          InkWell(
+                                            onTap: () =>
+                                                _copyText(entry.value, label),
+                                            child: Icon(
+                                              Icons.copy_outlined,
+                                              size: 14,
+                                              color: kDarkColor,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      SelectableText(
+                                        entry.value,
+                                        style: textStyle.copyWith(
+                                          fontSize: 12,
+                                          height: 1.45,
+                                          color: kBlackColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if ((_item.coverLetter ?? '').trim().isNotEmpty) ...[
+                        _TailoredCvDetailBlock(
+                          title: 'COVER LETTER',
+                          onCopy: () => _copyText(
+                            _item.coverLetter!.trim(),
+                            'Cover Letter',
+                          ),
+                          child: SelectableText(
+                            _item.coverLetter!.trim(),
+                            style: textStyle.copyWith(
+                              fontSize: 12,
+                              height: 1.5,
+                              color: kBlackColor,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if ((_item.tailoredCvMarkdown ?? '')
+                          .trim()
+                          .isNotEmpty) ...[
+                        _TailoredCvDetailBlock(
+                          title: 'TAILORED CV MARKDOWN',
+                          onCopy: () => _copyText(
+                            _item.tailoredCvMarkdown!.trim(),
+                            'Tailored CV Markdown',
+                          ),
+                          child: SelectableText(
+                            _item.tailoredCvMarkdown!.trim(),
+                            style: textStyle.copyWith(
+                              fontFamily: 'monospace',
+                              fontSize: 11,
+                              height: 1.45,
+                              color: kDarkColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _TailoredCvDocumentCard extends StatelessWidget {
+  final String categoryLabel;
+  final IconData categoryIcon;
+  final bool isTailoredCv;
+  final String title;
+  final String url;
+  final VoidCallback onOpen;
+  final VoidCallback onCopy;
+
+  const _TailoredCvDocumentCard({
+    required this.categoryLabel,
+    required this.categoryIcon,
+    required this.isTailoredCv,
+    required this.title,
+    required this.url,
+    required this.onOpen,
+    required this.onCopy,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDrive = UrlLauncherHelper.isGoogleDriveUrl(url);
+    final bgColor = isTailoredCv
+        ? kPrimaryColor.withValues(alpha: 0.05)
+        : kSurfaceMutedColor;
+    final borderColor = isTailoredCv
+        ? kPrimaryColor.withValues(alpha: 0.25)
+        : kBorderColor;
+    final badgeBg = isTailoredCv ? kPrimaryColor : kWhiteColor;
+    final badgeFg = isTailoredCv ? kWhiteColor : kDarkColor;
+
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: borderColor, width: 1),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: kWhiteColor,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: borderColor, width: 1),
+            ),
+            child: Icon(
+              categoryIcon,
+              size: 16,
+              color: isTailoredCv ? kPrimaryColor : kDarkColor,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: badgeBg,
+                    borderRadius: BorderRadius.circular(4),
+                    border: isTailoredCv
+                        ? null
+                        : Border.all(color: kBorderColor, width: 1),
+                  ),
+                  child: Text(
+                    categoryLabel,
+                    style: textStyle.copyWith(
+                      fontSize: 9,
+                      fontWeight: extraBold,
+                      letterSpacing: 0.5,
+                      color: badgeFg,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textStyle.copyWith(
+                    fontSize: 11.5,
+                    fontWeight: bold,
+                    color: kBlackColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: onOpen,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              decoration: BoxDecoration(
+                color: isTailoredCv ? kPrimaryColor : kDarkColor,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    isDrive
+                        ? Icons.add_to_drive_outlined
+                        : Icons.open_in_new_rounded,
+                    size: 13,
+                    color: kWhiteColor,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    isDrive ? 'Drive' : 'PDF',
+                    style: textStyle.copyWith(
+                      fontSize: 10.5,
+                      fontWeight: semiBold,
+                      color: kWhiteColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: onCopy,
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: kWhiteColor,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: kBorderColor, width: 1),
+              ),
+              child: Icon(Icons.copy_outlined, size: 14, color: kDarkColor),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TailoredCvDetailBlock extends StatelessWidget {
+  final String title;
+  final Widget child;
+  final VoidCallback? onCopy;
+  final Color? borderColor;
+  final Color? backgroundColor;
+
+  const _TailoredCvDetailBlock({
+    required this.title,
+    required this.child,
+    this.onCopy,
+    this.borderColor,
+    this.backgroundColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: backgroundColor ?? kSurfaceMutedColor,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: borderColor ?? kBorderColor, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                title,
+                style: textStyle.copyWith(
+                  fontSize: 10,
+                  fontWeight: extraBold,
+                  letterSpacing: 0.7,
+                  color: kBlackColor,
+                ),
+              ),
+              if (onCopy != null)
+                InkWell(
+                  borderRadius: BorderRadius.circular(4),
+                  onTap: onCopy,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 2,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.copy_outlined, size: 12, color: kDarkColor),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Copy',
+                          style: textStyle.copyWith(
+                            fontSize: 10,
+                            fontWeight: semiBold,
+                            color: kDarkColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          child,
         ],
       ),
     );
