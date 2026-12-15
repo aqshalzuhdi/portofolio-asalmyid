@@ -102,6 +102,6 @@ function registerRoutes() {
         Route.get('job_application_tailored_cvs', 'JobApplicationTailoredCvController@index');
         Route.get('job_application_tailored_cvs/{id}', 'JobApplicationTailoredCvController@show');
         Route.post('job_application_tailored_cvs', 'JobApplicationTailoredCvController@store');
-        Route.delete('job_application_tailored_cvs/{id}', 'JobApplicationTailoredCvController@destroy');
+        Route.match(["POST", "DELETE"], 'job_application_tailored_cvs/{id}', 'JobApplicationTailoredCvController@destroy');
     });
 }
