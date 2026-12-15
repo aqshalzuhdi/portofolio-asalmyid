@@ -30,4 +30,8 @@ class JobApplication extends Model {
     job_application_activities() {
         return this.hasMany(JobApplicationActivity);
     }
+
+    tailoredCvs() {
+        return this.hasMany(JobApplicationTailoredCv, 'job_application_id');
+    }
 }
