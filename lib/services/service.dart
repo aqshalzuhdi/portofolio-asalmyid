@@ -30,3 +30,4 @@ part 'education_service.dart';
 part 'skill_service.dart';
 part 'experience_service.dart';
 part 'user_service.dart';
+part 'job_application_tailored_cv_service.dart';
