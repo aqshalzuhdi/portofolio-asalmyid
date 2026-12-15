@@ -37,7 +37,6 @@ var CvGeneratorService = {
 
             var templateFile = DriveApp.getFileById(docCvId);
             var targetFolder = DriveApp.getFolderById(driveFolderId);
-            var baseURL = CONFIG.BASE_URL;
 
             var tempFile = templateFile.makeCopy("CV_" + identityGenerate, targetFolder);
             Utilities.sleep(this.DOCS_SYNC_DELAY_MS);
@@ -51,13 +50,19 @@ var CvGeneratorService = {
             doc.saveAndClose();
 
             var sanitizedCompany = this._formatCompanyPrefix(companyName);
+            var pdfFileName = "CV_" + sanitizedCompany + identityGenerate + ".pdf";
             var pdfBlob = tempFile.getAs("application/pdf");
-            pdfBlob.setName("CV_" + sanitizedCompany + identityGenerate + ".pdf");
+            pdfBlob.setName(pdfFileName);
 
             var pdfFile = targetFolder.createFile(pdfBlob);
             tempFile.setTrashed(true);
 
-            return { status: true, output: pdfFile.getUrl() };
+            return {
+                status: true,
+                output: pdfFile.getUrl(),
+                fileName: pdfFileName,
+                mimeType: "application/pdf"
+            };
         } catch (error) {
             Logger.log("CvGeneratorService Error: " + error.toString());
             return { status: false, message: error.message };
