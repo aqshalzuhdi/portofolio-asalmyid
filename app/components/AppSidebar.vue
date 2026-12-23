@@ -83,6 +83,13 @@ const route = useRoute()
                         <span> Job Application </span>
                     </NuxtLink>
                 </li>
+
+                <li class="side-nav-item" :class="{ 'menuitem-active': route.path === '/career-ops' }">
+                    <NuxtLink to="/career-ops" class="side-nav-link">
+                        <i class="uil-file-edit-alt"></i>
+                        <span> Career-Ops </span>
+                    </NuxtLink>
+                </li>
                 
                 <li class="side-nav-item" :class="{ 'menuitem-active': route.path === '/work-experience' }">
                     <NuxtLink to="/work-experience" class="side-nav-link">
