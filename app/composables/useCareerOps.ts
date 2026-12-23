@@ -10,6 +10,16 @@ export type CareerOpsIncludeFlags = {
     cvStudioRewrite: boolean
 }
 
+export type CareerOpsModuleOverride = {
+    generatePdf?: boolean
+    template?: string
+    format?: 'a4' | 'letter'
+    tone?: string
+    language?: string
+    presetId?: string
+    promptId?: string
+}
+
 export type CareerOpsGeneratePayload = {
     language: string
     generate_pdf: boolean
@@ -23,6 +33,8 @@ export type CareerOpsGeneratePayload = {
     presetId?: string
     promptId?: string
     include?: CareerOpsIncludeFlags
+    tailoredCv?: CareerOpsModuleOverride
+    coverLetter?: CareerOpsModuleOverride
 }
 
 export type CareerOpsListParams = {

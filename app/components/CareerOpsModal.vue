@@ -61,10 +61,28 @@ const includeOptionList: Array<{ key: keyof CareerOpsIncludeFlags; label: string
     { key: 'coverLetter', label: 'Cover Letter' },
     { key: 'cvIngest', label: 'CV Ingest' },
     { key: 'jobEvaluation', label: 'Job Evaluation' },
-    { key: 'formAnswers', label: 'Form Answers' },
-    { key: 'applyPrefill', label: 'Apply Prefill' },
-    { key: 'cvStudioRewrite', label: 'CV Studio Rewrite' }
+    { key: 'formAnswers', label: 'Form Answers' }
 ]
+
+const cvOverride = ref<{ template: string; tone: string; format: '' | 'a4' | 'letter' }>({
+    template: '',
+    tone: '',
+    format: ''
+})
+
+const clOverride = ref<{ template: string; tone: string; format: '' | 'a4' | 'letter' }>({
+    template: '',
+    tone: '',
+    format: ''
+})
+
+const buildModuleOverride = (raw: { template: string; tone: string; format: '' | 'a4' | 'letter' }) => {
+    const out: Record<string, string> = {}
+    if (raw.template.trim()) out.template = raw.template.trim()
+    if (raw.tone.trim()) out.tone = raw.tone.trim()
+    if (raw.format) out.format = raw.format
+    return Object.keys(out).length > 0 ? out : undefined
+}
 
 const isAsyncLocked = computed(() => selectedMode.value === 'application_kit')
 
@@ -278,12 +296,23 @@ const handleGenerate = async () => {
     submitNotice.value = null
 
     try {
-        const payload = {
+        const payload: Record<string, any> = {
             ...form.value,
             model: typeof form.value.model === 'string' ? form.value.model.trim() : '',
             template: typeof form.value.template === 'string' ? form.value.template.trim() : '',
             async: isAsyncLocked.value ? true : form.value.async,
-            include: { ...includeFlags.value }
+            include: {
+                ...includeFlags.value,
+                applyPrefill: false,
+                cvStudioRewrite: false
+            }
+        }
+
+        if (selectedMode.value === 'application_kit') {
+            const cvOv = buildModuleOverride(cvOverride.value)
+            const clOv = buildModuleOverride(clOverride.value)
+            if (cvOv) payload.tailoredCv = cvOv
+            if (clOv) payload.coverLetter = clOv
         }
 
         let response: any
@@ -557,6 +586,53 @@ onBeforeUnmount(() => {
                                                 class="form-check-input"
                                             />
                                             <label class="form-check-label" :for="`inc-${item.key}`">{{ item.label }}</label>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row g-2 mt-2">
+                                    <div v-if="includeFlags.tailoredCv" class="col-md-6">
+                                        <div class="p-2 border rounded bg-white">
+                                            <div class="small fw-semibold mb-2">Override Tailored CV (Opsional)</div>
+                                            <input
+                                                v-model="cvOverride.template"
+                                                type="text"
+                                                class="form-control form-control-sm mb-2"
+                                                placeholder="Template CV (kosongkan = default)"
+                                            />
+                                            <input
+                                                v-model="cvOverride.tone"
+                                                type="text"
+                                                class="form-control form-control-sm mb-2"
+                                                placeholder="Tone CV (mis. technical direct)"
+                                            />
+                                            <select v-model="cvOverride.format" class="form-select form-select-sm">
+                                                <option value="">Format CV (default)</option>
+                                                <option value="a4">A4</option>
+                                                <option value="letter">Letter</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div v-if="includeFlags.coverLetter" class="col-md-6">
+                                        <div class="p-2 border rounded bg-white">
+                                            <div class="small fw-semibold mb-2">Override Cover Letter (Opsional)</div>
+                                            <input
+                                                v-model="clOverride.template"
+                                                type="text"
+                                                class="form-control form-control-sm mb-2"
+                                                placeholder="Template Cover Letter (kosongkan = default)"
+                                            />
+                                            <input
+                                                v-model="clOverride.tone"
+                                                type="text"
+                                                class="form-control form-control-sm mb-2"
+                                                placeholder="Tone Cover Letter (mis. warm and concise)"
+                                            />
+                                            <select v-model="clOverride.format" class="form-select form-select-sm">
+                                                <option value="">Format Cover Letter (default)</option>
+                                                <option value="a4">A4</option>
+                                                <option value="letter">Letter</option>
+                                            </select>
                                         </div>
                                     </div>
                                 </div>
