@@ -740,6 +740,51 @@ class JobApplicationTailoredCvController extends Controller {
         var isCvModule = moduleName === "tailored_cv" || moduleName === "application_kit";
         var isCoverLetterModule = moduleName === "cover_letter" || moduleName === "application_kit";
 
+        var normalizedBody = {};
+        this._mergeObjectInto(normalizedBody, body);
+        var rawResults = this._parseJsonObject(this._pickField(body, ["results"]));
+        if (rawResults) {
+            var resCv = this._parseJsonObject(rawResults.tailoredCv);
+            if (resCv) {
+                if (!normalizedBody.tailoredCvMarkdown && resCv.tailoredCvMarkdown) {
+                    normalizedBody.tailoredCvMarkdown = resCv.tailoredCvMarkdown;
+                }
+                if (!normalizedBody.cvPayload && resCv.cvPayload) {
+                    normalizedBody.cvPayload = resCv.cvPayload;
+                }
+                var resCvPdf = this._parseJsonObject(resCv.pdf);
+                if (resCvPdf && typeof resCvPdf.base64 === "string" && resCvPdf.base64.trim() !== "") {
+                    if (!normalizedBody.cvPdfBase64) normalizedBody.cvPdfBase64 = resCvPdf.base64;
+                    if (!normalizedBody.cvPdfFileName && resCvPdf.filename) normalizedBody.cvPdfFileName = resCvPdf.filename;
+                }
+            }
+            var resCl = this._parseJsonObject(rawResults.coverLetter);
+            if (resCl) {
+                if (!normalizedBody.coverLetter && resCl.coverLetter) {
+                    normalizedBody.coverLetter = resCl.coverLetter;
+                }
+                if (!normalizedBody.outreach && resCl.outreach) {
+                    normalizedBody.outreach = resCl.outreach;
+                }
+                var resClPdf = this._parseJsonObject(resCl.pdf);
+                if (resClPdf && typeof resClPdf.base64 === "string" && resClPdf.base64.trim() !== "") {
+                    if (!normalizedBody.coverLetterPdfBase64) normalizedBody.coverLetterPdfBase64 = resClPdf.base64;
+                    if (!normalizedBody.coverLetterPdfFileName && resClPdf.filename) normalizedBody.coverLetterPdfFileName = resClPdf.filename;
+                }
+            }
+            var resEval = this._parseJsonObject(rawResults.jobEvaluation);
+            if (resEval) {
+                if (normalizedBody.matchScore === undefined && resEval.matchScore !== undefined) normalizedBody.matchScore = resEval.matchScore;
+                if (!normalizedBody.fitSummary && resEval.fitSummary) normalizedBody.fitSummary = resEval.fitSummary;
+                if (!normalizedBody.gaps && resEval.gaps) normalizedBody.gaps = resEval.gaps;
+            }
+            var resForm = this._parseJsonObject(rawResults.formAnswers);
+            if (resForm && !normalizedBody.answers && resForm.answers) {
+                normalizedBody.answers = resForm.answers;
+            }
+        }
+        body = normalizedBody;
+
         var rawCompany = this._pickField(body, ["company"]);
         var resolvedCompany = (rawCompany !== undefined && rawCompany !== null && String(rawCompany).trim() !== "")
             ? String(rawCompany).trim()
@@ -767,6 +812,18 @@ class JobApplicationTailoredCvController extends Controller {
         var pdfWarning = this._pickField(body, ["pdfWarning", "pdf_warning"]);
         if (pdfWarning) {
             uploadErrors.push(String(pdfWarning));
+        }
+        var rawWarnings = this._pickField(body, ["warnings"]);
+        var parsedWarnings = this._parseJsonSafe(rawWarnings, []);
+        if (Array.isArray(parsedWarnings)) {
+            for (var w = 0; w < parsedWarnings.length; w++) {
+                var wItem = parsedWarnings[w];
+                if (wItem && typeof wItem === "object") {
+                    uploadErrors.push(String(wItem.module || "warning") + ": " + String(wItem.error || wItem.message || JSON.stringify(wItem)));
+                } else if (wItem) {
+                    uploadErrors.push(String(wItem));
+                }
+            }
         }
 
         var uniformPdf = this._parseJsonObject(this._pickField(body, ["pdf"]));
@@ -1720,7 +1777,7 @@ class JobApplicationTailoredCvController extends Controller {
                 var baseUrl = CONFIG.BASE_URL;
                 if (baseUrl) {
                     if (baseUrl.indexOf("/exec") !== -1) {
-                        resolvedUrl = baseUrl + "?path=" + webhookPath;
+                        resolvedUrl = baseUrl + "?route=" + webhookPath;
                     } else {
                         resolvedUrl = String(baseUrl).replace(/\/+$/, "") + "/" + webhookPath;
                     }
@@ -1731,7 +1788,7 @@ class JobApplicationTailoredCvController extends Controller {
                 try {
                     var serviceUrl = ScriptApp.getService().getUrl();
                     if (serviceUrl) {
-                        resolvedUrl = serviceUrl + "?path=" + webhookPath;
+                        resolvedUrl = serviceUrl + "?route=" + webhookPath;
                     }
                 } catch (err) {
                     return "";
