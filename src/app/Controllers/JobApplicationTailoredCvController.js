@@ -43,7 +43,7 @@ class JobApplicationTailoredCvController extends Controller {
     applicationKit(request, id) {
         return this._handleGeneration(request, id, {
             module: "application_kit",
-            endpointPath: "/v1/application-kit",
+            endpointPath: "/v2/application-kit",
             forceAsync: true,
             validateModules: true
         });
@@ -346,10 +346,43 @@ class JobApplicationTailoredCvController extends Controller {
             ? String(rawFormat).trim().toLowerCase()
             : "";
 
-        var rawTemplate = this._pickField(data, ["template", "coverTemplate", "cover_template"]);
+        var rawTemplate = this._pickField(data, ["template", "coverTemplate", "cover_template", "cvTemplate", "cv_template"]);
         var template = (rawTemplate !== undefined && rawTemplate !== null && String(rawTemplate).trim() !== "")
             ? String(rawTemplate).trim()
             : "";
+
+        var rawTone = this._pickField(data, ["tone"]);
+        var tone = (rawTone !== undefined && rawTone !== null && String(rawTone).trim() !== "")
+            ? String(rawTone).trim()
+            : "";
+
+        var rawAiProvider = this._pickField(data, ["aiProvider", "ai_provider"]);
+        var aiProvider = (rawAiProvider !== undefined && rawAiProvider !== null && String(rawAiProvider).trim() !== "")
+            ? String(rawAiProvider).trim()
+            : "";
+
+        var rawPresetId = this._pickField(data, ["presetId", "preset_id"]);
+        var presetId = (rawPresetId !== undefined && rawPresetId !== null && String(rawPresetId).trim() !== "")
+            ? String(rawPresetId).trim()
+            : "";
+
+        var rawPromptId = this._pickField(data, ["promptId", "prompt_id"]);
+        var promptId = (rawPromptId !== undefined && rawPromptId !== null && String(rawPromptId).trim() !== "")
+            ? String(rawPromptId).trim()
+            : "";
+
+        var maxPages = null;
+        if (moduleName === "tailored_cv") {
+            var rawMaxPages = this._pickField(data, ["maxPages", "max_pages"]);
+            if (rawMaxPages !== undefined && rawMaxPages !== null && String(rawMaxPages).trim() !== "") {
+                var parsedMaxPages = Number(rawMaxPages);
+                if (!isNaN(parsedMaxPages) && Math.floor(parsedMaxPages) === parsedMaxPages && parsedMaxPages >= 1 && parsedMaxPages <= 20) {
+                    maxPages = parsedMaxPages;
+                } else {
+                    return failResponse("Field maxPages harus berupa bilangan bulat antara 1 sampai 20.", 422);
+                }
+            }
+        }
 
         var requestId = "req-" + jobApplication.id + "-" + Utilities.getUuid();
         var companyName = this._resolveCompanyName(jobApplication);
@@ -397,7 +430,6 @@ class JobApplicationTailoredCvController extends Controller {
         var payload = {
             async: isAsync,
             language: language,
-            generatePdf: generatePdf,
             requestId: requestId,
             jobDescription: context.jobDescription,
             referenceCv: context.referenceCvBase64
@@ -410,28 +442,105 @@ class JobApplicationTailoredCvController extends Controller {
             }
         }
 
-        if (context.formQuestions && moduleName !== "cover_letter") {
-            payload.formQuestions = context.formQuestions;
-        }
-
         if (cleanRequestedModel) {
             payload.model = cleanRequestedModel;
         }
 
-        if (format) {
-            payload.format = format;
+        if (aiProvider) {
+            payload.aiProvider = aiProvider;
         }
 
-        if (template) {
-            if (moduleName === "cover_letter") {
-                payload.coverTemplate = template;
-            } else {
-                payload.template = template;
+        if (presetId) {
+            payload.presetId = presetId;
+        }
+
+        if (promptId) {
+            payload.promptId = promptId;
+        }
+
+        if (moduleName === "application_kit") {
+            if (tone) {
+                payload.tone = tone;
             }
-        }
+            if (context.formQuestions) {
+                payload.formQuestions = context.formQuestions;
+            }
 
-        if (requestedModules) {
-            payload.modules = requestedModules;
+            var activeModules = requestedModules || ["tailoredCv", "coverLetter"];
+            var includeTailoredCv = activeModules.indexOf("tailoredCv") !== -1;
+            var includeCoverLetter = activeModules.indexOf("coverLetter") !== -1;
+
+            var rawInclude = this._pickField(data, ["include"]);
+            var parsedInclude = (rawInclude !== undefined && rawInclude !== null) ? this._parseJsonSafe(rawInclude, rawInclude) : null;
+            if (parsedInclude && typeof parsedInclude === "object" && !Array.isArray(parsedInclude)) {
+                payload.include = parsedInclude;
+                if (parsedInclude.tailoredCv !== undefined) {
+                    includeTailoredCv = parsedInclude.tailoredCv !== false;
+                }
+                if (parsedInclude.coverLetter !== undefined) {
+                    includeCoverLetter = parsedInclude.coverLetter !== false;
+                }
+            } else {
+                payload.include = {
+                    cvIngest: true,
+                    tailoredCv: includeTailoredCv,
+                    coverLetter: includeCoverLetter,
+                    jobEvaluation: false,
+                    formAnswers: Boolean(context.formQuestions),
+                    applyPrefill: false,
+                    cvStudioRewrite: false
+                };
+            }
+
+            if (includeTailoredCv) {
+                var cvModuleOpts = {
+                    generatePdf: generatePdf,
+                    language: language
+                };
+                if (format) cvModuleOpts.format = format;
+                if (template) cvModuleOpts.template = template;
+                if (tone) cvModuleOpts.tone = tone;
+                if (presetId) cvModuleOpts.presetId = presetId;
+                if (promptId) cvModuleOpts.promptId = promptId;
+                payload.tailoredCv = cvModuleOpts;
+            }
+
+            if (includeCoverLetter) {
+                var clModuleOpts = {
+                    generatePdf: generatePdf,
+                    language: language
+                };
+                if (format) clModuleOpts.format = format;
+                if (template) clModuleOpts.template = template;
+                if (tone) clModuleOpts.tone = tone;
+                if (presetId) clModuleOpts.presetId = presetId;
+                if (promptId) clModuleOpts.promptId = promptId;
+                payload.coverLetter = clModuleOpts;
+            }
+        } else {
+            payload.generatePdf = generatePdf;
+
+            if (format) {
+                payload.format = format;
+            }
+
+            if (template) {
+                if (moduleName === "cover_letter") {
+                    payload.coverTemplate = template;
+                } else {
+                    payload.template = template;
+                }
+            }
+
+            if (moduleName === "tailored_cv" && maxPages !== null) {
+                payload.maxPages = maxPages;
+            }
+
+            if (moduleName === "cover_letter") {
+                if (companyName) payload.company = companyName;
+                var roleName = jobApplication.job_title || jobApplication.position || "";
+                if (roleName) payload.role = String(roleName).trim();
+            }
         }
 
         try {
