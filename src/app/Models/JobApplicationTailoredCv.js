@@ -7,6 +7,10 @@ class JobApplicationTailoredCv extends Model {
         this.fillable = [
             'job_application_id',
             'request_id',
+            'module',
+            'is_async',
+            'generate_pdf',
+            'username',
             'status',
             'reference_format',
             'model',
@@ -21,6 +25,7 @@ class JobApplicationTailoredCv extends Model {
             'linkedin_recruiter_note',
             'hiring_manager_cold_email_subject',
             'outreach',
+            'cv_payload',
             'tailored_cv_markdown',
             'cv_pdf_file_name',
             'cv_pdf_file_id',

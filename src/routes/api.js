@@ -22,7 +22,7 @@ function registerRoutes() {
     });
 
     Route.post("queue/work", "QueueController@work");
-    Route.post('webhook/tailored-cv', 'JobApplicationTailoredCvController@webhook');
+    Route.post("webhook/career-ops", "JobApplicationTailoredCvController@webhook");
 
     Route.middleware("auth", function () {
         Route.post("logout", "AuthController@logout");
@@ -72,8 +72,8 @@ function registerRoutes() {
         Route.match(["POST", "PUT", "PATCH"], "job_application_activity/{id}/restore", "JobApplicationActivityController@restore");
         Route.match(["POST", "DELETE"], "job_application_activity/{id}/force-delete", "JobApplicationActivityController@forceDelete");
 
-        Route.apiResource("job_application_activity_location", "JobApplicationActivityLocationController");
         Route.get("job_application_activity_location/detail", "JobApplicationActivityLocationController@detail");
+        Route.apiResource("job_application_activity_location", "JobApplicationActivityLocationController");
 
         Route.get("analytics", "AnalyticsController@index");
 
@@ -99,9 +99,14 @@ function registerRoutes() {
         Route.get("queue/logs", "QueueController@logs");
         Route.post("/queue/prune", "QueueController@prune");
 
-        Route.get('job_application_tailored_cvs', 'JobApplicationTailoredCvController@index');
-        Route.get('job_application_tailored_cvs/{id}', 'JobApplicationTailoredCvController@show');
-        Route.post('job_application_tailored_cvs', 'JobApplicationTailoredCvController@store');
-        Route.match(["POST", "DELETE"], 'job_application_tailored_cvs/{id}', 'JobApplicationTailoredCvController@destroy');
+        Route.post("job-application/{id}/application-kit", "JobApplicationTailoredCvController@applicationKit");
+        Route.post("job-application/{id}/tailored-cv", "JobApplicationTailoredCvController@tailoredCv");
+        Route.post("job-application/{id}/cover-letter", "JobApplicationTailoredCvController@coverLetter");
+
+        Route.get("job-application/tailored-cv", "JobApplicationTailoredCvController@index");
+        Route.get("job-application/tailored-cv/{id}", "JobApplicationTailoredCvController@show");
+        Route.match(["POST", "DELETE"], "job-application/tailored-cv/{id}", "JobApplicationTailoredCvController@destroy");
+        Route.match(["POST", "PUT", "PATCH"], "job-application/tailored-cv/{id}/restore", "JobApplicationTailoredCvController@restore");
+        Route.match(["POST", "DELETE"], "job-application/tailored-cv/{id}/force-delete", "JobApplicationTailoredCvController@forceDelete");
     });
 }
