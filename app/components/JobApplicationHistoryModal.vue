@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 
 const props = defineProps<{
     open: boolean
@@ -102,16 +102,39 @@ const fetchDetail = async () => {
     }
 }
 
+
+const lockBodyScroll = () => {
+    if (typeof document === 'undefined') return
+    document.body.classList.add('modal-open')
+    document.body.style.overflow = 'hidden'
+}
+
+const unlockBodyScroll = () => {
+    if (typeof document === 'undefined') return
+    document.body.classList.remove('modal-open')
+    document.body.style.overflow = ''
+}
+
 watch(
     () => [props.open, props.jobApplicationId],
     ([isOpen]) => {
-        if (isOpen && props.jobApplicationId) {
-            activeTab.value = 'overview'
-            copiedKey.value = ''
-            fetchDetail()
+        if (isOpen) {
+            lockBodyScroll()
+            if (props.jobApplicationId) {
+                activeTab.value = 'overview'
+                copiedKey.value = ''
+                fetchDetail()
+            }
+        } else {
+            unlockBodyScroll()
         }
-    }
+    },
+    { immediate: true }
 )
+
+onBeforeUnmount(() => {
+    unlockBodyScroll()
+})
 </script>
 
 <template>

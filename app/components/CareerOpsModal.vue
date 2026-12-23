@@ -345,19 +345,35 @@ const handleForceDelete = async (id: number) => {
     reloadHistoryTable()
 }
 
+
+const lockBodyScroll = () => {
+    if (typeof document === 'undefined') return
+    document.body.classList.add('modal-open')
+    document.body.style.overflow = 'hidden'
+}
+
+const unlockBodyScroll = () => {
+    if (typeof document === 'undefined') return
+    document.body.classList.remove('modal-open')
+    document.body.style.overflow = ''
+}
+
 watch(
     () => props.open,
     async (isOpen) => {
         if (isOpen) {
+            lockBodyScroll()
             submitNotice.value = null
             selectedRecord.value = null
             activeTab.value = 'generate'
             form.value.model = ''
             form.value.template = ''
         } else {
+            unlockBodyScroll()
             destroyHistoryTable()
         }
-    }
+    },
+    { immediate: true }
 )
 
 watch(activeTab, async (tab) => {
@@ -373,6 +389,7 @@ watch(historyModuleFilter, () => {
 })
 
 onBeforeUnmount(() => {
+    unlockBodyScroll()
     destroyHistoryTable()
 })
 </script>
