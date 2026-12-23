@@ -136,14 +136,16 @@ const fetchDetail = async () => {
 
 const lockBodyScroll = () => {
     if (typeof document === 'undefined') return
+    document.documentElement.classList.add('modal-open')
     document.body.classList.add('modal-open')
-    document.body.style.overflow = 'hidden'
 }
 
 const unlockBodyScroll = () => {
     if (typeof document === 'undefined') return
-    document.body.classList.remove('modal-open')
-    document.body.style.overflow = ''
+    if (document.querySelectorAll('.modal.show.d-block').length === 0) {
+        document.documentElement.classList.remove('modal-open')
+        document.body.classList.remove('modal-open')
+    }
 }
 
 watch(
@@ -595,7 +597,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .jad-backdrop {
     background: rgba(24, 24, 27, 0.5);
-    z-index: 1080;
+    z-index: 1055;
 }
 
 .jad-modal {

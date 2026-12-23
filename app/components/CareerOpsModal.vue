@@ -34,6 +34,8 @@ const historyTableRef = ref<HTMLTableElement | null>(null)
 let historyDtInstance: any = null
 const historyModuleFilter = ref<CareerOpsModule | ''>('')
 const selectedRecord = ref<CareerOpsRecord | null>(null)
+const detailModalOpen = ref(false)
+const detailRecordId = ref<number | null>(null)
 
 const form = ref({
     language: CAREER_OPS_DEFAULTS.language,
@@ -314,16 +316,10 @@ const handleGenerate = async () => {
     }
 }
 
-const openDetail = async (item: CareerOpsRecord) => {
+const openDetail = (item: CareerOpsRecord) => {
     selectedRecord.value = item
-    try {
-        const res = await careerOps.getRecord(item.id)
-        if (res?.data && typeof res.data === 'object') {
-            selectedRecord.value = res.data
-        }
-    } catch {
-        selectedRecord.value = item
-    }
+    detailRecordId.value = Number(item.id)
+    detailModalOpen.value = true
 }
 
 const handleDelete = async (id: number) => {
@@ -366,14 +362,16 @@ const handleForceDelete = async (id: number) => {
 
 const lockBodyScroll = () => {
     if (typeof document === 'undefined') return
+    document.documentElement.classList.add('modal-open')
     document.body.classList.add('modal-open')
-    document.body.style.overflow = 'hidden'
 }
 
 const unlockBodyScroll = () => {
     if (typeof document === 'undefined') return
-    document.body.classList.remove('modal-open')
-    document.body.style.overflow = ''
+    if (document.querySelectorAll('.modal.show.d-block').length === 0) {
+        document.documentElement.classList.remove('modal-open')
+        document.body.classList.remove('modal-open')
+    }
 }
 
 watch(
@@ -387,8 +385,10 @@ watch(
             form.value.model = ''
             form.value.template = ''
         } else {
-            unlockBodyScroll()
+            detailModalOpen.value = false
             destroyHistoryTable()
+            await nextTick()
+            unlockBodyScroll()
         }
     },
     { immediate: true }
@@ -415,7 +415,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div v-if="open" class="modal fade show d-block" tabindex="-1" role="dialog" style="background: rgba(0, 0, 0, 0.5); z-index: 1080;">
+    <div>
+        <div v-if="open" class="modal fade show d-block" tabindex="-1" role="dialog" style="background: rgba(0, 0, 0, 0.5); z-index: 1055;">
         <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
             <div class="modal-content">
                 <div class="modal-header">
@@ -617,43 +618,17 @@ onBeforeUnmount(() => {
                             <tbody></tbody>
                         </table>
 
-                        <div v-if="selectedRecord" class="mt-3 p-3 border rounded bg-light">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <h6 class="mb-0">Detail Record #{{ selectedRecord.id }}</h6>
-                                <button type="button" class="btn btn-sm btn-link text-danger p-0" @click="selectedRecord = null">
-                                    Tutup
-                                </button>
-                            </div>
-
-                            <div v-if="selectedRecord.error_message" class="alert alert-danger py-2 mb-2">
-                                {{ selectedRecord.error_message }}
-                            </div>
-
-                            <div v-if="selectedRecord.fit_summary" class="mb-2">
-                                <div class="fw-semibold small text-muted">Fit Summary</div>
-                                <p class="mb-0 small">{{ selectedRecord.fit_summary }}</p>
-                            </div>
-
-                            <div v-if="formatGapsList(selectedRecord.gaps).length > 0" class="mb-2">
-                                <div class="fw-semibold small text-muted">Gaps</div>
-                                <ul class="mb-0 ps-3 small">
-                                    <li v-for="(gap, idx) in formatGapsList(selectedRecord.gaps)" :key="idx">{{ gap }}</li>
-                                </ul>
-                            </div>
-
-                            <div v-if="selectedRecord.tailored_cv_markdown" class="mb-2">
-                                <div class="fw-semibold small text-muted">Tailored CV (Markdown)</div>
-                                <pre class="p-2 border rounded bg-white small mb-0" style="max-height: 200px; overflow: auto; white-space: pre-wrap;">{{ selectedRecord.tailored_cv_markdown }}</pre>
-                            </div>
-
-                            <div v-if="selectedRecord.cover_letter">
-                                <div class="fw-semibold small text-muted">Cover Letter</div>
-                                <pre class="p-2 border rounded bg-white small mb-0" style="max-height: 200px; overflow: auto; white-space: pre-wrap;">{{ selectedRecord.cover_letter }}</pre>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </div>
         </div>
+    </div>
+
+        <CareerOpsDetailModal
+        :open="detailModalOpen"
+        :record-id="detailRecordId"
+        :initial-record="selectedRecord"
+        @close="detailModalOpen = false"
+    />
     </div>
 </template>

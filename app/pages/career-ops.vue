@@ -23,6 +23,8 @@ const activeCompany = ref('')
 const activePosition = ref('')
 
 const selectedRecord = ref(null)
+const detailModalOpen = ref(false)
+const detailRecordId = ref(null)
 
 const formatGapsList = (gaps) => {
     if (Array.isArray(gaps)) {
@@ -253,20 +255,10 @@ const initTable = async () => {
     })
 }
 
-const openDetailModal = async (rowData) => {
+const openDetailModal = (rowData) => {
     selectedRecord.value = rowData
-    const modalEl = document.getElementById('careerOpsDetailModal')
-    if (modalEl && window.bootstrap) {
-        window.bootstrap.Modal.getOrCreateInstance(modalEl).show()
-    }
-    try {
-        const res = await careerOps.getRecord(rowData.id)
-        if (res?.data && typeof res.data === 'object') {
-            selectedRecord.value = res.data
-        }
-    } catch {
-        selectedRecord.value = rowData
-    }
+    detailRecordId.value = Number(rowData.id)
+    detailModalOpen.value = true
 }
 
 const handleDelete = async (id) => {
@@ -443,71 +435,12 @@ onBeforeUnmount(() => {
             </div>
         </div>
 
-        <Modal modalId="careerOpsDetailModal" modalTitle="Detail Career-Ops" :hideFooter="true">
-            <div v-if="selectedRecord" class="modal-body">
-                <div v-if="selectedRecord.error_message" class="alert alert-danger py-2">
-                    {{ selectedRecord.error_message }}
-                </div>
-
-                <div class="row mb-3">
-                    <div class="col-md-4">
-                        <div class="text-muted small">Job App ID</div>
-                        <div class="fw-semibold">#{{ selectedRecord.job_application_id }}</div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="text-muted small">Modul</div>
-                        <div class="fw-semibold">{{ formatModuleLabel(selectedRecord.module) }}</div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="text-muted small">Match Score</div>
-                        <div class="fw-semibold">{{ selectedRecord.match_score ?? '-' }}</div>
-                    </div>
-                </div>
-
-                <div v-if="selectedRecord.cv_pdf_url || selectedRecord.cover_letter_pdf_url" class="mb-3 d-flex gap-2">
-                    <a
-                        v-if="selectedRecord.cv_pdf_url"
-                        :href="selectedRecord.cv_pdf_url"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="btn btn-sm btn-primary"
-                    >
-                        <i class="mdi mdi-file-pdf-box me-1"></i>Buka CV PDF
-                    </a>
-                    <a
-                        v-if="selectedRecord.cover_letter_pdf_url"
-                        :href="selectedRecord.cover_letter_pdf_url"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="btn btn-sm btn-secondary"
-                    >
-                        <i class="mdi mdi-file-pdf-box me-1"></i>Buka Cover Letter PDF
-                    </a>
-                </div>
-
-                <div v-if="selectedRecord.fit_summary" class="mb-3">
-                    <label class="form-label fw-semibold">Fit Summary</label>
-                    <p class="mb-0 text-secondary">{{ selectedRecord.fit_summary }}</p>
-                </div>
-
-                <div v-if="formatGapsList(selectedRecord.gaps).length > 0" class="mb-3">
-                    <label class="form-label fw-semibold">Gaps</label>
-                    <ul class="mb-0 ps-3">
-                        <li v-for="(gap, idx) in formatGapsList(selectedRecord.gaps)" :key="idx">{{ gap }}</li>
-                    </ul>
-                </div>
-
-                <div v-if="selectedRecord.tailored_cv_markdown" class="mb-3">
-                    <label class="form-label fw-semibold">Tailored CV (Markdown)</label>
-                    <pre class="p-2 border rounded bg-light small" style="max-height: 240px; overflow: auto; white-space: pre-wrap;">{{ selectedRecord.tailored_cv_markdown }}</pre>
-                </div>
-
-                <div v-if="selectedRecord.cover_letter" class="mb-0">
-                    <label class="form-label fw-semibold">Cover Letter</label>
-                    <pre class="p-2 border rounded bg-light small" style="max-height: 240px; overflow: auto; white-space: pre-wrap;">{{ selectedRecord.cover_letter }}</pre>
-                </div>
-            </div>
-        </Modal>
+        <CareerOpsDetailModal
+            :open="detailModalOpen"
+            :record-id="detailRecordId"
+            :initial-record="selectedRecord"
+            @close="detailModalOpen = false"
+        />
 
         <CareerOpsModal
             :open="modalOpen"
