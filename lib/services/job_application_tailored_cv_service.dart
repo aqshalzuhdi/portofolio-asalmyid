@@ -123,7 +123,18 @@ class JobApplicationTailoredCvService {
     String template = '',
     String tone = '',
     Map<String, bool>? include,
+    Map<String, dynamic>? tailoredCv,
+    Map<String, dynamic>? coverLetter,
   }) async {
+    final Map<String, bool> safeInclude = {
+      'cvIngest': include?['cvIngest'] ?? true,
+      'tailoredCv': include?['tailoredCv'] ?? true,
+      'coverLetter': include?['coverLetter'] ?? true,
+      'jobEvaluation': include?['jobEvaluation'] ?? false,
+      'formAnswers': include?['formAnswers'] ?? false,
+      'applyPrefill': false,
+      'cvStudioRewrite': false,
+    };
     final Map<String, dynamic> body = {
       'session': await Session.getSession(),
       'language': language.trim().isNotEmpty ? language.trim() : 'en',
@@ -131,20 +142,16 @@ class JobApplicationTailoredCvService {
       'format': format == 'letter' ? 'letter' : 'a4',
       'model': model.trim(),
       'template': template.trim(),
-      'include':
-          include ??
-          {
-            'cvIngest': true,
-            'tailoredCv': true,
-            'coverLetter': true,
-            'jobEvaluation': false,
-            'formAnswers': false,
-            'applyPrefill': false,
-            'cvStudioRewrite': false,
-          },
+      'include': safeInclude,
     };
     if (tone.trim().isNotEmpty) {
       body['tone'] = tone.trim();
+    }
+    if (tailoredCv != null && tailoredCv.isNotEmpty) {
+      body['tailoredCv'] = tailoredCv;
+    }
+    if (coverLetter != null && coverLetter.isNotEmpty) {
+      body['coverLetter'] = coverLetter;
     }
 
     final result = await ApiService().exec(

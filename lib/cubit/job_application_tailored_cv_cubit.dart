@@ -116,6 +116,8 @@ class JobApplicationTailoredCvCubit
     String template = '',
     String tone = '',
     Map<String, bool>? include,
+    Map<String, dynamic>? tailoredCv,
+    Map<String, dynamic>? coverLetter,
   }) async {
     final result = await JobApplicationTailoredCvService()
         .generateApplicationKit(
@@ -127,6 +129,8 @@ class JobApplicationTailoredCvCubit
           template: template,
           tone: tone,
           include: include,
+          tailoredCv: tailoredCv,
+          coverLetter: coverLetter,
         );
 
     if (result.status == true && !isClosed) {

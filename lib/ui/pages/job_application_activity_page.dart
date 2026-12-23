@@ -6397,15 +6397,32 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
   bool _isAsync = true;
   bool _isSubmitting = false;
 
+  final TextEditingController _cvTemplateController = TextEditingController();
+  final TextEditingController _cvToneController = TextEditingController();
+  final TextEditingController _clTemplateController = TextEditingController();
+  final TextEditingController _clToneController = TextEditingController();
+  String _cvFormat = '';
+  String _clFormat = '';
+
   final Map<String, bool> _include = {
     'cvIngest': true,
     'tailoredCv': true,
     'coverLetter': true,
     'jobEvaluation': false,
     'formAnswers': false,
-    'applyPrefill': false,
-    'cvStudioRewrite': false,
   };
+
+  Map<String, dynamic>? _buildOverride(
+    String template,
+    String tone,
+    String format,
+  ) {
+    final Map<String, dynamic> map = {};
+    if (template.trim().isNotEmpty) map['template'] = template.trim();
+    if (tone.trim().isNotEmpty) map['tone'] = tone.trim();
+    if (format == 'a4' || format == 'letter') map['format'] = format;
+    return map.isNotEmpty ? map : null;
+  }
 
   @override
   void dispose() {
@@ -6413,6 +6430,10 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
     _templateController.dispose();
     _toneController.dispose();
     _maxPagesController.dispose();
+    _cvTemplateController.dispose();
+    _cvToneController.dispose();
+    _clTemplateController.dispose();
+    _clToneController.dispose();
     super.dispose();
   }
 
@@ -6431,6 +6452,9 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
 
     ApiReturnValueModel<JobApplicationTailoredCvModel> res;
     if (_mode == 'application_kit') {
+      final safeInclude = Map<String, bool>.from(_include)
+        ..['applyPrefill'] = false
+        ..['cvStudioRewrite'] = false;
       res = await cubit.generateApplicationKit(
         jobApplicationId: appId,
         language: _language,
@@ -6439,7 +6463,17 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
         model: model,
         template: template,
         tone: tone,
-        include: Map<String, bool>.from(_include),
+        include: safeInclude,
+        tailoredCv: _buildOverride(
+          _cvTemplateController.text,
+          _cvToneController.text,
+          _cvFormat,
+        ),
+        coverLetter: _buildOverride(
+          _clTemplateController.text,
+          _clToneController.text,
+          _clFormat,
+        ),
       );
     } else if (_mode == 'tailored_cv') {
       res = await cubit.generateTailoredCv(
@@ -6748,6 +6782,98 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
                     );
                   }).toList(),
                 ),
+                if (_include['tailoredCv'] == true) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'Override Tailored CV (Optional)',
+                    style: textStyle.copyWith(
+                      fontSize: 11.5,
+                      fontWeight: semiBold,
+                      color: kBlackColor,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _cvTemplateController,
+                    style: textStyle.copyWith(fontSize: 12),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      hintText: 'Template CV (optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _cvToneController,
+                    style: textStyle.copyWith(fontSize: 12),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      hintText: 'Tone CV (optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    initialValue: _cvFormat,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      labelText: 'Format CV (optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: '', child: Text('Default')),
+                      DropdownMenuItem(value: 'a4', child: Text('A4')),
+                      DropdownMenuItem(value: 'letter', child: Text('Letter')),
+                    ],
+                    onChanged: (val) => setState(() => _cvFormat = val ?? ''),
+                  ),
+                ],
+                if (_include['coverLetter'] == true) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'Override Cover Letter (Optional)',
+                    style: textStyle.copyWith(
+                      fontSize: 11.5,
+                      fontWeight: semiBold,
+                      color: kBlackColor,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _clTemplateController,
+                    style: textStyle.copyWith(fontSize: 12),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      hintText: 'Template Cover Letter (optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _clToneController,
+                    style: textStyle.copyWith(fontSize: 12),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      hintText: 'Tone Cover Letter (optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    initialValue: _clFormat,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      labelText: 'Format Cover Letter (optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: '', child: Text('Default')),
+                      DropdownMenuItem(value: 'a4', child: Text('A4')),
+                      DropdownMenuItem(value: 'letter', child: Text('Letter')),
+                    ],
+                    onChanged: (val) => setState(() => _clFormat = val ?? ''),
+                  ),
+                ],
               ],
               if (_mode == 'tailored_cv') ...[
                 const SizedBox(height: 12),
