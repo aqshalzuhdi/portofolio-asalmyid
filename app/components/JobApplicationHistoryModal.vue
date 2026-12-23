@@ -18,10 +18,41 @@ const { jobApplicationStatusToHtml } = useJobApplicationStatus()
 const isLoading = ref(false)
 const errorMessage = ref('')
 const detail = ref<Record<string, any> | null>(null)
-const activeTab = ref<'overview' | 'pipeline' | 'company' | 'sections'>('overview')
+const activeTab = ref<'overview' | 'documents' | 'pipeline' | 'company' | 'sections'>('overview')
 const copiedKey = ref('')
 
 const company = computed<Record<string, any>>(() => detail.value?.company || {})
+
+const documentItems = computed(() => {
+    const d = detail.value || {}
+    return [
+        {
+            key: 'cv_origin',
+            label: 'CV Origin',
+            source: 'Generate Origin',
+            filename: d.cv_origin_filename ? String(d.cv_origin_filename).trim() : '',
+            url: d.cv_url ? String(d.cv_url).trim() : ''
+        },
+        {
+            key: 'cv_ai',
+            label: 'Tailored CV',
+            source: 'Career-Ops AI',
+            filename: d.cv_ai_filename ? String(d.cv_ai_filename).trim() : '',
+            url: d.cv_ai_url ? String(d.cv_ai_url).trim() : ''
+        },
+        {
+            key: 'cover_letter_ai',
+            label: 'Cover Letter',
+            source: 'Career-Ops AI',
+            filename: d.cover_letter_ai_filename ? String(d.cover_letter_ai_filename).trim() : '',
+            url: d.cover_letter_ai_url ? String(d.cover_letter_ai_url).trim() : ''
+        }
+    ]
+})
+
+const availableDocumentsCount = computed(() => {
+    return documentItems.value.filter((item) => Boolean(item.url || item.filename)).length
+})
 
 const jobIdentityLabel = computed<string>(() => {
     const val = detail.value?.job_identity
@@ -207,6 +238,15 @@ onBeforeUnmount(() => {
                     <button
                         type="button"
                         class="jad-nav-btn"
+                        :class="{ 'jad-nav-active': activeTab === 'documents' }"
+                        @click="activeTab = 'documents'"
+                    >
+                        <i class="uil-file-download-alt me-1"></i>CV &amp; File
+                        <span class="jad-count">{{ availableDocumentsCount }}</span>
+                    </button>
+                    <button
+                        type="button"
+                        class="jad-nav-btn"
                         :class="{ 'jad-nav-active': activeTab === 'pipeline' }"
                         @click="activeTab = 'pipeline'"
                     >
@@ -322,6 +362,95 @@ onBeforeUnmount(() => {
                                             <div class="jad-field-label">Notes</div>
                                             <div class="jad-note-box">{{ detail.notes || 'Tidak ada catatan tambahan.' }}</div>
                                         </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="jad-card">
+                                <div class="jad-card-head">
+                                    <h6 class="jad-card-title">CV &amp; File</h6>
+                                    <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none" @click="activeTab = 'documents'">
+                                        Kelola tampilan
+                                    </button>
+                                </div>
+                                <div class="jad-card-body">
+                                    <div class="jad-doc-mini-grid">
+                                        <div
+                                            v-for="doc in documentItems"
+                                            :key="doc.key"
+                                            class="jad-doc-mini"
+                                        >
+                                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                                <span class="jad-doc-name">{{ doc.label }}</span>
+                                                <span
+                                                    class="jad-doc-badge"
+                                                    :class="doc.url || doc.filename ? 'jad-doc-ready' : 'jad-doc-empty'"
+                                                >
+                                                    {{ doc.url || doc.filename ? 'Tersedia' : 'Kosong' }}
+                                                </span>
+                                            </div>
+                                            <div class="jad-doc-meta">{{ doc.source }}</div>
+                                            <a
+                                                v-if="doc.url"
+                                                :href="doc.url"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="jad-doc-link"
+                                            >
+                                                <i class="mdi mdi-file-pdf-box"></i>Buka File
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div v-else-if="activeTab === 'documents'" class="d-flex flex-column gap-3">
+                            <div
+                                v-for="doc in documentItems"
+                                :key="doc.key"
+                                class="jad-card"
+                            >
+                                <div class="jad-card-head">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <h6 class="jad-card-title">{{ doc.label }}</h6>
+                                        <span class="badge bg-light text-dark border">{{ doc.source }}</span>
+                                    </div>
+                                    <span
+                                        class="jad-doc-badge"
+                                        :class="doc.url || doc.filename ? 'jad-doc-ready' : 'jad-doc-empty'"
+                                    >
+                                        {{ doc.url || doc.filename ? 'Tersedia' : 'Belum tersedia' }}
+                                    </span>
+                                </div>
+                                <div class="jad-card-body">
+                                    <div v-if="doc.url || doc.filename" class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                                        <div>
+                                            <div class="jad-field-label">Nama File</div>
+                                            <div class="jad-field-val jad-mono">{{ doc.filename || 'File tersimpan' }}</div>
+                                        </div>
+                                        <div class="d-flex gap-2">
+                                            <button
+                                                v-if="doc.url"
+                                                type="button"
+                                                class="btn btn-sm btn-light border"
+                                                @click="copyText(doc.url, doc.key)"
+                                            >
+                                                <i :class="copiedKey === doc.key ? 'mdi mdi-check me-1' : 'mdi mdi-content-copy me-1'"></i>
+                                                {{ copiedKey === doc.key ? 'Tersalin' : 'Salin Link' }}
+                                            </button>
+                                            <a
+                                                v-if="doc.url"
+                                                :href="doc.url"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="btn btn-sm btn-primary"
+                                            >
+                                                <i class="mdi mdi-file-pdf-box me-1"></i>Buka File
+                                            </a>
+                                        </div>
+                                    </div>
+                                    <div v-else class="jad-empty py-2">
+                                        File belum digenerate.
                                     </div>
                                 </div>
                             </div>
@@ -788,6 +917,68 @@ onBeforeUnmount(() => {
     padding: 12px 20px;
 }
 
+.jad-doc-mini-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.jad-doc-mini {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    border: 1px solid #E4E4E7;
+    border-radius: 6px;
+    background: #FAFAFA;
+}
+
+.jad-doc-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #18181B;
+}
+
+.jad-doc-meta {
+    font-size: 11px;
+    color: #71717A;
+}
+
+.jad-doc-badge {
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px solid #E4E4E7;
+}
+
+.jad-doc-ready {
+    background: #F0FDFA;
+    border-color: #99F6E4;
+    color: #0F766E;
+}
+
+.jad-doc-empty {
+    background: #F4F4F5;
+    color: #71717A;
+}
+
+.jad-doc-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #0F766E;
+    text-decoration: none;
+    margin-top: 2px;
+}
+
+.jad-doc-link:hover {
+    color: #115E59;
+    text-decoration: underline;
+}
+
 .jad-mono {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-variant-numeric: tabular-nums;
@@ -796,6 +987,10 @@ onBeforeUnmount(() => {
 @media (max-width: 768px) {
     .jad-kpi-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .jad-doc-mini-grid {
+        grid-template-columns: 1fr;
     }
 }
 </style>
