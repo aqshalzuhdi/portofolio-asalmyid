@@ -18,8 +18,16 @@ const { jobApplicationStatusToHtml } = useJobApplicationStatus()
 const isLoading = ref(false)
 const errorMessage = ref('')
 const detail = ref<Record<string, any> | null>(null)
+const activeTab = ref<'overview' | 'pipeline' | 'company' | 'sections'>('overview')
+const copiedKey = ref('')
 
 const company = computed<Record<string, any>>(() => detail.value?.company || {})
+
+const jobIdentityLabel = computed<string>(() => {
+    const val = detail.value?.job_identity
+    if (val === undefined || val === null || String(val).trim() === '') return ''
+    return String(val).trim()
+})
 
 const activities = computed<any[]>(() => {
     const raw = detail.value?.job_application_activities || detail.value?.activities || []
@@ -29,6 +37,10 @@ const activities = computed<any[]>(() => {
         const db = new Date(b?.activity_date || b?.created_at || 0).getTime()
         return db - da
     })
+})
+
+const latestActivity = computed<Record<string, any> | null>(() => {
+    return activities.value.length > 0 ? activities.value[0] : null
 })
 
 const sections = computed<any[]>(() => {
@@ -59,6 +71,19 @@ const statusBadgeHtml = (status: any): string => {
     return jobApplicationStatusToHtml(Number(status))
 }
 
+const copyText = async (value: string, key: string) => {
+    if (!value || typeof navigator === 'undefined' || !navigator.clipboard) return
+    try {
+        await navigator.clipboard.writeText(value)
+        copiedKey.value = key
+        setTimeout(() => {
+            if (copiedKey.value === key) copiedKey.value = ''
+        }, 1500)
+    } catch {
+        copiedKey.value = ''
+    }
+}
+
 const fetchDetail = async () => {
     if (!props.jobApplicationId) return
     isLoading.value = true
@@ -81,6 +106,8 @@ watch(
     () => [props.open, props.jobApplicationId],
     ([isOpen]) => {
         if (isOpen && props.jobApplicationId) {
+            activeTab.value = 'overview'
+            copiedKey.value = ''
             fetchDetail()
         }
     }
@@ -90,22 +117,52 @@ watch(
 <template>
     <div
         v-if="open"
-        class="modal fade show d-block"
+        class="modal fade show d-block jad-backdrop"
         tabindex="-1"
         role="dialog"
-        style="background: rgba(0, 0, 0, 0.5); z-index: 1080;"
+        @click.self="emit('close')"
     >
         <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <div>
-                        <h5 class="modal-title mb-0">Job Application Detail</h5>
-                        <small v-if="jobApplicationId" class="text-muted">ID #{{ jobApplicationId }}</small>
+            <div class="modal-content jad-modal">
+                <div class="modal-header jad-header">
+                    <div class="d-flex align-items-center gap-3">
+                        <img
+                            v-if="company.logo"
+                            :src="company.logo"
+                            alt="Company Logo"
+                            class="jad-logo"
+                        />
+                        <div v-else class="jad-logo jad-logo-fallback">
+                            <i class="uil-building"></i>
+                        </div>
+                        <div>
+                            <div class="d-flex align-items-center flex-wrap gap-2">
+                                <h5 class="modal-title mb-0 jad-title">
+                                    {{ detail?.position || 'Job Application Detail' }}
+                                </h5>
+                                <button
+                                    v-if="jobIdentityLabel"
+                                    type="button"
+                                    class="jad-id-pill"
+                                    title="Salin Job Identity"
+                                    @click="copyText(jobIdentityLabel, 'identity')"
+                                >
+                                    <span>{{ jobIdentityLabel }}</span>
+                                    <i :class="copiedKey === 'identity' ? 'mdi mdi-check' : 'mdi mdi-content-copy'"></i>
+                                </button>
+                            </div>
+                            <div class="jad-subtitle">
+                                <span>{{ company.name || '-' }}</span>
+                                <span v-if="company.industry" class="jad-dot">/</span>
+                                <span v-if="company.industry">{{ company.industry }}</span>
+                            </div>
+                        </div>
                     </div>
+
                     <div class="d-flex align-items-center gap-2">
                         <button
                             type="button"
-                            class="btn btn-sm btn-light"
+                            class="btn btn-sm btn-light border"
                             :disabled="isLoading"
                             @click="fetchDetail"
                         >
@@ -115,10 +172,47 @@ watch(
                     </div>
                 </div>
 
-                <div class="modal-body bg-light">
+                <div v-if="!isLoading && detail" class="jad-nav-bar">
+                    <button
+                        type="button"
+                        class="jad-nav-btn"
+                        :class="{ 'jad-nav-active': activeTab === 'overview' }"
+                        @click="activeTab = 'overview'"
+                    >
+                        <i class="uil-apps me-1"></i>Overview
+                    </button>
+                    <button
+                        type="button"
+                        class="jad-nav-btn"
+                        :class="{ 'jad-nav-active': activeTab === 'pipeline' }"
+                        @click="activeTab = 'pipeline'"
+                    >
+                        <i class="uil-history me-1"></i>Pipeline
+                        <span class="jad-count">{{ activities.length }}</span>
+                    </button>
+                    <button
+                        type="button"
+                        class="jad-nav-btn"
+                        :class="{ 'jad-nav-active': activeTab === 'company' }"
+                        @click="activeTab = 'company'"
+                    >
+                        <i class="uil-building me-1"></i>Company
+                    </button>
+                    <button
+                        type="button"
+                        class="jad-nav-btn"
+                        :class="{ 'jad-nav-active': activeTab === 'sections' }"
+                        @click="activeTab = 'sections'"
+                    >
+                        <i class="uil-file-alt me-1"></i>Job Description
+                        <span class="jad-count">{{ sections.length }}</span>
+                    </button>
+                </div>
+
+                <div class="modal-body jad-body">
                     <div v-if="isLoading" class="text-center py-5">
                         <div class="spinner-border text-primary" role="status"></div>
-                        <p class="text-muted mt-2 mb-0">Memuat detail lamaran kerja...</p>
+                        <p class="text-muted mt-2 mb-0 small">Memuat detail lamaran kerja...</p>
                     </div>
 
                     <div v-else-if="errorMessage" class="alert alert-danger mb-0">
@@ -126,82 +220,117 @@ watch(
                     </div>
 
                     <div v-else-if="detail" class="d-flex flex-column gap-3">
-                        <div class="card mb-0">
-                            <div class="card-body">
-                                <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
-                                    <div class="d-flex align-items-center gap-3">
-                                        <img
-                                            v-if="company.logo"
-                                            :src="company.logo"
-                                            alt="Company Logo"
-                                            class="rounded-circle border"
-                                            width="48"
-                                            height="48"
-                                            style="object-fit: cover;"
-                                        />
-                                        <div
-                                            v-else
-                                            class="rounded-circle border bg-light d-flex align-items-center justify-content-center"
-                                            style="width: 48px; height: 48px;"
-                                        >
-                                            <i class="uil-building font-20 text-muted"></i>
+                        <div v-if="activeTab === 'overview'" class="d-flex flex-column gap-3">
+                            <div class="jad-kpi-grid">
+                                <div class="jad-kpi-card">
+                                    <div class="jad-kpi-label">Latest Status</div>
+                                    <div class="jad-kpi-value" v-html="statusBadgeHtml(latestActivity?.status ?? detail.status)"></div>
+                                </div>
+                                <div class="jad-kpi-card">
+                                    <div class="jad-kpi-label">Total Aktivitas</div>
+                                    <div class="jad-kpi-value jad-mono">{{ activities.length }}</div>
+                                </div>
+                                <div class="jad-kpi-card">
+                                    <div class="jad-kpi-label">Salary</div>
+                                    <div class="jad-kpi-value jad-mono">{{ formatSalary(detail.salary) || '-' }}</div>
+                                </div>
+                                <div class="jad-kpi-card">
+                                    <div class="jad-kpi-label">Applied At</div>
+                                    <div class="jad-kpi-value jad-kpi-sm">{{ formatDate(detail.applied_at) }}</div>
+                                </div>
+                            </div>
+
+                            <div class="d-flex flex-wrap gap-2">
+                                <span v-if="detail.location" class="jad-meta-chip">
+                                    <i class="uil-location-point"></i>{{ detail.location }}
+                                </span>
+                                <span v-if="detail.job_type" class="jad-meta-chip">
+                                    <i class="uil-briefcase-alt"></i>{{ detail.job_type }}
+                                </span>
+                                <span v-if="detail.source" class="jad-meta-chip">
+                                    <i class="uil-compass"></i>{{ detail.source }}
+                                </span>
+                                <span v-if="detail.apply_in" class="jad-meta-chip">
+                                    <i class="uil-external-link-alt"></i>{{ detail.apply_in }}
+                                </span>
+                            </div>
+
+                            <div class="jad-card">
+                                <div class="jad-card-head">
+                                    <h6 class="jad-card-title">Ringkasan Aktivitas Terbaru</h6>
+                                    <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none" @click="activeTab = 'pipeline'">
+                                        Lihat semua
+                                    </button>
+                                </div>
+                                <div v-if="latestActivity" class="jad-card-body">
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span v-html="statusBadgeHtml(latestActivity.status)"></span>
+                                            <span class="fw-semibold">{{ latestActivity.activity_type || 'ACTIVITY' }}</span>
                                         </div>
-                                        <div>
-                                            <div class="text-muted small">{{ company.name || '-' }}</div>
-                                            <h5 class="mb-0 fw-bold">{{ detail.position || '-' }}</h5>
-                                            <div class="text-muted small">{{ company.industry || '-' }}</div>
+                                        <small class="text-muted jad-mono">{{ formatDate(latestActivity.activity_date || latestActivity.created_at) }}</small>
+                                    </div>
+                                    <p class="mb-0 text-secondary small">
+                                        {{ latestActivity.notes || 'Tidak ada catatan pada aktivitas terbaru.' }}
+                                    </p>
+                                </div>
+                                <div v-else class="jad-empty">Belum ada aktivitas pada lamaran ini.</div>
+                            </div>
+
+                            <div class="jad-card">
+                                <div class="jad-card-head">
+                                    <h6 class="jad-card-title">Application Detail</h6>
+                                </div>
+                                <div class="jad-card-body">
+                                    <div class="row g-3">
+                                        <div class="col-md-4">
+                                            <div class="jad-field-label">Job Identity</div>
+                                            <div class="jad-field-val jad-mono">{{ jobIdentityLabel || '-' }}</div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="jad-field-label">Source</div>
+                                            <div class="jad-field-val">{{ detail.source || '-' }}</div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="jad-field-label">Apply In</div>
+                                            <div class="jad-field-val">{{ detail.apply_in || '-' }}</div>
+                                        </div>
+                                        <div class="col-12">
+                                            <div class="jad-field-label">Notes</div>
+                                            <div class="jad-note-box">{{ detail.notes || 'Tidak ada catatan tambahan.' }}</div>
                                         </div>
                                     </div>
-                                    <span v-if="detail.job_identity" class="badge bg-dark rounded-pill px-3 py-2">
-                                        #{{ detail.job_identity }}
-                                    </span>
-                                </div>
-
-                                <div class="d-flex flex-wrap gap-2 mt-3">
-                                    <span v-if="detail.location" class="badge bg-light text-dark border px-2 py-1">
-                                        <i class="uil-location-point me-1"></i>{{ detail.location }}
-                                    </span>
-                                    <span v-if="detail.job_type" class="badge bg-light text-dark border px-2 py-1">
-                                        <i class="uil-briefcase-alt me-1"></i>{{ detail.job_type }}
-                                    </span>
-                                    <span v-if="formatSalary(detail.salary)" class="badge bg-light text-dark border px-2 py-1">
-                                        <i class="uil-money-bill me-1"></i>{{ formatSalary(detail.salary) }}
-                                    </span>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="card mb-0">
-                            <div class="card-header bg-white d-flex align-items-center gap-2">
-                                <span class="bg-primary rounded" style="width: 4px; height: 16px;"></span>
-                                <h6 class="mb-0 fw-bold">Recruitment Pipeline</h6>
-                                <span class="badge bg-secondary ms-auto">{{ activities.length }}</span>
+                        <div v-else-if="activeTab === 'pipeline'" class="jad-card">
+                            <div class="jad-card-head">
+                                <h6 class="jad-card-title">Recruitment Pipeline</h6>
+                                <span class="badge bg-light text-dark border jad-mono">{{ activities.length }}</span>
                             </div>
-                            <div class="card-body">
-                                <div v-if="activities.length === 0" class="text-muted small text-center py-3">
+                            <div class="jad-card-body">
+                                <div v-if="activities.length === 0" class="jad-empty">
                                     Belum ada riwayat aktivitas pada lamaran ini.
                                 </div>
-                                <div v-else class="d-flex flex-column gap-3">
+                                <div v-else class="jad-timeline">
                                     <div
                                         v-for="(act, idx) in activities"
                                         :key="act.id || idx"
-                                        class="d-flex gap-3 pb-3"
-                                        :class="{ 'border-bottom': idx < activities.length - 1 }"
+                                        class="jad-tl-item"
                                     >
-                                        <div class="d-flex flex-column align-items-center pt-1">
-                                            <span
-                                                class="rounded-circle"
-                                                :class="idx === 0 ? 'bg-primary' : 'bg-secondary'"
-                                                style="width: 10px; height: 10px;"
-                                            ></span>
+                                        <div class="jad-tl-rail">
+                                            <span class="jad-tl-dot" :class="{ 'jad-tl-dot-latest': idx === 0 }"></span>
+                                            <span v-if="idx < activities.length - 1" class="jad-tl-line"></span>
                                         </div>
-                                        <div class="flex-grow-1">
+                                        <div class="jad-tl-card" :class="{ 'jad-tl-card-latest': idx === 0 }">
                                             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
                                                 <div class="d-flex align-items-center gap-2">
                                                     <span v-html="statusBadgeHtml(act.status)"></span>
                                                     <span class="fw-semibold small">{{ act.activity_type || 'ACTIVITY' }}</span>
+                                                    <span v-if="idx === 0" class="jad-latest-tag">Terbaru</span>
                                                 </div>
-                                                <small class="text-muted">{{ formatDate(act.activity_date || act.created_at) }}</small>
+                                                <small class="text-muted jad-mono">{{ formatDate(act.activity_date || act.created_at) }}</small>
                                             </div>
                                             <p v-if="act.notes" class="mb-0 text-secondary small">{{ act.notes }}</p>
                                             <div v-else class="text-muted small fst-italic">Tidak ada catatan</div>
@@ -211,116 +340,439 @@ watch(
                             </div>
                         </div>
 
-                        <div class="card mb-0">
-                            <div class="card-header bg-white d-flex align-items-center gap-2">
-                                <span class="bg-primary rounded" style="width: 4px; height: 16px;"></span>
-                                <h6 class="mb-0 fw-bold">Application Detail</h6>
+                        <div v-else-if="activeTab === 'company'" class="jad-card">
+                            <div class="jad-card-head">
+                                <h6 class="jad-card-title">Company Profile</h6>
+                                <a
+                                    v-if="company.website"
+                                    :href="company.website"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="btn btn-sm btn-outline-primary"
+                                >
+                                    <i class="uil-external-link-alt me-1"></i>Kunjungi Website
+                                </a>
                             </div>
-                            <div class="card-body">
+                            <div class="jad-card-body">
                                 <div class="row g-3">
-                                    <div class="col-md-4">
-                                        <div class="text-muted small">Source</div>
-                                        <div class="fw-semibold">{{ detail.source || '-' }}</div>
+                                    <div class="col-md-6">
+                                        <div class="jad-field-label">Company Name</div>
+                                        <div class="jad-field-val">{{ company.name || '-' }}</div>
                                     </div>
-                                    <div class="col-md-4">
-                                        <div class="text-muted small">Apply In</div>
-                                        <div class="fw-semibold">{{ detail.apply_in || '-' }}</div>
+                                    <div class="col-md-6">
+                                        <div class="jad-field-label">Industry</div>
+                                        <div class="jad-field-val">{{ company.industry || '-' }}</div>
                                     </div>
-                                    <div class="col-md-4">
-                                        <div class="text-muted small">Applied At</div>
-                                        <div class="fw-semibold">{{ formatDate(detail.applied_at) }}</div>
+                                    <div class="col-md-6">
+                                        <div class="jad-field-label">Email</div>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="jad-field-val">{{ company.email || '-' }}</span>
+                                            <button
+                                                v-if="company.email"
+                                                type="button"
+                                                class="jad-copy-btn"
+                                                title="Salin email"
+                                                @click="copyText(company.email, 'email')"
+                                            >
+                                                <i :class="copiedKey === 'email' ? 'mdi mdi-check' : 'mdi mdi-content-copy'"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="jad-field-label">Phone</div>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="jad-field-val jad-mono">{{ company.phone || '-' }}</span>
+                                            <button
+                                                v-if="company.phone"
+                                                type="button"
+                                                class="jad-copy-btn"
+                                                title="Salin nomor telepon"
+                                                @click="copyText(String(company.phone), 'phone')"
+                                            >
+                                                <i :class="copiedKey === 'phone' ? 'mdi mdi-check' : 'mdi mdi-content-copy'"></i>
+                                            </button>
+                                        </div>
                                     </div>
                                     <div class="col-12">
-                                        <div class="text-muted small">Notes</div>
-                                        <div class="text-secondary">{{ detail.notes || '-' }}</div>
+                                        <div class="jad-field-label">Address</div>
+                                        <div class="jad-note-box">{{ company.address || '-' }}</div>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="card mb-0">
-                            <div class="card-header bg-white d-flex align-items-center gap-2">
-                                <span class="bg-primary rounded" style="width: 4px; height: 16px;"></span>
-                                <h6 class="mb-0 fw-bold">Company Profile</h6>
+                        <div v-else class="d-flex flex-column gap-3">
+                            <div v-if="sections.length === 0" class="jad-card">
+                                <div class="jad-empty">Belum ada section deskripsi pekerjaan.</div>
                             </div>
-                            <div class="card-body">
-                                <div class="row g-3">
-                                    <div class="col-md-4">
-                                        <div class="text-muted small">Company Name</div>
-                                        <div class="fw-semibold">{{ company.name || '-' }}</div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="text-muted small">Industry</div>
-                                        <div class="fw-semibold">{{ company.industry || '-' }}</div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="text-muted small">Email</div>
-                                        <div class="fw-semibold">{{ company.email || '-' }}</div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="text-muted small">Phone</div>
-                                        <div class="fw-semibold">{{ company.phone || '-' }}</div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="text-muted small">Website</div>
-                                        <a
-                                            v-if="company.website"
-                                            :href="company.website"
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            class="fw-semibold text-primary"
-                                        >
-                                            {{ company.website }}
-                                        </a>
-                                        <div v-else class="fw-semibold">-</div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="text-muted small">Address</div>
-                                        <div class="fw-semibold">{{ company.address || '-' }}</div>
-                                    </div>
+                            <div
+                                v-for="section in sections"
+                                :key="section.id"
+                                class="jad-card"
+                            >
+                                <div class="jad-card-head">
+                                    <h6 class="jad-card-title">{{ section.title || 'Section' }}</h6>
+                                    <span v-if="section.section_type" class="badge bg-light text-dark border">
+                                        {{ section.section_type }}
+                                    </span>
                                 </div>
-                            </div>
-                        </div>
-
-                        <div class="card mb-0">
-                            <div class="card-header bg-white d-flex align-items-center gap-2">
-                                <span class="bg-primary rounded" style="width: 4px; height: 16px;"></span>
-                                <h6 class="mb-0 fw-bold">Job Description Sections</h6>
-                                <span class="badge bg-secondary ms-auto">{{ sections.length }}</span>
-                            </div>
-                            <div class="card-body">
-                                <div v-if="sections.length === 0" class="text-muted small text-center py-3">
-                                    Belum ada section deskripsi pekerjaan.
-                                </div>
-                                <div v-else class="d-flex flex-column gap-3">
-                                    <div
-                                        v-for="section in sections"
-                                        :key="section.id"
-                                        class="border rounded p-3 bg-white"
-                                    >
-                                        <div class="d-flex align-items-center justify-content-between mb-2">
-                                            <h6 class="mb-0 fw-bold">{{ section.title || 'Section' }}</h6>
-                                            <span v-if="section.section_type" class="badge bg-light text-dark border">
-                                                {{ section.section_type }}
-                                            </span>
-                                        </div>
-                                        <ul v-if="getSectionItems(section).length > 0" class="mb-0 ps-3 small text-secondary">
-                                            <li v-for="item in getSectionItems(section)" :key="item.id" class="mb-1">
-                                                {{ item.content }}
-                                            </li>
-                                        </ul>
-                                        <div v-else class="text-muted small fst-italic">Belum ada item pada section ini.</div>
-                                    </div>
+                                <div class="jad-card-body">
+                                    <ul v-if="getSectionItems(section).length > 0" class="jad-section-list">
+                                        <li v-for="item in getSectionItems(section)" :key="item.id">
+                                            {{ item.content }}
+                                        </li>
+                                    </ul>
+                                    <div v-else class="text-muted small fst-italic">Belum ada item pada section ini.</div>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-light" @click="emit('close')">Tutup</button>
+                <div class="modal-footer jad-footer">
+                    <span v-if="jobIdentityLabel" class="text-muted small jad-mono me-auto">
+                        {{ jobIdentityLabel }}
+                    </span>
+                    <button type="button" class="btn btn-light border" @click="emit('close')">Tutup</button>
                 </div>
             </div>
         </div>
     </div>
 </template>
+
+<style scoped>
+.jad-backdrop {
+    background: rgba(24, 24, 27, 0.5);
+    z-index: 1080;
+}
+
+.jad-modal {
+    border: 1px solid #E4E4E7;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #FFFFFF;
+}
+
+.jad-header {
+    background: #FFFFFF;
+    border-bottom: 1px solid #E4E4E7;
+    padding: 16px 20px;
+}
+
+.jad-logo {
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    border: 1px solid #E4E4E7;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.jad-logo-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #F4F4F5;
+    color: #71717A;
+    font-size: 20px;
+}
+
+.jad-title {
+    font-weight: 700;
+    color: #18181B;
+    font-size: 16px;
+}
+
+.jad-subtitle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: #71717A;
+    margin-top: 2px;
+}
+
+.jad-dot {
+    color: #D4D4D8;
+}
+
+.jad-id-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    border: 1px solid #E4E4E7;
+    background: #F4F4F5;
+    color: #18181B;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.jad-id-pill:hover {
+    background: #E4E4E7;
+}
+
+.jad-nav-bar {
+    display: flex;
+    gap: 4px;
+    padding: 0 20px;
+    background: #FAFAFA;
+    border-bottom: 1px solid #E4E4E7;
+    overflow-x: auto;
+}
+
+.jad-nav-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 14px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: #71717A;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.jad-nav-btn:hover {
+    color: #18181B;
+}
+
+.jad-nav-active {
+    color: #0F766E;
+    border-bottom-color: #0F766E;
+    font-weight: 600;
+}
+
+.jad-count {
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    background: #E4E4E7;
+    color: #3F3F46;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.jad-body {
+    padding: 20px;
+    background: #FAFAFA;
+}
+
+.jad-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.jad-kpi-card {
+    padding: 14px;
+    border: 1px solid #E4E4E7;
+    border-radius: 6px;
+    background: #FFFFFF;
+}
+
+.jad-kpi-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #71717A;
+    margin-bottom: 6px;
+}
+
+.jad-kpi-value {
+    font-size: 16px;
+    font-weight: 700;
+    color: #18181B;
+}
+
+.jad-kpi-sm {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.jad-meta-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border: 1px solid #E4E4E7;
+    border-radius: 6px;
+    background: #FFFFFF;
+    color: #3F3F46;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.jad-card {
+    border: 1px solid #E4E4E7;
+    border-radius: 6px;
+    background: #FFFFFF;
+    overflow: hidden;
+}
+
+.jad-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid #E4E4E7;
+    background: #FFFFFF;
+}
+
+.jad-card-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: #18181B;
+}
+
+.jad-card-body {
+    padding: 16px;
+}
+
+.jad-empty {
+    padding: 28px 16px;
+    text-align: center;
+    color: #71717A;
+    font-size: 13px;
+}
+
+.jad-field-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #71717A;
+    margin-bottom: 4px;
+}
+
+.jad-field-val {
+    font-size: 13px;
+    font-weight: 600;
+    color: #18181B;
+}
+
+.jad-note-box {
+    padding: 10px 12px;
+    border: 1px solid #E4E4E7;
+    border-radius: 6px;
+    background: #FAFAFA;
+    font-size: 13px;
+    color: #3F3F46;
+    white-space: pre-wrap;
+}
+
+.jad-copy-btn {
+    border: 1px solid #E4E4E7;
+    background: #FAFAFA;
+    color: #52525B;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.jad-copy-btn:hover {
+    background: #E4E4E7;
+    color: #18181B;
+}
+
+.jad-timeline {
+    display: flex;
+    flex-direction: column;
+}
+
+.jad-tl-item {
+    display: flex;
+    gap: 14px;
+}
+
+.jad-tl-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 14px;
+    flex-shrink: 0;
+    padding-top: 14px;
+}
+
+.jad-tl-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #D4D4D8;
+    border: 2px solid #FFFFFF;
+    outline: 1px solid #A1A1AA;
+}
+
+.jad-tl-dot-latest {
+    background: #0F766E;
+    outline-color: #0F766E;
+}
+
+.jad-tl-line {
+    width: 1px;
+    flex: 1;
+    background: #E4E4E7;
+    margin: 4px 0;
+}
+
+.jad-tl-card {
+    flex: 1;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    border: 1px solid #E4E4E7;
+    border-radius: 6px;
+    background: #FFFFFF;
+}
+
+.jad-tl-card-latest {
+    background: #F0FDFA;
+    border-color: #99F6E4;
+}
+
+.jad-latest-tag {
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    background: #0F766E;
+    color: #FFFFFF;
+}
+
+.jad-section-list {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    color: #3F3F46;
+}
+
+.jad-footer {
+    background: #FFFFFF;
+    border-top: 1px solid #E4E4E7;
+    padding: 12px 20px;
+}
+
+.jad-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 768px) {
+    .jad-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+</style>
