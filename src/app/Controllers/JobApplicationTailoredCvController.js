@@ -52,7 +52,7 @@ class JobApplicationTailoredCvController extends Controller {
     tailoredCv(request, id) {
         return this._handleGeneration(request, id, {
             module: "tailored_cv",
-            endpointPath: "/v1/tailored-cv",
+            endpointPath: "/v2/tailored-cv",
             forceAsync: false,
             validateModules: false
         });
