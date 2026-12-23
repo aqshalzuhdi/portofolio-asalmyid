@@ -528,7 +528,7 @@ class JobApplicationTailoredCvController extends Controller {
     }
 
     _resolveCareerOpsConfig(endpointPath, isAsync) {
-        var rawBaseUrl = CONFIG.get("CAREER_OPS_BASE_URL");
+        var rawBaseUrl = CONFIG.get("CAREER_OPS_API_URL");
         var baseUrl = String(rawBaseUrl).replace(/\/+$/, "");
         var apiToken = CONFIG.get("CAREER_OPS_TOKEN");
         var callbackToken = CONFIG.getOptional("CAREER_OPS_CALLBACK_TOKEN", "");
