@@ -21,6 +21,7 @@ import 'package:portofolio_backoffice_asalmyid_flutter/cubit/notification_cubit.
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/skill_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/cubit/user_cubit.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/models/model.dart';
+import 'package:portofolio_backoffice_asalmyid_flutter/services/service.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/shared/shared.dart';
 import 'package:portofolio_backoffice_asalmyid_flutter/ui/widgets/widget.dart';
 import 'package:shimmer/shimmer.dart';
