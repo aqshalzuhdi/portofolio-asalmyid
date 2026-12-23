@@ -1,6 +1,6 @@
 part of 'page.dart';
 
-enum _SectionCardType { text, heading, callout, hScroll, vScroll }
+enum _SectionCardType { text, heading, callout, hScroll }
 
 class _PreparedLocationData {
   final String rawId;
@@ -5639,8 +5639,10 @@ class _JobApplicationTailoredCvCardWidget extends StatelessWidget {
     );
 
     if (context.mounted) {
-      await context.read<JobApplicationTailoredCvCubit>().reloadCurrent();
-      await context.read<JobApplicationFindCubit>().reloadCurrent();
+      final tailoredCvCubit = context.read<JobApplicationTailoredCvCubit>();
+      final findCubit = context.read<JobApplicationFindCubit>();
+      await tailoredCvCubit.reloadCurrent();
+      await findCubit.reloadCurrent();
     }
   }
 
