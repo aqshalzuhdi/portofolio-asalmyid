@@ -109,7 +109,11 @@ class JobApplicationTailoredCvController extends Controller {
         var body = extracted.payload;
         var incomingToken = extracted.callbackToken;
 
-        if (expectedToken && !this._constantTimeEquals(incomingToken, expectedToken)) {
+        if (!expectedToken) {
+            return failResponse("Webhook callback token is not configured.", 500);
+        }
+
+        if (!this._constantTimeEquals(incomingToken, expectedToken)) {
             return failResponse("Invalid callback token.", 401);
         }
 
@@ -1769,8 +1773,14 @@ class JobApplicationTailoredCvController extends Controller {
         var apiPrefix = CONFIG.API_PREFIX;
         var webhookPath = apiPrefix ? (apiPrefix + "/webhook/career-ops") : "webhook/career-ops";
 
-        var appBaseUrl = CONFIG.getOptional("APP_BASE_URL", "");
-        if (appBaseUrl) {
+        var explicitWebhookUrl = CONFIG.getOptional("WEBHOOK_TAILORED_CV_URL", "");
+        if (explicitWebhookUrl) {
+            resolvedUrl = String(explicitWebhookUrl).trim().replace(/\/+$/, "");
+        }
+
+        var appBaseUrl = resolvedUrl ? "" : CONFIG.getOptional("APP_BASE_URL", "");
+        if (resolvedUrl) {
+        } else if (appBaseUrl) {
             resolvedUrl = String(appBaseUrl).replace(/\/+$/, "") + "/" + webhookPath;
         } else {
             try {
@@ -1798,11 +1808,6 @@ class JobApplicationTailoredCvController extends Controller {
 
         if (!resolvedUrl) {
             return "";
-        }
-
-        if (callbackToken && !/[?&](?:callbackToken|callback_token)=/i.test(resolvedUrl)) {
-            var separator = resolvedUrl.indexOf("?") === -1 ? "?" : "&";
-            resolvedUrl += separator + "callbackToken=" + encodeURIComponent(callbackToken);
         }
 
         return resolvedUrl;
