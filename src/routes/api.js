@@ -17,8 +17,10 @@ function registerRoutes() {
     Route.get("work_experience", "WorkExperienceController@index");
     Route.get("work_experience_detail", "WorkExperienceDetailController@index");
 
-    Route.post("job_application_activity", "JobApplicationActivityController@hr_view", {
-        action: "hr_view"
+    Route.middleware("throttle:30,1", function () {
+        Route.post("job_application_activity", "JobApplicationActivityController@hr_view", {
+            action: "hr_view"
+        });
     });
 
     Route.post("queue/work", "QueueController@work");

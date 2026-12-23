@@ -1,6 +1,9 @@
 Seeder.register("UserSeeder", {
   run: function () {
-    var defaultPassword = CONFIG.getOptional("ADMIN_DEFAULT_PASSWORD", "password123");
+    var defaultPassword = CONFIG.getOptional("ADMIN_DEFAULT_PASSWORD", "");
+    if (!defaultPassword) {
+      throw new Error("ADMIN_DEFAULT_PASSWORD wajib dikonfigurasi sebelum menjalankan UserSeeder.");
+    }
 
     var initialUsers = [
       {
