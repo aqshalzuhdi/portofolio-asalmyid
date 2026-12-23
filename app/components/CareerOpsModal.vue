@@ -106,6 +106,10 @@ const formatGapsList = (gaps: CareerOpsRecord['gaps']): string[] => {
 }
 
 const destroyHistoryTable = () => {
+    if (typeof window === 'undefined') {
+        historyDtInstance = null
+        return
+    }
     const $ = (window as any).$
     if (!$ || !historyTableRef.value) {
         historyDtInstance = null
@@ -125,6 +129,7 @@ const destroyHistoryTable = () => {
 }
 
 const initHistoryTable = async () => {
+    if (typeof window === 'undefined') return
     await nextTick()
     const $ = (window as any).$
     if (!$ || !historyTableRef.value || !props.jobApplicationId) return
