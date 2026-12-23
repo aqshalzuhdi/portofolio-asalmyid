@@ -513,28 +513,70 @@ class JobApplicationTailoredCvController extends Controller {
             };
 
             if (includeTailoredCv) {
+                var rawCvOpts = this._pickField(data, ["tailoredCv"]);
+                var parsedCvOpts = (rawCvOpts !== undefined && rawCvOpts !== null) ? this._parseJsonSafe(rawCvOpts, null) : null;
+                var cvOverride = (parsedCvOpts && typeof parsedCvOpts === "object" && !Array.isArray(parsedCvOpts)) ? parsedCvOpts : {};
+                var cvGenPdf = this._parseBooleanStrict(cvOverride.generatePdf);
                 var cvModuleOpts = {
-                    generatePdf: generatePdf,
-                    language: language
+                    generatePdf: cvGenPdf !== null ? cvGenPdf : generatePdf,
+                    language: (cvOverride.language !== undefined && cvOverride.language !== null && String(cvOverride.language).trim() !== "")
+                        ? String(cvOverride.language).trim()
+                        : language
                 };
-                if (format) cvModuleOpts.format = format;
-                if (template) cvModuleOpts.template = template;
-                if (tone) cvModuleOpts.tone = tone;
-                if (presetId) cvModuleOpts.presetId = presetId;
-                if (promptId) cvModuleOpts.promptId = promptId;
+                var cvFormat = (cvOverride.format !== undefined && cvOverride.format !== null && String(cvOverride.format).trim() !== "")
+                    ? String(cvOverride.format).trim().toLowerCase()
+                    : format;
+                var cvTemplate = (cvOverride.template !== undefined && cvOverride.template !== null && String(cvOverride.template).trim() !== "")
+                    ? String(cvOverride.template).trim()
+                    : template;
+                var cvTone = (cvOverride.tone !== undefined && cvOverride.tone !== null && String(cvOverride.tone).trim() !== "")
+                    ? String(cvOverride.tone).trim()
+                    : tone;
+                var cvPresetId = (cvOverride.presetId !== undefined && cvOverride.presetId !== null && String(cvOverride.presetId).trim() !== "")
+                    ? String(cvOverride.presetId).trim()
+                    : presetId;
+                var cvPromptId = (cvOverride.promptId !== undefined && cvOverride.promptId !== null && String(cvOverride.promptId).trim() !== "")
+                    ? String(cvOverride.promptId).trim()
+                    : promptId;
+                if (cvFormat) cvModuleOpts.format = cvFormat;
+                if (cvTemplate) cvModuleOpts.template = cvTemplate;
+                if (cvTone) cvModuleOpts.tone = cvTone;
+                if (cvPresetId) cvModuleOpts.presetId = cvPresetId;
+                if (cvPromptId) cvModuleOpts.promptId = cvPromptId;
                 payload.tailoredCv = cvModuleOpts;
             }
 
             if (includeCoverLetter) {
+                var rawClOpts = this._pickField(data, ["coverLetter"]);
+                var parsedClOpts = (rawClOpts !== undefined && rawClOpts !== null) ? this._parseJsonSafe(rawClOpts, null) : null;
+                var clOverride = (parsedClOpts && typeof parsedClOpts === "object" && !Array.isArray(parsedClOpts)) ? parsedClOpts : {};
+                var clGenPdf = this._parseBooleanStrict(clOverride.generatePdf);
                 var clModuleOpts = {
-                    generatePdf: generatePdf,
-                    language: language
+                    generatePdf: clGenPdf !== null ? clGenPdf : generatePdf,
+                    language: (clOverride.language !== undefined && clOverride.language !== null && String(clOverride.language).trim() !== "")
+                        ? String(clOverride.language).trim()
+                        : language
                 };
-                if (format) clModuleOpts.format = format;
-                if (template) clModuleOpts.template = template;
-                if (tone) clModuleOpts.tone = tone;
-                if (presetId) clModuleOpts.presetId = presetId;
-                if (promptId) clModuleOpts.promptId = promptId;
+                var clFormat = (clOverride.format !== undefined && clOverride.format !== null && String(clOverride.format).trim() !== "")
+                    ? String(clOverride.format).trim().toLowerCase()
+                    : format;
+                var clTemplate = (clOverride.template !== undefined && clOverride.template !== null && String(clOverride.template).trim() !== "")
+                    ? String(clOverride.template).trim()
+                    : template;
+                var clTone = (clOverride.tone !== undefined && clOverride.tone !== null && String(clOverride.tone).trim() !== "")
+                    ? String(clOverride.tone).trim()
+                    : tone;
+                var clPresetId = (clOverride.presetId !== undefined && clOverride.presetId !== null && String(clOverride.presetId).trim() !== "")
+                    ? String(clOverride.presetId).trim()
+                    : presetId;
+                var clPromptId = (clOverride.promptId !== undefined && clOverride.promptId !== null && String(clOverride.promptId).trim() !== "")
+                    ? String(clOverride.promptId).trim()
+                    : promptId;
+                if (clFormat) clModuleOpts.format = clFormat;
+                if (clTemplate) clModuleOpts.template = clTemplate;
+                if (clTone) clModuleOpts.tone = clTone;
+                if (clPresetId) clModuleOpts.presetId = clPresetId;
+                if (clPromptId) clModuleOpts.promptId = clPromptId;
                 payload.coverLetter = clModuleOpts;
             }
         } else {
@@ -545,11 +587,7 @@ class JobApplicationTailoredCvController extends Controller {
             }
 
             if (template) {
-                if (moduleName === "cover_letter") {
-                    payload.coverTemplate = template;
-                } else {
-                    payload.template = template;
-                }
+                payload.template = template;
             }
 
             if (moduleName === "tailored_cv" && maxPages !== null) {
