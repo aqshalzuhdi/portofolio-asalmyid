@@ -107,10 +107,19 @@ const formatGapsList = (gaps: CareerOpsRecord['gaps']): string[] => {
 
 const destroyHistoryTable = () => {
     const $ = (window as any).$
-    if (!$ || !historyTableRef.value) return
-    if ($.fn.DataTable.isDataTable(historyTableRef.value)) {
-        $(historyTableRef.value).off('.dt-co')
-        $(historyTableRef.value).DataTable().destroy()
+    if (!$ || !historyTableRef.value) {
+        historyDtInstance = null
+        return
+    }
+    try {
+        if ($.fn.DataTable.isDataTable(historyTableRef.value)) {
+            $(historyTableRef.value).off('.dt-co')
+            if (historyTableRef.value.isConnected) {
+                $(historyTableRef.value).DataTable().destroy()
+            }
+        }
+    } catch {
+        historyDtInstance = null
     }
     historyDtInstance = null
 }
@@ -288,7 +297,11 @@ const handleGenerate = async () => {
         submitNotice.value = { type: 'success', message: msg }
         emit('generated')
         activeTab.value = 'history'
-        await initHistoryTable()
+        if (historyDtInstance) {
+            reloadHistoryTable()
+        } else {
+            await initHistoryTable()
+        }
     } catch (error: any) {
         submitNotice.value = { type: 'error', message: extractErrorMessage(error) }
     } finally {
@@ -378,9 +391,11 @@ watch(
 
 watch(activeTab, async (tab) => {
     if (props.open && tab === 'history') {
-        await initHistoryTable()
-    } else if (tab === 'generate') {
-        destroyHistoryTable()
+        if (historyDtInstance) {
+            reloadHistoryTable()
+        } else {
+            await initHistoryTable()
+        }
     }
 })
 
@@ -434,7 +449,7 @@ onBeforeUnmount(() => {
                         </li>
                     </ul>
 
-                    <div v-if="activeTab === 'generate'">
+                    <div v-show="activeTab === 'generate'">
                         <div class="row g-2 mb-3">
                             <div v-for="opt in modeOptions" :key="opt.value" class="col-md-4">
                                 <button
@@ -570,7 +585,7 @@ onBeforeUnmount(() => {
                         </form>
                     </div>
 
-                    <div v-else>
+                    <div v-show="activeTab === 'history'">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <select v-model="historyModuleFilter" class="form-select form-select-sm" style="width: 180px;">
                                 <option value="">Semua Modul</option>
