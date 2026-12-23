@@ -76,7 +76,7 @@ const initTable = async () => {
         ajax: {
             url: '/api/job-application/tailored-cv',
             type: 'GET',
-            cache: false,
+            cache: true,
             data: function (d) {
                 const currentOrder = d.order?.[0]
                 let sort = '-id'
@@ -113,7 +113,14 @@ const initTable = async () => {
             },
             dataSrc: function (json) {
                 touchSession()
-                return json.data || []
+                const rows = Array.isArray(json?.data) ? json.data : []
+                if (!Number.isFinite(Number(json?.recordsTotal))) {
+                    json.recordsTotal = Number(json?.meta?.total ?? rows.length)
+                }
+                if (!Number.isFinite(Number(json?.recordsFiltered))) {
+                    json.recordsFiltered = Number(json?.meta?.total ?? json.recordsTotal ?? rows.length)
+                }
+                return rows
             },
             error: function (xhr, error, code) {
                 if (xhr.status === 401) {

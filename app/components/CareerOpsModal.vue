@@ -131,7 +131,7 @@ const initHistoryTable = async () => {
         ajax: {
             url: '/api/job-application/tailored-cv',
             type: 'GET',
-            cache: false,
+            cache: true,
             data: function (d: any) {
                 const params: Record<string, any> = {
                     draw: d.draw,
@@ -148,7 +148,14 @@ const initHistoryTable = async () => {
             },
             dataSrc: function (json: any) {
                 touchSession()
-                return json.data || []
+                const rows = Array.isArray(json?.data) ? json.data : []
+                if (!Number.isFinite(Number(json?.recordsTotal))) {
+                    json.recordsTotal = Number(json?.meta?.total ?? rows.length)
+                }
+                if (!Number.isFinite(Number(json?.recordsFiltered))) {
+                    json.recordsFiltered = Number(json?.meta?.total ?? json.recordsTotal ?? rows.length)
+                }
+                return rows
             },
             error: function (xhr: any) {
                 if (xhr.status === 401) {
