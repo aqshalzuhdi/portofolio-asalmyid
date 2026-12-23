@@ -26,6 +26,14 @@ const { jobApplicationSectionTypeOptions, jobApplicationSectionItemTypeOptions }
 
 const isLoading = ref(false);
 
+const careerOpsModalOpen = ref(false);
+const careerOpsJobAppId = ref(null);
+const careerOpsCompanyName = ref('');
+const careerOpsPositionTitle = ref('');
+
+const historyModalOpen = ref(false);
+const historyJobAppId = ref(null);
+
 const tableRef = ref(null)
 let dataTableInstance = null
 
@@ -127,6 +135,7 @@ const initTable = async () => {
     // 1. Hancurkan instance lama dulu kalau ada, supaya gak numpuk/bug
     if ($.fn.DataTable.isDataTable(tableRef.value)) {
         $(tableRef.value).off('click', '.btn-section')
+        $(tableRef.value).off('click', '.btn-career-ops')
         $(tableRef.value).off('click', '.btn-activity')
         $(tableRef.value).off('click', '.btn-history')
         $(tableRef.value).off('click', '.btn-edit')
@@ -305,6 +314,10 @@ const initTable = async () => {
                 className: 'text-center align-middle',
                 render: function (data, type, row) {
                     return `
+                        <button type="button" title="Career-Ops (Application Kit / Tailored CV / Cover Letter)" class="btn btn-sm btn-dark btn-career-ops me-1"
+                            data-id="${row.id}">
+                            <i class="uil-file-edit-alt"></i>
+                        </button>
                         <button type="button" title="Job Application Description Section" class="btn btn-sm btn-secondary btn-section me-1"
                             data-id="${row.id}">
                             <i class="uil-layer-group"></i>
@@ -314,7 +327,7 @@ const initTable = async () => {
                             data-job-application-activity-status-latest="${row.job_application_activities?.[0]?.status ?? 1}">
                             <i class="uil-history"></i>
                         </button>
-                        <button type="button" class="btn btn-sm btn-info btn-history me-1"
+                        <button type="button" title="Job Application Detail & Activity History" class="btn btn-sm btn-info btn-history me-1"
                             data-job-application-id="${row.id}">
                             <i class="uil-graph-bar"></i>
                         </button>
@@ -374,6 +387,33 @@ const initTable = async () => {
                 modal.show()
             }
         })
+
+    $(tableRef.value).on(
+        'click.dt-custom',
+        '.btn-history',
+        function () {
+            const jobApplicationId = $(this).data('job-application-id');
+            if (jobApplicationId) {
+                historyJobAppId.value = Number(jobApplicationId);
+                historyModalOpen.value = true;
+            }
+        }
+    );
+
+    $(tableRef.value).on(
+        'click.dt-custom',
+        '.btn-career-ops',
+        function () {
+            const id = $(this).data('id');
+            const rowData = dataTableInstance.rows().data().toArray().find(item => item.id == id);
+            if (rowData) {
+                careerOpsJobAppId.value = Number(rowData.id);
+                careerOpsCompanyName.value = rowData.company?.name || '';
+                careerOpsPositionTitle.value = rowData.position || '';
+                careerOpsModalOpen.value = true;
+            }
+        }
+    );
 
     $(tableRef.value).on(
         'click.dt-custom',
@@ -1881,5 +1921,19 @@ const jobApplicationSectionItemHandleDelete = async (id) => {
                 </div>
             </form>
         </Modal>
+
+        <CareerOpsModal
+            :open="careerOpsModalOpen"
+            :job-application-id="careerOpsJobAppId"
+            :company-name="careerOpsCompanyName"
+            :position-title="careerOpsPositionTitle"
+            @close="careerOpsModalOpen = false"
+        />
+
+        <JobApplicationHistoryModal
+            :open="historyModalOpen"
+            :job-application-id="historyJobAppId"
+            @close="historyModalOpen = false"
+        />
     </div>
 </template>

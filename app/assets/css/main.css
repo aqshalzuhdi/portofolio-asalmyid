@@ -27,3 +27,12 @@ body, html {
 #preloader {
     pointer-events: none; /* Supaya elemen di bawahnya tetap bisa diklik/scroll jika transisi */
 }
+
+.swal2-container {
+    z-index: 2000 !important;
+}
+
+body.modal-open,
+html.modal-open {
+    overflow: hidden !important;
+}
