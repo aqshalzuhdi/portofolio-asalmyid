@@ -4,17 +4,25 @@ class JobApplicationTailoredCvService {
   final String action = '/job-application/tailored-cv';
 
   Future<ApiReturnValueModel<List<JobApplicationTailoredCvModel>>> list({
-    required int jobApplicationId,
+    int? jobApplicationId,
+    String? module,
+    String? status,
     String page = '1',
     String perPage = '50',
     String? search,
   }) async {
+    final trimmedModule = (module ?? '').trim();
+    final trimmedStatus = (status ?? '').trim();
+
     final result = await ApiService().exec(
       action,
       HttpMethod.GET,
       queryParameter: {
         'session': await Session.getSession(),
-        'job_application_id': jobApplicationId.toString(),
+        if (jobApplicationId != null)
+          'job_application_id': jobApplicationId.toString(),
+        if (trimmedModule.isNotEmpty) 'module': trimmedModule,
+        if (trimmedStatus.isNotEmpty) 'filter[status]': trimmedStatus,
         'page': page,
         'per_page': perPage,
         'sort': '-id',
@@ -71,42 +79,134 @@ class JobApplicationTailoredCvService {
     );
   }
 
+  JobApplicationTailoredCvModel? _extractRecord(Map<String, dynamic> result) {
+    final rawData = result['data'];
+    if (rawData is! Map) return null;
+    final dataMap = Map<String, dynamic>.from(rawData);
+    if (dataMap['tailored_cv'] is Map) {
+      return JobApplicationTailoredCvModel.fromJson(
+        Map<String, dynamic>.from(dataMap['tailored_cv']),
+      );
+    }
+    return JobApplicationTailoredCvModel.fromJson(dataMap);
+  }
+
   Future<ApiReturnValueModel<JobApplicationTailoredCvModel>> generate({
     required int jobApplicationId,
-    String? model,
+    String model = '',
+    String template = '',
+    String language = 'en',
+    bool generatePdf = true,
+    bool isAsync = true,
+    String format = 'a4',
+    int? maxPages,
   }) async {
-    final trimmedModel = (model ?? '').trim();
+    return generateTailoredCv(
+      jobApplicationId: jobApplicationId,
+      model: model,
+      template: template,
+      language: language,
+      generatePdf: generatePdf,
+      isAsync: isAsync,
+      format: format,
+      maxPages: maxPages,
+    );
+  }
+
+  Future<ApiReturnValueModel<JobApplicationTailoredCvModel>>
+  generateApplicationKit({
+    required int jobApplicationId,
+    String language = 'en',
+    bool generatePdf = true,
+    String format = 'a4',
+    String model = '',
+    String template = '',
+    String tone = '',
+    Map<String, bool>? include,
+  }) async {
+    final Map<String, dynamic> body = {
+      'session': await Session.getSession(),
+      'language': language.trim().isNotEmpty ? language.trim() : 'en',
+      'generate_pdf': generatePdf,
+      'format': format == 'letter' ? 'letter' : 'a4',
+      'model': model.trim(),
+      'template': template.trim(),
+      'include':
+          include ??
+          {
+            'cvIngest': true,
+            'tailoredCv': true,
+            'coverLetter': true,
+            'jobEvaluation': false,
+            'formAnswers': false,
+            'applyPrefill': false,
+            'cvStudioRewrite': false,
+          },
+    };
+    if (tone.trim().isNotEmpty) {
+      body['tone'] = tone.trim();
+    }
 
     final result = await ApiService().exec(
-      action,
+      '/job-application/$jobApplicationId/application-kit',
       HttpMethod.POST,
-      param: jsonEncode({
-        'action': 'create',
-        'session': await Session.getSession(),
-        'data': {
-          'job_application_id': jobApplicationId,
-          if (trimmedModel.isNotEmpty) 'model': trimmedModel,
-        },
-      }),
+      param: jsonEncode(body),
     );
 
     if (result['status'] == true) {
-      JobApplicationTailoredCvModel? item;
-      final rawData = result['data'];
-      if (rawData is Map) {
-        final dataMap = Map<String, dynamic>.from(rawData);
-        if (dataMap['tailored_cv'] is Map) {
-          item = JobApplicationTailoredCvModel.fromJson(
-            Map<String, dynamic>.from(dataMap['tailored_cv']),
-          );
-        } else {
-          item = JobApplicationTailoredCvModel.fromJson(dataMap);
-        }
-      }
-
       return ApiReturnValueModel(
         status: true,
-        data: item,
+        data: _extractRecord(result),
+        message:
+            result['message'] ??
+            'Application Kit generation request queued successfully.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      message: ApiService()._extractErrorMessage(
+        result,
+        fallback: 'Failed to queue Application Kit generation.',
+      ),
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<JobApplicationTailoredCvModel>>
+  generateTailoredCv({
+    required int jobApplicationId,
+    String language = 'en',
+    bool generatePdf = true,
+    bool isAsync = true,
+    String format = 'a4',
+    String model = '',
+    String template = '',
+    int? maxPages,
+  }) async {
+    final Map<String, dynamic> body = {
+      'session': await Session.getSession(),
+      'language': language.trim().isNotEmpty ? language.trim() : 'en',
+      'generate_pdf': generatePdf,
+      'async': isAsync,
+      'format': format == 'letter' ? 'letter' : 'a4',
+      'model': model.trim(),
+      'template': template.trim(),
+    };
+    if (maxPages != null && maxPages >= 1 && maxPages <= 20) {
+      body['maxPages'] = maxPages;
+    }
+
+    final result = await ApiService().exec(
+      '/job-application/$jobApplicationId/tailored-cv',
+      HttpMethod.POST,
+      param: jsonEncode(body),
+    );
+
+    if (result['status'] == true) {
+      return ApiReturnValueModel(
+        status: true,
+        data: _extractRecord(result),
         message:
             result['message'] ??
             'Tailored CV generation request queued successfully.',
@@ -118,6 +218,52 @@ class JobApplicationTailoredCvService {
       message: ApiService()._extractErrorMessage(
         result,
         fallback: 'Failed to queue Tailored CV generation.',
+      ),
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<JobApplicationTailoredCvModel>>
+  generateCoverLetter({
+    required int jobApplicationId,
+    String language = 'en',
+    bool generatePdf = true,
+    bool isAsync = true,
+    String format = 'a4',
+    String model = '',
+    String template = '',
+  }) async {
+    final Map<String, dynamic> body = {
+      'session': await Session.getSession(),
+      'language': language.trim().isNotEmpty ? language.trim() : 'en',
+      'generate_pdf': generatePdf,
+      'async': isAsync,
+      'format': format == 'letter' ? 'letter' : 'a4',
+      'model': model.trim(),
+      'template': template.trim(),
+    };
+
+    final result = await ApiService().exec(
+      '/job-application/$jobApplicationId/cover-letter',
+      HttpMethod.POST,
+      param: jsonEncode(body),
+    );
+
+    if (result['status'] == true) {
+      return ApiReturnValueModel(
+        status: true,
+        data: _extractRecord(result),
+        message:
+            result['message'] ??
+            'Cover Letter generation request queued successfully.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      message: ApiService()._extractErrorMessage(
+        result,
+        fallback: 'Failed to queue Cover Letter generation.',
       ),
       exception: result['exception'] ?? {'status': false},
     );
@@ -147,6 +293,58 @@ class JobApplicationTailoredCvService {
       message: ApiService()._extractErrorMessage(
         result,
         fallback: 'Failed to delete Tailored CV.',
+      ),
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<bool>> restore(int id) async {
+    final result = await ApiService().exec(
+      '$action/$id/restore',
+      HttpMethod.POST,
+      param: jsonEncode({'session': await Session.getSession()}),
+    );
+
+    if (result['status'] == true) {
+      return ApiReturnValueModel(
+        status: true,
+        data: true,
+        message: result['message'] ?? 'Tailored CV restored.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      data: false,
+      message: ApiService()._extractErrorMessage(
+        result,
+        fallback: 'Failed to restore Tailored CV.',
+      ),
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<bool>> forceDelete(int id) async {
+    final result = await ApiService().exec(
+      '$action/$id/force-delete',
+      HttpMethod.POST,
+      param: jsonEncode({'session': await Session.getSession()}),
+    );
+
+    if (result['status'] == true) {
+      return ApiReturnValueModel(
+        status: true,
+        data: true,
+        message: result['message'] ?? 'Tailored CV permanently deleted.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      data: false,
+      message: ApiService()._extractErrorMessage(
+        result,
+        fallback: 'Failed to permanently delete Tailored CV.',
       ),
       exception: result['exception'] ?? {'status': false},
     );

@@ -2,6 +2,399 @@ part of 'page.dart';
 
 enum _SectionCardType { text, heading, callout, hScroll, vScroll }
 
+class _PreparedLocationData {
+  final String rawId;
+  final String primaryLocation;
+  final String subLocation;
+  final List<String> typeBadges;
+  final String geoMeta;
+  final String ispLabel;
+  final String orgName;
+  final String displayIp;
+  final String rawPayload;
+
+  const _PreparedLocationData({
+    required this.rawId,
+    required this.primaryLocation,
+    required this.subLocation,
+    required this.typeBadges,
+    required this.geoMeta,
+    required this.ispLabel,
+    required this.orgName,
+    required this.displayIp,
+    required this.rawPayload,
+  });
+}
+
+class _PreparedActivityItem {
+  final int? id;
+  final int statusCode;
+  final String activityType;
+  final String formattedDate;
+  final String rawNotes;
+  final String metaLine;
+  final _PreparedLocationData? location;
+
+  const _PreparedActivityItem({
+    this.id,
+    required this.statusCode,
+    required this.activityType,
+    required this.formattedDate,
+    required this.rawNotes,
+    required this.metaLine,
+    this.location,
+  });
+}
+
+class _PreparedSectionItemData {
+  final int? id;
+  final int? sectionId;
+  final String itemType;
+  final String content;
+  final int orderedNumber;
+
+  const _PreparedSectionItemData({
+    this.id,
+    this.sectionId,
+    required this.itemType,
+    required this.content,
+    required this.orderedNumber,
+  });
+}
+
+class _PreparedSectionGroup {
+  final bool isBadgeGroup;
+  final List<_PreparedSectionItemData> items;
+
+  const _PreparedSectionGroup({
+    required this.isBadgeGroup,
+    required this.items,
+  });
+}
+
+class _PreparedSectionData {
+  final int? id;
+  final _SectionCardType cardType;
+  final bool isVisible;
+  final bool showTitle;
+  final String title;
+  final List<_PreparedSectionItemData> flatItems;
+  final List<_PreparedSectionGroup> groupedItems;
+
+  const _PreparedSectionData({
+    this.id,
+    required this.cardType,
+    required this.isVisible,
+    required this.showTitle,
+    required this.title,
+    required this.flatItems,
+    required this.groupedItems,
+  });
+}
+
+class _PreparedActivityPageData {
+  final List<_PreparedActivityItem> activities;
+  final List<_PreparedSectionData> sections;
+
+  const _PreparedActivityPageData({
+    required this.activities,
+    required this.sections,
+  });
+}
+
+String _capitalizeWorkerText(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) return '';
+  return '${trimmed[0].toUpperCase()}${trimmed.substring(1)}';
+}
+
+bool _isBadgeItemTypeWorker(String itemType) {
+  final type = itemType.toUpperCase().trim();
+  return type == 'BADGE' || type == 'BADGE_CHECK' || type == 'BADGE_ICON';
+}
+
+_SectionCardType _resolveSectionCardTypeWorker(String rawType) {
+  switch (rawType.toUpperCase().trim()) {
+    case 'HEADING':
+      return _SectionCardType.heading;
+    case 'CALLOUT':
+      return _SectionCardType.callout;
+    case 'H_SCROLL':
+      return _SectionCardType.hScroll;
+    case 'TEXT':
+    default:
+      return _SectionCardType.text;
+  }
+}
+
+Map<String, dynamic> _safeMap(dynamic value) {
+  if (value is Map<String, dynamic>) return value;
+  if (value is Map) {
+    return value.map((k, v) => MapEntry(k.toString(), v));
+  }
+  return const <String, dynamic>{};
+}
+
+List _safeMapList(dynamic value) {
+  if (value is! List) return const [];
+  return value.map(_safeMap).toList(growable: false);
+}
+
+int? _safeInt(dynamic value) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value.trim());
+  return null;
+}
+
+String _safeStr(dynamic value, [String fallback = '']) {
+  if (value == null) return fallback;
+  return value.toString();
+}
+
+bool _safeBool(dynamic value, [bool fallback = false]) {
+  if (value is bool) return value;
+  if (value is int) return value == 1;
+  if (value is String) {
+    final lower = value.trim().toLowerCase();
+    if (lower == 'true' || lower == '1') return true;
+    if (lower == 'false' || lower == '0') return false;
+  }
+  return fallback;
+}
+
+_PreparedActivityPageData _prepareActivityPageDataWorker(
+  Map<String, dynamic> payload,
+) {
+  final rawActivities = _safeMapList(payload['activities']);
+  final preparedActivities = <_PreparedActivityItem>[];
+
+  for (final act in rawActivities) {
+    final ip = _safeStr(act['ipAddress']).trim();
+    final ua = _safeStr(act['userAgent']).trim();
+    final metaParts = <String>[
+      if (ip.isNotEmpty) 'IP: $ip',
+      if (ua.isNotEmpty) 'UA: $ua',
+    ];
+
+    _PreparedLocationData? preparedLoc;
+    final locRaw = act['location'];
+    if (locRaw is Map) {
+      final loc = _safeMap(locRaw);
+      final locId = _safeStr(loc['id']).trim();
+      if (locId.isNotEmpty) {
+        final city = _safeStr(loc['city']).trim();
+        final region = _safeStr(loc['region']).trim();
+        final countryName = _safeStr(loc['countryName']).trim();
+        final country = _safeStr(loc['country']).trim();
+        final primaryParts = <String>[
+          if (city.isNotEmpty) city,
+          if (region.isNotEmpty) region,
+          if (countryName.isNotEmpty)
+            countryName
+          else if (country.isNotEmpty)
+            country,
+        ];
+
+        final district = _safeStr(loc['district']).trim();
+        final postal = _safeStr(loc['postal']).trim();
+        final continent = _safeStr(loc['continent']).trim();
+        final subParts = <String>[
+          if (district.isNotEmpty) district,
+          if (postal.isNotEmpty) 'Postal $postal',
+          if (continent.isNotEmpty) continent,
+        ];
+
+        final connType = _safeStr(loc['connectionType']).trim();
+        final userType = _safeStr(loc['userType']).trim();
+        final isAnycast = _safeBool(loc['isAnycast']);
+        final path = _safeStr(act['path']).trim();
+        final typeBadges = <String>[
+          if (connType.isNotEmpty) _capitalizeWorkerText(connType),
+          if (userType.isNotEmpty) _capitalizeWorkerText(userType),
+          if (isAnycast) 'Anycast',
+          if (path.isNotEmpty) path,
+        ];
+
+        final lat = _safeStr(loc['latitude']).trim();
+        final lng = _safeStr(loc['longitude']).trim();
+        final timezone = _safeStr(loc['timezone']).trim();
+        final geoParts = <String>[
+          if (lat.isNotEmpty && lng.isNotEmpty) '$lat, $lng',
+          if (timezone.isNotEmpty) timezone,
+        ];
+
+        final isp = _safeStr(loc['isp']).trim();
+        final asName = _safeStr(loc['asName']).trim();
+        final resolvedIsp = isp.isNotEmpty ? isp : asName;
+        final asn = _safeStr(loc['asn']).trim();
+        final ispLabel = resolvedIsp.isNotEmpty
+            ? (asn.isNotEmpty
+                  ? 'ISP: $resolvedIsp (AS$asn)'
+                  : 'ISP: $resolvedIsp')
+            : '';
+
+        final locIp = _safeStr(loc['ipAddress']).trim();
+        preparedLoc = _PreparedLocationData(
+          rawId: locId,
+          primaryLocation: primaryParts.join(', '),
+          subLocation: subParts.join(' • '),
+          typeBadges: typeBadges,
+          geoMeta: geoParts.join(' • '),
+          ispLabel: ispLabel,
+          orgName: _safeStr(loc['org']).trim(),
+          displayIp: locIp.isNotEmpty ? locIp : ip,
+          rawPayload: _safeStr(loc['rawPayload']).trim(),
+        );
+      }
+    }
+
+    preparedActivities.add(
+      _PreparedActivityItem(
+        id: _safeInt(act['id']),
+        statusCode: _safeInt(act['status']) ?? 1,
+        activityType: _safeStr(act['activityType']).trim(),
+        formattedDate: _safeStr(act['formattedDate']),
+        rawNotes: _safeStr(act['notes']).trim(),
+        metaLine: metaParts.join(' • '),
+        location: preparedLoc,
+      ),
+    );
+  }
+
+  final rawSections = _safeMapList(payload['sections']);
+  final sortedSections = [...rawSections]
+    ..sort(
+      (a, b) => (_safeInt(a['displayOrder']) ?? 0).compareTo(
+        _safeInt(b['displayOrder']) ?? 0,
+      ),
+    );
+
+  final preparedSections = <_PreparedSectionData>[];
+  for (final sec in sortedSections) {
+    final sectionId = _safeInt(sec['id']);
+    final visibility = _safeInt(sec['visibility']) ?? 1;
+    final title = _safeStr(sec['title']).trim();
+    final showTitle = title.isNotEmpty;
+
+    final rawItems = _safeMapList(sec['items']);
+    final sortedItems = [...rawItems]
+      ..sort(
+        (a, b) => (_safeInt(a['displayOrder']) ?? 0).compareTo(
+          _safeInt(b['displayOrder']) ?? 0,
+        ),
+      );
+
+    final cardType = _resolveSectionCardTypeWorker(
+      _safeStr(sec['sectionType'], 'TEXT'),
+    );
+
+    final flatItems = <_PreparedSectionItemData>[];
+    int flatCounter = 0;
+    for (final rawItem in sortedItems) {
+      final itemType = _safeStr(
+        rawItem['itemType'],
+        'PARAGRAPH',
+      ).toUpperCase().trim();
+      if (itemType == 'ORDERED_LIST') {
+        flatCounter++;
+      } else {
+        flatCounter = 0;
+      }
+      flatItems.add(
+        _PreparedSectionItemData(
+          id: _safeInt(rawItem['id']),
+          sectionId: sectionId,
+          itemType: itemType,
+          content: _safeStr(rawItem['content']),
+          orderedNumber: flatCounter,
+        ),
+      );
+    }
+
+    final groupedItems = <_PreparedSectionGroup>[];
+    int idx = 0;
+    int groupCounter = 0;
+    while (idx < sortedItems.length) {
+      final currentType = _safeStr(
+        sortedItems[idx]['itemType'],
+        'PARAGRAPH',
+      ).toUpperCase().trim();
+      if (_isBadgeItemTypeWorker(currentType)) {
+        groupCounter = 0;
+        final badges = <_PreparedSectionItemData>[];
+        while (idx < sortedItems.length) {
+          final nextType = _safeStr(
+            sortedItems[idx]['itemType'],
+            'PARAGRAPH',
+          ).toUpperCase().trim();
+          if (!_isBadgeItemTypeWorker(nextType)) break;
+          badges.add(
+            _PreparedSectionItemData(
+              id: _safeInt(sortedItems[idx]['id']),
+              sectionId: sectionId,
+              itemType: nextType,
+              content: _safeStr(sortedItems[idx]['content']),
+              orderedNumber: 0,
+            ),
+          );
+          idx++;
+        }
+        groupedItems.add(
+          _PreparedSectionGroup(isBadgeGroup: true, items: badges),
+        );
+      } else {
+        if (currentType == 'ORDERED_LIST') {
+          groupCounter++;
+        } else {
+          groupCounter = 0;
+        }
+        groupedItems.add(
+          _PreparedSectionGroup(
+            isBadgeGroup: false,
+            items: [
+              _PreparedSectionItemData(
+                id: _safeInt(sortedItems[idx]['id']),
+                sectionId: sectionId,
+                itemType: currentType,
+                content: _safeStr(sortedItems[idx]['content']),
+                orderedNumber: groupCounter,
+              ),
+            ],
+          ),
+        );
+        idx++;
+      }
+    }
+
+    preparedSections.add(
+      _PreparedSectionData(
+        id: sectionId,
+        cardType: cardType,
+        isVisible: visibility == 1,
+        showTitle: showTitle,
+        title: title,
+        flatItems: flatItems,
+        groupedItems: groupedItems,
+      ),
+    );
+  }
+
+  return _PreparedActivityPageData(
+    activities: preparedActivities,
+    sections: preparedSections,
+  );
+}
+
+String _formatJsonPayloadWorker(String rawPayload) {
+  try {
+    final decoded = jsonDecode(rawPayload);
+    return const JsonEncoder.withIndent('  ').convert(decoded);
+  } catch (_) {
+    return rawPayload;
+  }
+}
+
 class JobApplicationActivityPage extends StatefulWidget {
   final int? jobApplicationId;
   const JobApplicationActivityPage({super.key, required this.jobApplicationId});
