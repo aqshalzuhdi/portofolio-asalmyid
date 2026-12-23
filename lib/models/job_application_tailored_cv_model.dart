@@ -33,6 +33,9 @@ class JobApplicationTailoredCvModel extends Equatable {
   final int? id;
   final int? jobApplicationId;
   final String? requestId;
+  final String? module;
+  final bool? isAsync;
+  final bool? generatePdf;
   final String? username;
   final String status;
   final String? referenceFormat;
@@ -59,11 +62,15 @@ class JobApplicationTailoredCvModel extends Equatable {
   final String? generatedAt;
   final String? createdAt;
   final String? updatedAt;
+  final String? deletedAt;
 
   const JobApplicationTailoredCvModel({
     this.id,
     this.jobApplicationId,
     this.requestId,
+    this.module,
+    this.isAsync,
+    this.generatePdf,
     this.username,
     this.status = 'processing',
     this.referenceFormat,
@@ -90,9 +97,18 @@ class JobApplicationTailoredCvModel extends Equatable {
     this.generatedAt,
     this.createdAt,
     this.updatedAt,
+    this.deletedAt,
   });
 
+  String get moduleLabel {
+    final normalized = (module ?? '').trim().toLowerCase();
+    if (normalized == 'application_kit') return 'Application Kit';
+    if (normalized == 'cover_letter') return 'Cover Letter';
+    return 'Tailored CV';
+  }
+
   String get normalizedStatus => status.trim().toLowerCase();
+  bool get isDeleted => (deletedAt ?? '').trim().isNotEmpty;
   bool get isProcessing =>
       normalizedStatus == 'processing' || normalizedStatus == 'queued';
   bool get isCompleted => normalizedStatus == 'completed';
@@ -161,6 +177,15 @@ class JobApplicationTailoredCvModel extends Equatable {
     return map;
   }
 
+  static bool? _toBoolSafe(dynamic value) {
+    if (value == null) return null;
+    if (value is bool) return value;
+    final text = value.toString().trim().toLowerCase();
+    if (text == 'true' || text == '1') return true;
+    if (text == 'false' || text == '0') return false;
+    return null;
+  }
+
   static Map<String, dynamic> _parseMap(dynamic raw) {
     final decoded = _decodeIfJsonString(raw);
     if (decoded is Map) {
@@ -174,6 +199,9 @@ class JobApplicationTailoredCvModel extends Equatable {
       id: Utils.toIntSafe(data['id']),
       jobApplicationId: Utils.toIntSafe(data['job_application_id']),
       requestId: Utils.toStringSafe(data['request_id']),
+      module: Utils.toStringSafe(data['module']),
+      isAsync: _toBoolSafe(data['is_async']),
+      generatePdf: _toBoolSafe(data['generate_pdf']),
       username: Utils.toStringSafe(data['username']),
       status: Utils.toStringSafe(data['status'])?.trim() ?? 'processing',
       referenceFormat: Utils.toStringSafe(data['reference_format']),
@@ -204,6 +232,7 @@ class JobApplicationTailoredCvModel extends Equatable {
       generatedAt: Utils.toStringSafe(data['generated_at']),
       createdAt: Utils.toStringSafe(data['created_at']),
       updatedAt: Utils.toStringSafe(data['updated_at']),
+      deletedAt: Utils.toStringSafe(data['deleted_at']),
     );
   }
 
@@ -212,6 +241,9 @@ class JobApplicationTailoredCvModel extends Equatable {
     id,
     jobApplicationId,
     requestId,
+    module,
+    isAsync,
+    generatePdf,
     username,
     status,
     referenceFormat,
@@ -238,5 +270,6 @@ class JobApplicationTailoredCvModel extends Equatable {
     generatedAt,
     createdAt,
     updatedAt,
+    deletedAt,
   ];
 }

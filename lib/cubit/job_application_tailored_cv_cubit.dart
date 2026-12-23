@@ -11,13 +11,19 @@ class JobApplicationTailoredCvCubit
   JobApplicationTailoredCvCubit() : super(JobApplicationTailoredCvInitial());
 
   int? _currentJobApplicationId;
+  String? _currentModule;
+  String? _currentStatus;
   int _requestId = 0;
 
   Future<void> fetch({
     required int jobApplicationId,
+    String? module,
+    String? status,
     bool silent = false,
   }) async {
     _currentJobApplicationId = jobApplicationId;
+    _currentModule = module;
+    _currentStatus = status;
     final requestId = ++_requestId;
 
     try {
@@ -27,6 +33,8 @@ class JobApplicationTailoredCvCubit
 
       final result = await JobApplicationTailoredCvService().list(
         jobApplicationId: jobApplicationId,
+        module: module,
+        status: status,
       );
 
       if (isClosed || requestId != _requestId) return;
@@ -67,21 +75,133 @@ class JobApplicationTailoredCvCubit
   Future<void> reloadCurrent({bool silent = true}) async {
     final targetId = _currentJobApplicationId;
     if (targetId != null) {
-      await fetch(jobApplicationId: targetId, silent: silent);
+      await fetch(
+        jobApplicationId: targetId,
+        module: _currentModule,
+        status: _currentStatus,
+        silent: silent,
+      );
     }
   }
 
   Future<ApiReturnValueModel<JobApplicationTailoredCvModel>> generate({
     required int jobApplicationId,
     String? model,
+    String template = '',
+    String language = 'en',
+    bool generatePdf = true,
+    bool isAsync = true,
+    String format = 'a4',
+    int? maxPages,
   }) async {
-    final result = await JobApplicationTailoredCvService().generate(
+    return generateTailoredCv(
       jobApplicationId: jobApplicationId,
+      model: model ?? '',
+      template: template,
+      language: language,
+      generatePdf: generatePdf,
+      isAsync: isAsync,
+      format: format,
+      maxPages: maxPages,
+    );
+  }
+
+  Future<ApiReturnValueModel<JobApplicationTailoredCvModel>>
+  generateApplicationKit({
+    required int jobApplicationId,
+    String language = 'en',
+    bool generatePdf = true,
+    String format = 'a4',
+    String model = '',
+    String template = '',
+    String tone = '',
+    Map<String, bool>? include,
+  }) async {
+    final result = await JobApplicationTailoredCvService()
+        .generateApplicationKit(
+          jobApplicationId: jobApplicationId,
+          language: language,
+          generatePdf: generatePdf,
+          format: format,
+          model: model,
+          template: template,
+          tone: tone,
+          include: include,
+        );
+
+    if (result.status == true && !isClosed) {
+      await fetch(
+        jobApplicationId: jobApplicationId,
+        module: _currentModule,
+        status: _currentStatus,
+        silent: true,
+      );
+    }
+
+    return result;
+  }
+
+  Future<ApiReturnValueModel<JobApplicationTailoredCvModel>>
+  generateTailoredCv({
+    required int jobApplicationId,
+    String language = 'en',
+    bool generatePdf = true,
+    bool isAsync = true,
+    String format = 'a4',
+    String model = '',
+    String template = '',
+    int? maxPages,
+  }) async {
+    final result = await JobApplicationTailoredCvService().generateTailoredCv(
+      jobApplicationId: jobApplicationId,
+      language: language,
+      generatePdf: generatePdf,
+      isAsync: isAsync,
+      format: format,
       model: model,
+      template: template,
+      maxPages: maxPages,
     );
 
     if (result.status == true && !isClosed) {
-      await fetch(jobApplicationId: jobApplicationId, silent: true);
+      await fetch(
+        jobApplicationId: jobApplicationId,
+        module: _currentModule,
+        status: _currentStatus,
+        silent: true,
+      );
+    }
+
+    return result;
+  }
+
+  Future<ApiReturnValueModel<JobApplicationTailoredCvModel>>
+  generateCoverLetter({
+    required int jobApplicationId,
+    String language = 'en',
+    bool generatePdf = true,
+    bool isAsync = true,
+    String format = 'a4',
+    String model = '',
+    String template = '',
+  }) async {
+    final result = await JobApplicationTailoredCvService().generateCoverLetter(
+      jobApplicationId: jobApplicationId,
+      language: language,
+      generatePdf: generatePdf,
+      isAsync: isAsync,
+      format: format,
+      model: model,
+      template: template,
+    );
+
+    if (result.status == true && !isClosed) {
+      await fetch(
+        jobApplicationId: jobApplicationId,
+        module: _currentModule,
+        status: _currentStatus,
+        silent: true,
+      );
     }
 
     return result;
@@ -95,6 +215,22 @@ class JobApplicationTailoredCvCubit
 
   Future<ApiReturnValueModel<bool>> delete(int id) async {
     final result = await JobApplicationTailoredCvService().delete(id);
+    if (result.status == true && !isClosed) {
+      await reloadCurrent(silent: true);
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<bool>> restore(int id) async {
+    final result = await JobApplicationTailoredCvService().restore(id);
+    if (result.status == true && !isClosed) {
+      await reloadCurrent(silent: true);
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<bool>> forceDelete(int id) async {
+    final result = await JobApplicationTailoredCvService().forceDelete(id);
     if (result.status == true && !isClosed) {
       await reloadCurrent(silent: true);
     }

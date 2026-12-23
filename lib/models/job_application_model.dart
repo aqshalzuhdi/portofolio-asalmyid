@@ -4,8 +4,11 @@ class JobApplicationModel extends Equatable {
   final int? id;
   final String? jobIdentity;
   final String? cvUrl;
+  final String? cvOriginFilename;
   final String? cvAiFilename;
   final String? cvAiUrl;
+  final String? coverLetterAiFilename;
+  final String? coverLetterAiUrl;
   final int? companyId;
   final String? position;
   final String? jobType;
@@ -27,8 +30,11 @@ class JobApplicationModel extends Equatable {
     this.id,
     this.jobIdentity,
     this.cvUrl,
+    this.cvOriginFilename,
     this.cvAiFilename,
     this.cvAiUrl,
+    this.coverLetterAiFilename,
+    this.coverLetterAiUrl,
     this.companyId,
     this.position,
     this.jobType,
@@ -49,9 +55,17 @@ class JobApplicationModel extends Equatable {
 
   bool get isTrashed => deletedAt != null && deletedAt!.trim().isNotEmpty;
 
+  bool get hasOriginCv =>
+      (cvUrl ?? '').trim().isNotEmpty ||
+      (cvOriginFilename ?? '').trim().isNotEmpty;
+
   bool get hasAiCv =>
       (cvAiUrl ?? '').trim().isNotEmpty ||
       (cvAiFilename ?? '').trim().isNotEmpty;
+
+  bool get hasCoverLetterAi =>
+      (coverLetterAiUrl ?? '').trim().isNotEmpty ||
+      (coverLetterAiFilename ?? '').trim().isNotEmpty;
 
   int get latestStatus {
     if (jobApplicationActivities != null &&
@@ -74,8 +88,13 @@ class JobApplicationModel extends Equatable {
         id: Utils.toIntSafe(data['id']),
         jobIdentity: Utils.toStringSafe(data['job_identity']),
         cvUrl: Utils.toStringSafe(data['cv_url']),
+        cvOriginFilename: Utils.toStringSafe(data['cv_origin_filename']),
         cvAiFilename: Utils.toStringSafe(data['cv_ai_filename']),
         cvAiUrl: Utils.toStringSafe(data['cv_ai_url']),
+        coverLetterAiFilename: Utils.toStringSafe(
+          data['cover_letter_ai_filename'],
+        ),
+        coverLetterAiUrl: Utils.toStringSafe(data['cover_letter_ai_url']),
         companyId: Utils.toIntSafe(data['company_id']),
         position: Utils.toStringSafe(data['position']),
         jobType: Utils.toStringSafe(data['job_type']),
@@ -138,8 +157,11 @@ class JobApplicationModel extends Equatable {
     int? id,
     String? jobIdentity,
     String? cvUrl,
+    String? cvOriginFilename,
     String? cvAiFilename,
     String? cvAiUrl,
+    String? coverLetterAiFilename,
+    String? coverLetterAiUrl,
     int? companyId,
     String? position,
     String? jobType,
@@ -161,8 +183,12 @@ class JobApplicationModel extends Equatable {
       id: id ?? this.id,
       jobIdentity: jobIdentity ?? this.jobIdentity,
       cvUrl: cvUrl ?? this.cvUrl,
+      cvOriginFilename: cvOriginFilename ?? this.cvOriginFilename,
       cvAiFilename: cvAiFilename ?? this.cvAiFilename,
       cvAiUrl: cvAiUrl ?? this.cvAiUrl,
+      coverLetterAiFilename:
+          coverLetterAiFilename ?? this.coverLetterAiFilename,
+      coverLetterAiUrl: coverLetterAiUrl ?? this.coverLetterAiUrl,
       companyId: companyId ?? this.companyId,
       position: position ?? this.position,
       jobType: jobType ?? this.jobType,
@@ -189,8 +215,11 @@ class JobApplicationModel extends Equatable {
     id,
     jobIdentity,
     cvUrl,
+    cvOriginFilename,
     cvAiFilename,
     cvAiUrl,
+    coverLetterAiFilename,
+    coverLetterAiUrl,
     companyId,
     position,
     jobType,
