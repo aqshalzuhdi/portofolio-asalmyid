@@ -5724,6 +5724,83 @@ class _JobApplicationTailoredCvCardWidget extends StatelessWidget {
     );
   }
 
+  Future<void> _confirmRestore(
+    BuildContext context,
+    JobApplicationTailoredCvModel item,
+  ) async {
+    final id = item.id;
+    if (id == null) return;
+    final res = await context.read<JobApplicationTailoredCvCubit>().restore(id);
+    if (!context.mounted) return;
+    onFeedback(
+      res.message ??
+          (res.status == true
+              ? 'Record restored.'
+              : 'Failed to restore record.'),
+      isError: res.status != true,
+    );
+  }
+
+  Future<void> _confirmForceDelete(
+    BuildContext context,
+    JobApplicationTailoredCvModel item,
+  ) async {
+    final id = item.id;
+    if (id == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: kWhiteColor,
+        surfaceTintColor: kTransparentColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: kBorderColor, width: 1),
+        ),
+        title: Text(
+          'Delete Permanently',
+          style: textStyle.copyWith(
+            fontSize: 15,
+            fontWeight: bold,
+            color: kBlackColor,
+          ),
+        ),
+        content: Text(
+          'This ${item.moduleLabel} record cannot be restored after permanent deletion.',
+          style: textStyle.copyWith(fontSize: 12.5, color: kGreyColor),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(
+              'Cancel',
+              style: textStyle.copyWith(color: kTextMutedColor),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(
+              'Delete Forever',
+              style: textStyle.copyWith(color: kRedColor, fontWeight: semiBold),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+    final res = await context.read<JobApplicationTailoredCvCubit>().forceDelete(
+      id,
+    );
+    onFeedback(
+      res.message ??
+          (res.status == true
+              ? 'Record deleted permanently.'
+              : 'Failed to permanently delete record.'),
+      isError: res.status != true,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -5880,6 +5957,8 @@ class _JobApplicationTailoredCvCardWidget extends StatelessWidget {
                         item: item,
                         onOpenDetail: () => _openDetailSheet(context, item),
                         onDelete: () => _confirmDelete(context, item),
+                        onRestore: () => _confirmRestore(context, item),
+                        onForceDelete: () => _confirmForceDelete(context, item),
                         onFeedback: onFeedback,
                       ),
                     );
@@ -5900,12 +5979,16 @@ class _TailoredCvItemCard extends StatelessWidget {
   final JobApplicationTailoredCvModel item;
   final VoidCallback onOpenDetail;
   final VoidCallback onDelete;
+  final VoidCallback onRestore;
+  final VoidCallback onForceDelete;
   final void Function(String message, {bool isError}) onFeedback;
 
   const _TailoredCvItemCard({
     required this.item,
     required this.onOpenDetail,
     required this.onDelete,
+    required this.onRestore,
+    required this.onForceDelete,
     required this.onFeedback,
   });
 
@@ -5936,6 +6019,26 @@ class _TailoredCvItemCard extends StatelessWidget {
             Row(
               children: [
                 _TailoredCvStatusBadge(status: item.status),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: kWhiteColor,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: kBorderColor, width: 1),
+                  ),
+                  child: Text(
+                    item.moduleLabel,
+                    style: textStyle.copyWith(
+                      fontSize: 10,
+                      fontWeight: semiBold,
+                      color: kBlackColor,
+                    ),
+                  ),
+                ),
                 if (item.matchScore != null) ...[
                   const SizedBox(width: 6),
                   Container(
@@ -6098,7 +6201,7 @@ class _TailoredCvItemCard extends StatelessWidget {
                     backgroundColor: kWhiteColor,
                     onTap: onOpenDetail,
                   ),
-                  if (item.id != null) ...[
+                  if (item.id != null && !item.isDeleted) ...[
                     const SizedBox(width: 6),
                     _MiniIconOnlyAction(
                       icon: Icons.delete_outline,
@@ -6106,6 +6209,25 @@ class _TailoredCvItemCard extends StatelessWidget {
                       borderColor: kRedColor.withValues(alpha: 0.25),
                       backgroundColor: kRedColor.withValues(alpha: 0.06),
                       onTap: onDelete,
+                    ),
+                  ],
+                  if (item.id != null && item.isDeleted) ...[
+                    const SizedBox(width: 6),
+                    _MiniIconAction(
+                      icon: Icons.restore_outlined,
+                      label: 'Restore',
+                      color: kPrimaryColor,
+                      borderColor: kPrimaryColor.withValues(alpha: 0.3),
+                      backgroundColor: kPrimaryColor.withValues(alpha: 0.08),
+                      onTap: onRestore,
+                    ),
+                    const SizedBox(width: 6),
+                    _MiniIconOnlyAction(
+                      icon: Icons.delete_forever_outlined,
+                      color: kRedColor,
+                      borderColor: kRedColor.withValues(alpha: 0.25),
+                      backgroundColor: kRedColor.withValues(alpha: 0.06),
+                      onTap: onForceDelete,
                     ),
                   ],
                 ],
@@ -6264,11 +6386,54 @@ class _TailoredCvGenerateSheet extends StatefulWidget {
 
 class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
   final TextEditingController _modelController = TextEditingController();
+  final TextEditingController _templateController = TextEditingController();
+  final TextEditingController _toneController = TextEditingController();
+  final TextEditingController _maxPagesController = TextEditingController();
+
+  String _mode = 'application_kit';
+  String _language = 'en';
+  String _format = 'a4';
+  bool _generatePdf = true;
+  bool _isAsync = true;
   bool _isSubmitting = false;
+
+  final TextEditingController _cvTemplateController = TextEditingController();
+  final TextEditingController _cvToneController = TextEditingController();
+  final TextEditingController _clTemplateController = TextEditingController();
+  final TextEditingController _clToneController = TextEditingController();
+  String _cvFormat = '';
+  String _clFormat = '';
+
+  final Map<String, bool> _include = {
+    'cvIngest': true,
+    'tailoredCv': true,
+    'coverLetter': true,
+    'jobEvaluation': false,
+    'formAnswers': false,
+  };
+
+  Map<String, dynamic>? _buildOverride(
+    String template,
+    String tone,
+    String format,
+  ) {
+    final Map<String, dynamic> map = {};
+    if (template.trim().isNotEmpty) map['template'] = template.trim();
+    if (tone.trim().isNotEmpty) map['tone'] = tone.trim();
+    if (format == 'a4' || format == 'letter') map['format'] = format;
+    return map.isNotEmpty ? map : null;
+  }
 
   @override
   void dispose() {
     _modelController.dispose();
+    _templateController.dispose();
+    _toneController.dispose();
+    _maxPagesController.dispose();
+    _cvTemplateController.dispose();
+    _cvToneController.dispose();
+    _clTemplateController.dispose();
+    _clToneController.dispose();
     super.dispose();
   }
 
@@ -6279,29 +6444,133 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _isSubmitting = true);
 
-    final res = await context.read<JobApplicationTailoredCvCubit>().generate(
-      jobApplicationId: appId,
-      model: _modelController.text.trim(),
-    );
+    final cubit = context.read<JobApplicationTailoredCvCubit>();
+    final model = _modelController.text.trim();
+    final template = _templateController.text.trim();
+    final tone = _toneController.text.trim();
+    final maxPages = int.tryParse(_maxPagesController.text.trim());
+
+    ApiReturnValueModel<JobApplicationTailoredCvModel> res;
+    if (_mode == 'application_kit') {
+      final safeInclude = Map<String, bool>.from(_include)
+        ..['applyPrefill'] = false
+        ..['cvStudioRewrite'] = false;
+      res = await cubit.generateApplicationKit(
+        jobApplicationId: appId,
+        language: _language,
+        generatePdf: _generatePdf,
+        format: _format,
+        model: model,
+        template: template,
+        tone: tone,
+        include: safeInclude,
+        tailoredCv: _buildOverride(
+          _cvTemplateController.text,
+          _cvToneController.text,
+          _cvFormat,
+        ),
+        coverLetter: _buildOverride(
+          _clTemplateController.text,
+          _clToneController.text,
+          _clFormat,
+        ),
+      );
+    } else if (_mode == 'tailored_cv') {
+      res = await cubit.generateTailoredCv(
+        jobApplicationId: appId,
+        language: _language,
+        generatePdf: _generatePdf,
+        isAsync: _isAsync,
+        format: _format,
+        model: model,
+        template: template,
+        maxPages: maxPages,
+      );
+    } else {
+      res = await cubit.generateCoverLetter(
+        jobApplicationId: appId,
+        language: _language,
+        generatePdf: _generatePdf,
+        isAsync: _isAsync,
+        format: _format,
+        model: model,
+        template: template,
+      );
+    }
 
     if (!mounted) return;
     setState(() => _isSubmitting = false);
 
     if (res.status == true) {
       Navigator.pop(context, true);
-      widget.onFeedback(res.message ?? 'Tailored CV request sent to queue.');
+      widget.onFeedback(res.message ?? 'Generation request sent to queue.');
     } else {
       widget.onFeedback(
-        res.message ?? 'Failed to generate Tailored CV.',
+        res.message ?? 'Failed to start generation.',
         isError: true,
       );
     }
+  }
+
+  InputDecoration _fieldDecoration(String hint) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: textStyle.copyWith(fontSize: 12.5, color: kTextMutedColor),
+      filled: true,
+      fillColor: kWhiteColor,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(6),
+        borderSide: BorderSide(color: kBorderColor, width: 1),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(6),
+        borderSide: BorderSide(color: kDarkColor, width: 1.2),
+      ),
+    );
+  }
+
+  Widget _modeChip(String value, String label) {
+    final active = _mode == value;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _mode = value),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: active
+                ? kPrimaryColor.withValues(alpha: 0.1)
+                : kSurfaceMutedColor,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: active ? kPrimaryColor : kBorderColor,
+              width: 1,
+            ),
+          ),
+          child: Text(
+            label,
+            style: textStyle.copyWith(
+              fontSize: 11.5,
+              fontWeight: active ? bold : medium,
+              color: active ? kPrimaryColor : kBlackColor,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final position = widget.application.position ?? 'Untitled Position';
     final company = widget.application.company?.name ?? '';
+    final asyncLocked = _mode == 'application_kit';
+    final submitLabel = _mode == 'application_kit'
+        ? 'Generate Application Kit'
+        : (_mode == 'cover_letter'
+              ? 'Generate Cover Letter'
+              : 'Generate Tailored CV');
 
     return SafeArea(
       child: Padding(
@@ -6323,7 +6592,7 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Generate Tailored CV',
+                          'Generate Career-Ops',
                           style: textStyle.copyWith(
                             fontSize: 15,
                             fontWeight: bold,
@@ -6333,7 +6602,7 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
                         const SizedBox(height: 2),
                         Text(
                           company.isNotEmpty
-                              ? '$position • $company'
+                              ? '$position - $company'
                               : position,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -6352,35 +6621,83 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
                 ],
               ),
               const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: kSurfaceMutedColor,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: kBorderColor, width: 1),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.info_outline, size: 16, color: kDarkColor),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Uses your attached Google Drive CV and job sections (descriptions & form questions) to generate a tailored PDF CV, cover letter, and outreach notes.',
-                        style: textStyle.copyWith(
-                          fontSize: 11,
-                          height: 1.45,
-                          color: kGreyColor,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              Row(
+                children: [
+                  _modeChip('application_kit', 'App Kit'),
+                  const SizedBox(width: 8),
+                  _modeChip('tailored_cv', 'Tailored CV'),
+                  const SizedBox(width: 8),
+                  _modeChip('cover_letter', 'Cover Letter'),
+                ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Language',
+                          style: textStyle.copyWith(
+                            fontSize: 11.5,
+                            fontWeight: semiBold,
+                            color: kBlackColor,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        DropdownButtonFormField<String>(
+                          initialValue: _language,
+                          decoration: _fieldDecoration('en'),
+                          items: const [
+                            DropdownMenuItem(value: 'en', child: Text('English')),
+                            DropdownMenuItem(
+                              value: 'id',
+                              child: Text('Indonesia'),
+                            ),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _language = v ?? 'en'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'PDF Format',
+                          style: textStyle.copyWith(
+                            fontSize: 11.5,
+                            fontWeight: semiBold,
+                            color: kBlackColor,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        DropdownButtonFormField<String>(
+                          initialValue: _format,
+                          decoration: _fieldDecoration('a4'),
+                          items: const [
+                            DropdownMenuItem(value: 'a4', child: Text('A4')),
+                            DropdownMenuItem(
+                              value: 'letter',
+                              child: Text('Letter'),
+                            ),
+                          ],
+                          onChanged: (v) => setState(() => _format = v ?? 'a4'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
               Text(
-                'Custom AI Model (Optional)',
+                'Model (Optional)',
                 style: textStyle.copyWith(
-                  fontSize: 12,
+                  fontSize: 11.5,
                   fontWeight: semiBold,
                   color: kBlackColor,
                 ),
@@ -6389,41 +6706,244 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
               TextFormField(
                 controller: _modelController,
                 style: textStyle.copyWith(
-                  fontSize: 13,
+                  fontSize: 12.5,
                   fontWeight: medium,
                   color: kBlackColor,
                 ),
-                decoration: InputDecoration(
-                  hintText: 'Leave blank to use default model',
-                  hintStyle: textStyle.copyWith(
-                    fontSize: 13,
-                    color: kTextMutedColor,
-                  ),
-                  filled: true,
-                  fillColor: kWhiteColor,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 12,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: kBorderColor, width: 1),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: kDarkColor, width: 1.2),
-                  ),
+                decoration: _fieldDecoration('Leave blank for server default'),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Template (Optional)',
+                style: textStyle.copyWith(
+                  fontSize: 11.5,
+                  fontWeight: semiBold,
+                  color: kBlackColor,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _templateController,
+                style: textStyle.copyWith(
+                  fontSize: 12.5,
+                  fontWeight: medium,
+                  color: kBlackColor,
+                ),
+                decoration: _fieldDecoration('Leave blank for server default'),
+              ),
+              if (_mode == 'application_kit') ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Tone (Optional)',
+                  style: textStyle.copyWith(
+                    fontSize: 11.5,
+                    fontWeight: semiBold,
+                    color: kBlackColor,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                TextFormField(
+                  controller: _toneController,
+                  style: textStyle.copyWith(
+                    fontSize: 12.5,
+                    fontWeight: medium,
+                    color: kBlackColor,
+                  ),
+                  decoration: _fieldDecoration('e.g. concise professional'),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Include Modules',
+                  style: textStyle.copyWith(
+                    fontSize: 11.5,
+                    fontWeight: semiBold,
+                    color: kBlackColor,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: _include.keys.map((key) {
+                    final selected = _include[key] == true;
+                    return FilterChip(
+                      label: Text(
+                        key,
+                        style: textStyle.copyWith(fontSize: 11),
+                      ),
+                      selected: selected,
+                      selectedColor: kPrimaryColor.withValues(alpha: 0.1),
+                      checkmarkColor: kPrimaryColor,
+                      side: BorderSide(
+                        color: selected ? kPrimaryColor : kBorderColor,
+                      ),
+                      onSelected: (val) =>
+                          setState(() => _include[key] = val),
+                    );
+                  }).toList(),
+                ),
+                if (_include['tailoredCv'] == true) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'Override Tailored CV (Optional)',
+                    style: textStyle.copyWith(
+                      fontSize: 11.5,
+                      fontWeight: semiBold,
+                      color: kBlackColor,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _cvTemplateController,
+                    style: textStyle.copyWith(fontSize: 12),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      hintText: 'Template CV (optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _cvToneController,
+                    style: textStyle.copyWith(fontSize: 12),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      hintText: 'Tone CV (optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    initialValue: _cvFormat,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      labelText: 'Format CV (optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: '', child: Text('Default')),
+                      DropdownMenuItem(value: 'a4', child: Text('A4')),
+                      DropdownMenuItem(value: 'letter', child: Text('Letter')),
+                    ],
+                    onChanged: (val) => setState(() => _cvFormat = val ?? ''),
+                  ),
+                ],
+                if (_include['coverLetter'] == true) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'Override Cover Letter (Optional)',
+                    style: textStyle.copyWith(
+                      fontSize: 11.5,
+                      fontWeight: semiBold,
+                      color: kBlackColor,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _clTemplateController,
+                    style: textStyle.copyWith(fontSize: 12),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      hintText: 'Template Cover Letter (optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _clToneController,
+                    style: textStyle.copyWith(fontSize: 12),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      hintText: 'Tone Cover Letter (optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    initialValue: _clFormat,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      labelText: 'Format Cover Letter (optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: '', child: Text('Default')),
+                      DropdownMenuItem(value: 'a4', child: Text('A4')),
+                      DropdownMenuItem(value: 'letter', child: Text('Letter')),
+                    ],
+                    onChanged: (val) => setState(() => _clFormat = val ?? ''),
+                  ),
+                ],
+              ],
+              if (_mode == 'tailored_cv') ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Max Pages (Optional, 1-20)',
+                  style: textStyle.copyWith(
+                    fontSize: 11.5,
+                    fontWeight: semiBold,
+                    color: kBlackColor,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                TextFormField(
+                  controller: _maxPagesController,
+                  keyboardType: TextInputType.number,
+                  style: textStyle.copyWith(
+                    fontSize: 12.5,
+                    fontWeight: medium,
+                    color: kBlackColor,
+                  ),
+                  decoration: _fieldDecoration('Leave blank for default'),
+                ),
+              ],
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeThumbColor: kPrimaryColor,
+                title: Text(
+                  'Generate PDF',
+                  style: textStyle.copyWith(
+                    fontSize: 12.5,
+                    color: kBlackColor,
+                  ),
+                ),
+                value: _generatePdf,
+                onChanged: (v) => setState(() => _generatePdf = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeThumbColor: kPrimaryColor,
+                title: Text(
+                  'Async Queue',
+                  style: textStyle.copyWith(
+                    fontSize: 12.5,
+                    color: kBlackColor,
+                  ),
+                ),
+                subtitle: asyncLocked
+                    ? Text(
+                        'Always enabled for Application Kit.',
+                        style: textStyle.copyWith(
+                          fontSize: 11,
+                          color: kTextMutedColor,
+                        ),
+                      )
+                    : null,
+                value: asyncLocked ? true : _isAsync,
+                onChanged: asyncLocked
+                    ? null
+                    : (v) => setState(() => _isAsync = v),
+              ),
+              const SizedBox(height: 12),
               ButtonWidget(
-                text: 'Generate Tailored CV',
+                text: submitLabel,
                 loadingText: 'Queueing...',
                 icon: Icons.auto_awesome,
                 iconLeading: true,
                 isLoading: _isSubmitting,
                 color: kDarkColor,
-                borderRadius: 8,
+                borderRadius: 6,
                 onPressed: _submit,
               ),
             ],
