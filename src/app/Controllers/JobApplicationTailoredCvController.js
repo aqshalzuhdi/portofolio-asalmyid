@@ -476,25 +476,41 @@ class JobApplicationTailoredCvController extends Controller {
 
             var rawInclude = this._pickField(data, ["include"]);
             var parsedInclude = (rawInclude !== undefined && rawInclude !== null) ? this._parseJsonSafe(rawInclude, rawInclude) : null;
+            var includeCvIngest = true;
+            var includeJobEvaluation = false;
+            var includeFormAnswers = Boolean(context.formQuestions);
+
             if (parsedInclude && typeof parsedInclude === "object" && !Array.isArray(parsedInclude)) {
-                payload.include = parsedInclude;
                 if (parsedInclude.tailoredCv !== undefined) {
                     includeTailoredCv = parsedInclude.tailoredCv !== false;
                 }
                 if (parsedInclude.coverLetter !== undefined) {
                     includeCoverLetter = parsedInclude.coverLetter !== false;
                 }
-            } else {
-                payload.include = {
-                    cvIngest: true,
-                    tailoredCv: includeTailoredCv,
-                    coverLetter: includeCoverLetter,
-                    jobEvaluation: false,
-                    formAnswers: Boolean(context.formQuestions),
-                    applyPrefill: false,
-                    cvStudioRewrite: false
-                };
+                if (parsedInclude.cvIngest !== undefined) {
+                    includeCvIngest = parsedInclude.cvIngest !== false;
+                }
+                if (parsedInclude.jobEvaluation !== undefined) {
+                    includeJobEvaluation = parsedInclude.jobEvaluation === true;
+                }
+                if (parsedInclude.formAnswers !== undefined) {
+                    includeFormAnswers = parsedInclude.formAnswers === true && Boolean(context.formQuestions);
+                }
             }
+
+            if (!includeTailoredCv && !includeCoverLetter) {
+                return failResponse("Minimal satu modul (tailoredCv atau coverLetter) harus diaktifkan pada application-kit.", 422);
+            }
+
+            payload.include = {
+                cvIngest: includeCvIngest,
+                tailoredCv: includeTailoredCv,
+                coverLetter: includeCoverLetter,
+                jobEvaluation: includeJobEvaluation,
+                formAnswers: includeFormAnswers,
+                applyPrefill: false,
+                cvStudioRewrite: false
+            };
 
             if (includeTailoredCv) {
                 var cvModuleOpts = {
