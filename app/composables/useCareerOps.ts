@@ -35,28 +35,43 @@ export type CareerOpsListParams = {
     sort?: string
 }
 
+export type CareerOpsAnswer = {
+    question: string
+    answer: string
+    needsConfirmation?: boolean
+}
+
 export type CareerOpsRecord = {
     id: number
     job_application_id: number
     request_id?: string
     module?: string
-    is_async?: boolean
-    generate_pdf?: boolean
+    is_async?: boolean | null
+    generate_pdf?: boolean | null
+    username?: string
     status?: string
     reference_format?: string
     model?: string
+    model_scope?: string
     company?: string
     role?: string
     fit_summary?: string
     match_score?: number | string | null
     gaps?: string[] | string | null
-    answers?: unknown
-    outreach?: unknown
+    answers?: CareerOpsAnswer[] | string | null
+    outreach?: Record<string, unknown> | string | null
+    cv_payload?: Record<string, unknown> | string | null
     tailored_cv_markdown?: string
     cover_letter?: string
+    cv_pdf_file_name?: string
+    cv_pdf_file_id?: string
     cv_pdf_url?: string
+    cover_letter_pdf_file_name?: string
+    cover_letter_pdf_file_id?: string
     cover_letter_pdf_url?: string
     error_message?: string
+    pdf_errors?: string[] | string | null
+    generated_at?: string
     deleted_at?: string | null
     created_at?: string
     updated_at?: string
