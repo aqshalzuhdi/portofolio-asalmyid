@@ -127,6 +127,23 @@ var Route = (function () {
                 routeValues.push(ctx.routeParams[keys[i]]);
             }
         }
+        if (routeValues.length === 0 && /^(show|update|destroy|restore|forceDelete)$/.test(String(methodName || ""))) {
+            var fallbackBody = (ctx && typeof ctx.all === "function") ? ctx.all() : (ctx && ctx.body ? ctx.body : {});
+            var fallbackId = undefined;
+            if (fallbackBody && typeof fallbackBody === "object") {
+                if (fallbackBody.id !== undefined && fallbackBody.id !== null && String(fallbackBody.id).trim() !== "") {
+                    fallbackId = fallbackBody.id;
+                } else if (fallbackBody.data && typeof fallbackBody.data === "object" && fallbackBody.data.id !== undefined && fallbackBody.data.id !== null && String(fallbackBody.data.id).trim() !== "") {
+                    fallbackId = fallbackBody.data.id;
+                }
+            }
+            if (fallbackId === undefined && ctx && ctx.query && ctx.query.id !== undefined && ctx.query.id !== null && String(ctx.query.id).trim() !== "") {
+                fallbackId = ctx.query.id;
+            }
+            if (fallbackId !== undefined) {
+                routeValues.push(fallbackId);
+            }
+        }
         var callArgs = [ctx].concat(routeValues).concat(extraArgs || []);
         return ctrlObj[methodName].apply(ctrlObj, callArgs);
     }
