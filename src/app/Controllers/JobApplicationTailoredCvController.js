@@ -2162,6 +2162,50 @@ class JobApplicationTailoredCvController extends Controller {
         return null;
     }
 
+    _resolveOrCreateCompanyId(companyName, portalKey, applyUrl, location) {
+        var targetName = String(companyName || "").trim();
+        if (!targetName) {
+            targetName = portalKey ? "Career-Ops (" + portalKey + ")" : "Unknown Company";
+        }
+        var targetLower = targetName.toLowerCase();
+        var existingRows = [];
+        try {
+            var res = Company.all();
+            if (Array.isArray(res)) {
+                existingRows = res;
+            } else if (res && Array.isArray(res.data)) {
+                existingRows = res.data;
+            }
+        } catch (listErr) {
+            existingRows = [];
+        }
+        for (var i = 0; i < existingRows.length; i++) {
+            var row = existingRows[i];
+            if (row && row.name && String(row.name).trim().toLowerCase() === targetLower && row.id !== undefined && row.id !== null && String(row.id) !== "") {
+                return row.id;
+            }
+        }
+        var website = "";
+        if (applyUrl) {
+            var m = String(applyUrl).match(/^https?:\/\/[^/]+/i);
+            if (m) website = m[0];
+        }
+        var created = Company.create({
+            logo: "",
+            name: targetName,
+            email: "",
+            phone: "",
+            website: website,
+            industry: "Unknown",
+            address: String(location || "").trim(),
+            description: "Auto-created from Career-Ops job discovery."
+        });
+        if (created && created.status && created.data && created.data.id !== undefined && created.data.id !== null) {
+            return created.data.id;
+        }
+        return "";
+    }
+
     _handleJobDiscovered(body) {
         var data = body && body.data && typeof body.data === "object" ? body.data : body;
         var jobHash = String(this._pickField(data, ["jobHash", "job_hash"]) || "").trim();
@@ -2209,13 +2253,26 @@ class JobApplicationTailoredCvController extends Controller {
             if (applyUrl) notesParts.push("Apply URL: " + applyUrl);
             if (gateScore) notesParts.push("Score: " + gateScore);
 
+            var companyId = "";
+            try {
+                companyId = this._resolveOrCreateCompanyId(company, portalKey, applyUrl, location);
+            } catch (compErr) {
+                return failResponse("Gagal menyiapkan relasi company di sheets companies: " + (compErr && compErr.message ? compErr.message : String(compErr)), 500);
+            }
+            if (companyId === "" || companyId === null || companyId === undefined) {
+                return failResponse("Gagal membuat atau menemukan company_id di sheets companies.", 500);
+            }
+
             var createRes = JobApplication.create({
                 job_identity: jobHash ? "co_" + jobHash.slice(0, 16) : "",
+                company_id: companyId,
                 position: title,
+                job_type: "",
                 location: location,
                 source: portalKey || "career-ops",
                 apply_in: portalKey || "career-ops",
                 applied_at: "",
+                salary: 0,
                 notes: notesParts.join(" | "),
                 external_job_hash: jobHash,
                 source_portal_key: portalKey,
@@ -2249,6 +2306,7 @@ class JobApplicationTailoredCvController extends Controller {
                     ok: true,
                     duplicate: false,
                     id: appId,
+                    company_id: companyId,
                     gate_status: "PENDING_REVIEW",
                     fcm: fcm
                 }
