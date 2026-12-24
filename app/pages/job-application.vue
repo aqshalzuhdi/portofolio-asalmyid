@@ -22,7 +22,7 @@ const {
 } = useCurrencyFormat()
 const { jobApplicationStatusOptions, jobApplicationStatusToHtml } = useJobApplicationStatus()
 
-const { jobApplicationSectionTypeOptions, jobApplicationSectionItemTypeOptions } = useJobApplicationSectionTypeData();
+const { jobApplicationSectionTypeOptions, jobApplicationSectionTitleSuggestions, jobApplicationSectionItemTypeOptions } = useJobApplicationSectionTypeData();
 
 const isLoading = ref(false);
 
@@ -112,7 +112,7 @@ const formActivity = ref({
 const formSection = ref({
     id: '',
     job_application_id: 0,
-    section_type: '', //TEXT, HEADING, CALLOUT
+    section_type: 'TEXT',
     title: '',
     visibility: 1,
     display_order: 1,
@@ -121,7 +121,7 @@ const formSection = ref({
 const formSectionItem = ref({
     id: '',
     job_application_section_id: 0,
-    item_type: '', //PARAGRAPH, UNORDERED_LIST, ORDERED_LIST, CHECKLIST, QUOTE, CALLOUT
+    item_type: 'PARAGRAPH',
     content: '',
     display_order: 1,
 });
@@ -1844,7 +1844,10 @@ const jobApplicationSectionItemHandleDelete = async (id) => {
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Title</label>
-                        <input v-model="formSection.title" type="text" class="form-control" required />
+                        <input v-model="formSection.title" type="text" class="form-control" list="jobApplicationSectionTitleSuggestions" required />
+                        <datalist id="jobApplicationSectionTitleSuggestions">
+                            <option v-for="suggestion in jobApplicationSectionTitleSuggestions" :key="suggestion" :value="suggestion" />
+                        </datalist>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Display Order</label>
