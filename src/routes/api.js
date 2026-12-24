@@ -101,6 +101,9 @@ function registerRoutes() {
         Route.get("queue/logs", "QueueController@logs");
         Route.post("/queue/prune", "QueueController@prune");
 
+        Route.get("job-application/exists", "JobApplicationTailoredCvController@exists");
+        Route.match(["POST", "PUT", "PATCH"], "job-application/{id}/mark-applied", "JobApplicationTailoredCvController@markApplied");
+
         Route.post("job-application/{id}/application-kit", "JobApplicationTailoredCvController@applicationKit");
         Route.post("job-application/{id}/tailored-cv", "JobApplicationTailoredCvController@tailoredCv");
         Route.post("job-application/{id}/cover-letter", "JobApplicationTailoredCvController@coverLetter");
