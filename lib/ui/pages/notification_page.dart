@@ -357,36 +357,36 @@ class _NotificationItemCard extends StatelessWidget {
     this.onDismissed,
   });
 
-  Color _statusTextColor(String? status) {
-    switch ((status ?? '').toLowerCase()) {
-      case 'sent':
-        return kBlackColor;
-      case 'failed':
-        return kRedColor;
-      case 'processing':
-      case 'pending':
-      default:
-        return kDarkColor;
-    }
-  }
+  // Color _statusTextColor(String? status) {
+  //   switch ((status ?? '').toLowerCase()) {
+  //     case 'sent':
+  //       return kBlackColor;
+  //     case 'failed':
+  //       return kRedColor;
+  //     case 'processing':
+  //     case 'pending':
+  //     default:
+  //       return kDarkColor;
+  //   }
+  // }
 
-  Color _statusBorderColor(String? status) {
-    switch ((status ?? '').toLowerCase()) {
-      case 'failed':
-        return kRedColor.withValues(alpha: 0.4);
-      case 'sent':
-      case 'processing':
-      case 'pending':
-      default:
-        return const Color(0xFFE4E4E7);
-    }
-  }
+  // Color _statusBorderColor(String? status) {
+  //   switch ((status ?? '').toLowerCase()) {
+  //     case 'failed':
+  //       return kRedColor.withValues(alpha: 0.4);
+  //     case 'sent':
+  //     case 'processing':
+  //     case 'pending':
+  //     default:
+  //       return const Color(0xFFE4E4E7);
+  //   }
+  // }
 
   @override
   Widget build(BuildContext context) {
-    final statusText = (item.deliveryStatus ?? 'pending').toUpperCase();
-    final statusTextColor = _statusTextColor(item.deliveryStatus);
-    final statusBorderColor = _statusBorderColor(item.deliveryStatus);
+    // final statusText = (item.deliveryStatus ?? 'pending').toUpperCase();
+    // final statusTextColor = _statusTextColor(item.deliveryStatus);
+    // final statusBorderColor = _statusBorderColor(item.deliveryStatus);
 
     final card = InkWell(
       onTap: onTap,
@@ -442,26 +442,26 @@ class _NotificationItemCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFAFAFA),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: statusBorderColor, width: 1),
-                  ),
-                  child: Text(
-                    statusText,
-                    style: textStyle.copyWith(
-                      fontSize: 9,
-                      fontWeight: bold,
-                      color: statusTextColor,
-                    ),
-                  ),
-                ),
+                // const SizedBox(width: 8),
+                // Container(
+                //   padding: const EdgeInsets.symmetric(
+                //     horizontal: 7,
+                //     vertical: 3,
+                //   ),
+                //   decoration: BoxDecoration(
+                //     color: const Color(0xFFFAFAFA),
+                //     borderRadius: BorderRadius.circular(4),
+                //     border: Border.all(color: statusBorderColor, width: 1),
+                //   ),
+                //   child: Text(
+                //     statusText,
+                //     style: textStyle.copyWith(
+                //       fontSize: 9,
+                //       fontWeight: bold,
+                //       color: statusTextColor,
+                //     ),
+                //   ),
+                // ),
               ],
             ),
             if ((item.lastError ?? '').trim().isNotEmpty) ...[
