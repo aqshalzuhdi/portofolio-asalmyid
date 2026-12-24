@@ -34,6 +34,74 @@ const careerOpsPositionTitle = ref('');
 const historyModalOpen = ref(false);
 const historyJobAppId = ref(null);
 
+const gateFilter = ref('');
+const gateFilterOptions = [
+    { value: '', label: 'All' },
+    { value: 'PENDING_REVIEW', label: 'Pending Review' },
+    { value: 'APPLIED', label: 'Applied' },
+    { value: 'SKIPPED', label: 'Skipped' },
+];
+
+const escapeHtml = (value) => String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const safeExternalUrl = (raw) => {
+    const trimmed = String(raw ?? '').trim();
+    if (!trimmed) return '';
+    try {
+        const parsed = new URL(trimmed);
+        return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '';
+    } catch {
+        return '';
+    }
+};
+
+const renderGateBadge = (row) => {
+    const status = String(row?.gate_status ?? '').trim().toUpperCase();
+    if (!status) return '';
+
+    let label = status;
+    let style = 'background:#F4F4F5;color:#3F3F46;border:1px solid #D4D4D8;';
+    if (status === 'PENDING_REVIEW') {
+        label = 'PENDING REVIEW';
+        style = 'background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;';
+    } else if (status === 'APPLIED') {
+        label = 'APPLIED';
+        style = 'background:#F0FDFA;color:#0F766E;border:1px solid #99F6E4;';
+    } else if (status === 'SKIPPED') {
+        label = 'SKIPPED';
+        style = 'background:#F4F4F5;color:#52525B;border:1px solid #E4E4E7;';
+    }
+
+    const parts = [`<span class="badge" style="border-radius:4px;font-size:10px;font-weight:600;${style}">${escapeHtml(label)}</span>`];
+    const score = String(row?.gate_score ?? '').trim();
+    if (score) {
+        parts.push(`<span class="badge" style="border-radius:4px;font-size:10px;background:#FAFAFA;color:#18181B;border:1px solid #E4E4E7;">Score: ${escapeHtml(score)}</span>`);
+    }
+    const portal = String(row?.source_portal_key ?? '').trim();
+    if (portal) {
+        parts.push(`<span class="badge" style="border-radius:4px;font-size:10px;background:#FAFAFA;color:#52525B;border:1px solid #E4E4E7;">${escapeHtml(portal)}</span>`);
+    }
+    const safeUrl = safeExternalUrl(row?.source_apply_url);
+    if (safeUrl) {
+        parts.push(`<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="badge text-decoration-none" style="border-radius:4px;font-size:10px;background:#FFFFFF;color:#0F766E;border:1px solid #99F6E4;">Apply Link</a>`);
+    }
+
+    return `<div class="d-flex flex-wrap gap-1 mt-1">${parts.join('')}</div>`;
+};
+
+const setGateFilter = (value) => {
+    if (gateFilter.value === value) return;
+    gateFilter.value = value;
+    if (dataTableInstance) {
+        dataTableInstance.ajax.reload(null, true);
+    }
+};
+
 const tableRef = ref(null)
 let dataTableInstance = null
 
@@ -138,6 +206,8 @@ const initTable = async () => {
         $(tableRef.value).off('click', '.btn-career-ops')
         $(tableRef.value).off('click', '.btn-activity')
         $(tableRef.value).off('click', '.btn-history')
+        $(tableRef.value).off('click', '.btn-mark-applied')
+        $(tableRef.value).off('click', '.btn-mark-skipped')
         $(tableRef.value).off('click', '.btn-edit')
         $(tableRef.value).off('click', '.btn-delete')
 
@@ -181,7 +251,7 @@ const initTable = async () => {
                     }
                 }
 
-                return {
+                const params = {
                     draw: d.draw,
                     page: Math.floor(d.start / d.length) + 1,
                     per_page: d.length,
@@ -197,6 +267,10 @@ const initTable = async () => {
                         }
                     }))
                 };
+                if (gateFilter.value) {
+                    params.filter = { gate_status: gateFilter.value };
+                }
+                return params;
             },
             dataSrc: function (json) {
                 // json.recordsTotal = json.meta?.total ?? 0;
@@ -289,10 +363,12 @@ const initTable = async () => {
                 defaultContent: '-',
                 render: (data, type, row) => {
                     const latestActivity = row.job_application_activities?.[0];
-
-                    return latestActivity
+                    const activityHtml = latestActivity
                         ? jobApplicationStatusToHtml(latestActivity.status)
                         : '-';
+                    const gateHtml = renderGateBadge(row);
+
+                    return gateHtml ? `<div>${activityHtml}${gateHtml}</div>` : activityHtml;
                 }
             },
             {
@@ -313,7 +389,19 @@ const initTable = async () => {
                 orderable: false,
                 className: 'text-center align-middle',
                 render: function (data, type, row) {
-                    return `
+                    const gateStatus = String(row.gate_status ?? '').trim().toUpperCase();
+                    const gateButtons = gateStatus === 'PENDING_REVIEW'
+                        ? `
+                        <button type="button" title="Mark as Applied" class="btn btn-sm btn-outline-success btn-mark-applied me-1"
+                            data-id="${row.id}">
+                            <i class="mdi mdi-check"></i>
+                        </button>
+                        <button type="button" title="Skip Job" class="btn btn-sm btn-outline-secondary btn-mark-skipped me-1"
+                            data-id="${row.id}">
+                            <i class="mdi mdi-close"></i>
+                        </button>`
+                        : '';
+                    return `${gateButtons}
                         <button type="button" title="Career-Ops (Application Kit / Tailored CV / Cover Letter)" class="btn btn-sm btn-dark btn-career-ops me-1"
                             data-id="${row.id}">
                             <i class="uil-file-edit-alt"></i>
@@ -469,6 +557,22 @@ const initTable = async () => {
                 sectionModalNavigation.value = true;
                 sectionItemModalNavigation.value = false;
             }
+        })
+
+    $(tableRef.value).on(
+        'click.dt-custom',
+        '.btn-mark-applied',
+        function () {
+            const id = $(this).data('id')
+            handleGateTransition(id, 'APPLIED')
+        })
+
+    $(tableRef.value).on(
+        'click.dt-custom',
+        '.btn-mark-skipped',
+        function () {
+            const id = $(this).data('id')
+            handleGateTransition(id, 'SKIPPED')
         })
 
     $(tableRef.value).on(
@@ -1501,6 +1605,50 @@ const activityHandleFormSubmit = async (showMsgBox = true) => {
     }
 }
 
+const handleGateTransition = async (id, nextStatus) => {
+    const isApplied = nextStatus === 'APPLIED';
+    const confirmResult = await Swal.fire({
+        title: isApplied ? 'Mark as Applied?' : 'Skip this job?',
+        text: isApplied
+            ? 'Lowongan akan dipindahkan dari PENDING_REVIEW ke APPLIED dan tanggal applied_at akan diisi.'
+            : 'Lowongan akan ditandai SKIPPED dan tidak akan masuk daftar aktif review.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: isApplied ? 'Mark as Applied' : 'Skip',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: isApplied ? '#0F766E' : '#52525B',
+    });
+
+    if (!confirmResult.isConfirmed) return;
+
+    try {
+        const response = await apiFetch(`/job-application/${id}/mark-applied`, {
+            method: 'POST',
+            body: { gate_status: nextStatus },
+        });
+        if (response?.status === false) {
+            throw new Error(response?.message || 'Gagal memperbarui status gate.');
+        }
+        Swal.fire({
+            icon: 'success',
+            title: isApplied ? 'Marked as Applied' : 'Marked as Skipped',
+            timer: 1500,
+            showConfirmButton: false,
+        });
+        if (dataTableInstance) {
+            dataTableInstance.ajax.reload(null, false);
+        }
+    } catch (error) {
+        if (isUnauthorizedError(error)) return;
+        console.error('Gagal memperbarui gate_status:', error);
+        Swal.fire({
+            icon: 'error',
+            title: 'Gagal',
+            text: error?.data?.message || error?.message || 'Terjadi kesalahan saat memperbarui status gate.',
+        });
+    }
+};
+
 const handleDelete = async (id) => {
     const result = await Swal.fire({
         title: 'Apakah kamu yakin?',
@@ -1722,6 +1870,22 @@ const jobApplicationSectionItemHandleDelete = async (id) => {
             </div>
             <!-- end page title -->
             <div class="card">
+                <div class="card-body pb-0 pt-3">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="text-muted small fw-semibold me-1">Gate:</span>
+                        <button
+                            v-for="opt in gateFilterOptions"
+                            :key="opt.value || 'all'"
+                            type="button"
+                            class="btn btn-sm"
+                            :style="gateFilter === opt.value
+                                ? 'background:#18181B;color:#FFFFFF;border:1px solid #18181B;border-radius:6px;'
+                                : 'background:#FFFFFF;color:#3F3F46;border:1px solid #E4E4E7;border-radius:6px;'"
+                            @click="setGateFilter(opt.value)">
+                            {{ opt.label }}
+                        </button>
+                    </div>
+                </div>
                 <div class="card-body py-0">
                     <table ref="tableRef" class="table table-centered dt-responsive nowrap w-100">
                         <thead class="table-light">
