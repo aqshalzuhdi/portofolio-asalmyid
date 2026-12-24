@@ -362,14 +362,60 @@ const handleDelete = async (id: number) => {
         confirmButtonColor: '#d33'
     })
     if (!confirm.isConfirmed) return
-    await careerOps.deleteRecord(id)
-    if (selectedRecord.value?.id === id) selectedRecord.value = null
-    reloadHistoryTable()
+    try {
+        const res = await careerOps.deleteRecord(id)
+        if (!res || res.status === false) {
+            await Swal.fire({
+                icon: 'error',
+                title: 'Gagal',
+                text: res?.message || 'Gagal menghapus record.'
+            })
+            return
+        }
+        if (selectedRecord.value?.id === id) selectedRecord.value = null
+        reloadHistoryTable()
+        await Swal.fire({
+            icon: 'success',
+            title: 'Berhasil',
+            text: res?.message || `Record #${id} berhasil dipindahkan ke trash.`,
+            timer: 1800,
+            showConfirmButton: false
+        })
+    } catch (error: any) {
+        await Swal.fire({
+            icon: 'error',
+            title: 'Gagal',
+            text: extractErrorMessage(error)
+        })
+    }
 }
 
 const handleRestore = async (id: number) => {
-    await careerOps.restoreRecord(id)
-    reloadHistoryTable()
+    try {
+        const res = await careerOps.restoreRecord(id)
+        if (!res || res.status === false) {
+            await Swal.fire({
+                icon: 'error',
+                title: 'Gagal',
+                text: res?.message || 'Gagal memulihkan record.'
+            })
+            return
+        }
+        reloadHistoryTable()
+        await Swal.fire({
+            icon: 'success',
+            title: 'Berhasil',
+            text: res?.message || `Record #${id} berhasil dipulihkan.`,
+            timer: 1800,
+            showConfirmButton: false
+        })
+    } catch (error: any) {
+        await Swal.fire({
+            icon: 'error',
+            title: 'Gagal',
+            text: extractErrorMessage(error)
+        })
+    }
 }
 
 const handleForceDelete = async (id: number) => {
@@ -383,9 +429,32 @@ const handleForceDelete = async (id: number) => {
         confirmButtonColor: '#d33'
     })
     if (!confirm.isConfirmed) return
-    await careerOps.forceDeleteRecord(id)
-    if (selectedRecord.value?.id === id) selectedRecord.value = null
-    reloadHistoryTable()
+    try {
+        const res = await careerOps.forceDeleteRecord(id)
+        if (!res || res.status === false) {
+            await Swal.fire({
+                icon: 'error',
+                title: 'Gagal',
+                text: res?.message || 'Gagal menghapus permanen record.'
+            })
+            return
+        }
+        if (selectedRecord.value?.id === id) selectedRecord.value = null
+        reloadHistoryTable()
+        await Swal.fire({
+            icon: 'success',
+            title: 'Berhasil',
+            text: res?.message || `Record #${id} berhasil dihapus permanen.`,
+            timer: 1800,
+            showConfirmButton: false
+        })
+    } catch (error: any) {
+        await Swal.fire({
+            icon: 'error',
+            title: 'Gagal',
+            text: extractErrorMessage(error)
+        })
+    }
 }
 
 
