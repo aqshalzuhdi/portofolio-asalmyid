@@ -2359,6 +2359,18 @@ class JobApplicationTailoredCvController extends Controller {
         var jobHash = String(params.jobHash || params.job_hash || "").trim();
         var applyUrl = String(params.applyUrl || params.apply_url || "").trim();
 
+        var expectedToken = CONFIG.getOptional("CAREER_OPS_CALLBACK_TOKEN", "");
+        var extracted = this._extractWebhookPayload(request);
+        var incomingToken = extracted.callbackToken;
+
+        if (!expectedToken) {
+            return failResponse("Webhook callback token is not configured.", 500);
+        }
+
+        if (!this._constantTimeEquals(incomingToken, expectedToken)) {
+            return failResponse("Invalid callback token.", 401);
+        }
+
         if (!jobHash && !applyUrl) {
             return failResponse("Parameter jobHash atau applyUrl wajib diisi.", 400);
         }
