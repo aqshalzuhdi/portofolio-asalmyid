@@ -118,6 +118,14 @@ class JobApplicationTailoredCvCubit
     Map<String, bool>? include,
     Map<String, dynamic>? tailoredCv,
     Map<String, dynamic>? coverLetter,
+    String cvIngestLanguage = '',
+    String jobEvaluationLanguage = '',
+    String formAnswersLanguage = '',
+    String applyPrefillLanguage = '',
+    String cvStudioRewriteLanguage = '',
+    List<String>? formQuestions,
+    String company = '',
+    String role = '',
   }) async {
     final result = await JobApplicationTailoredCvService()
         .generateApplicationKit(
@@ -131,6 +139,14 @@ class JobApplicationTailoredCvCubit
           include: include,
           tailoredCv: tailoredCv,
           coverLetter: coverLetter,
+          cvIngestLanguage: cvIngestLanguage,
+          jobEvaluationLanguage: jobEvaluationLanguage,
+          formAnswersLanguage: formAnswersLanguage,
+          applyPrefillLanguage: applyPrefillLanguage,
+          cvStudioRewriteLanguage: cvStudioRewriteLanguage,
+          formQuestions: formQuestions,
+          company: company,
+          role: role,
         );
 
     if (result.status == true && !isClosed) {

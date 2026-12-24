@@ -6403,6 +6403,13 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
   final TextEditingController _clToneController = TextEditingController();
   String _cvFormat = '';
   String _clFormat = '';
+  String _cvLanguage = '';
+  String _clLanguage = '';
+  String _cvIngestLanguage = '';
+  String _jobEvaluationLanguage = '';
+  String _formAnswersLanguage = '';
+  final TextEditingController _formQuestionsController =
+      TextEditingController();
 
   final Map<String, bool> _include = {
     'cvIngest': true,
@@ -6412,16 +6419,19 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
     'formAnswers': false,
   };
 
-  Map<String, dynamic>? _buildOverride(
+  Map<String, dynamic> _buildOverride(
     String template,
     String tone,
     String format,
+    String lang,
   ) {
-    final Map<String, dynamic> map = {};
+    final Map<String, dynamic> map = {
+      'language': lang.trim().isNotEmpty ? lang.trim() : _language,
+    };
     if (template.trim().isNotEmpty) map['template'] = template.trim();
     if (tone.trim().isNotEmpty) map['tone'] = tone.trim();
     if (format == 'a4' || format == 'letter') map['format'] = format;
-    return map.isNotEmpty ? map : null;
+    return map;
   }
 
   @override
@@ -6434,6 +6444,7 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
     _cvToneController.dispose();
     _clTemplateController.dispose();
     _clToneController.dispose();
+    _formQuestionsController.dispose();
     super.dispose();
   }
 
@@ -6468,12 +6479,26 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
           _cvTemplateController.text,
           _cvToneController.text,
           _cvFormat,
+          _cvLanguage,
         ),
         coverLetter: _buildOverride(
           _clTemplateController.text,
           _clToneController.text,
           _clFormat,
+          _clLanguage,
         ),
+        cvIngestLanguage: _cvIngestLanguage,
+        jobEvaluationLanguage: _jobEvaluationLanguage,
+        formAnswersLanguage: _formAnswersLanguage,
+        applyPrefillLanguage: _language,
+        cvStudioRewriteLanguage: _language,
+        formQuestions: _formQuestionsController.text
+            .split('\n')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList(),
+        company: widget.application.company?.name ?? '',
+        role: widget.application.position ?? '',
       );
     } else if (_mode == 'tailored_cv') {
       res = await cubit.generateTailoredCv(
@@ -6827,6 +6852,24 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
                     ],
                     onChanged: (val) => setState(() => _cvFormat = val ?? ''),
                   ),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    initialValue: _cvLanguage,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      labelText: 'Language CV (optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: '', child: Text('Follow global')),
+                      DropdownMenuItem(value: 'en', child: Text('English (en)')),
+                      DropdownMenuItem(
+                        value: 'id',
+                        child: Text('Indonesia (id)'),
+                      ),
+                    ],
+                    onChanged: (val) => setState(() => _cvLanguage = val ?? ''),
+                  ),
                 ],
                 if (_include['coverLetter'] == true) ...[
                   const SizedBox(height: 12),
@@ -6872,6 +6915,94 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
                       DropdownMenuItem(value: 'letter', child: Text('Letter')),
                     ],
                     onChanged: (val) => setState(() => _clFormat = val ?? ''),
+                  ),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    initialValue: _clLanguage,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      labelText: 'Language Cover Letter (optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: '', child: Text('Follow global')),
+                      DropdownMenuItem(value: 'en', child: Text('English (en)')),
+                      DropdownMenuItem(
+                        value: 'id',
+                        child: Text('Indonesia (id)'),
+                      ),
+                    ],
+                    onChanged: (val) => setState(() => _clLanguage = val ?? ''),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: _cvIngestLanguage,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'Language CV Ingest (optional)',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: '', child: Text('Follow global')),
+                    DropdownMenuItem(value: 'en', child: Text('English (en)')),
+                    DropdownMenuItem(
+                      value: 'id',
+                      child: Text('Indonesia (id)'),
+                    ),
+                  ],
+                  onChanged: (val) =>
+                      setState(() => _cvIngestLanguage = val ?? ''),
+                ),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<String>(
+                  initialValue: _jobEvaluationLanguage,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'Language Job Evaluation (optional)',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: '', child: Text('Follow global')),
+                    DropdownMenuItem(value: 'en', child: Text('English (en)')),
+                    DropdownMenuItem(
+                      value: 'id',
+                      child: Text('Indonesia (id)'),
+                    ),
+                  ],
+                  onChanged: (val) =>
+                      setState(() => _jobEvaluationLanguage = val ?? ''),
+                ),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<String>(
+                  initialValue: _formAnswersLanguage,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'Language Form Answers (optional)',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: '', child: Text('Follow global')),
+                    DropdownMenuItem(value: 'en', child: Text('English (en)')),
+                    DropdownMenuItem(
+                      value: 'id',
+                      child: Text('Indonesia (id)'),
+                    ),
+                  ],
+                  onChanged: (val) =>
+                      setState(() => _formAnswersLanguage = val ?? ''),
+                ),
+                if (_include['formAnswers'] == true) ...[
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _formQuestionsController,
+                    maxLines: 3,
+                    style: textStyle.copyWith(fontSize: 12),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      hintText: 'Form questions (1 per line, optional)',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
                 ],
               ],
