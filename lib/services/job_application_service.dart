@@ -7,6 +7,7 @@ class JobApplicationService {
     String page = '1',
     String perPage = '6',
     String? search,
+    String? gateStatus,
     bool onlyTrashed = false,
   }) async {
     final result = await ApiService().exec(
@@ -18,6 +19,8 @@ class JobApplicationService {
         'per_page': perPage,
         'sort': '-id',
         if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+        if (gateStatus != null && gateStatus.trim().isNotEmpty)
+          'filter[gate_status]': gateStatus.trim().toUpperCase(),
         if (onlyTrashed) 'only_trashed': 'true',
       },
     );
@@ -226,6 +229,44 @@ class JobApplicationService {
       data: false,
       message:
           ApiService()._extractErrorMessage(result, fallback: 'Failed to permanently delete job application.'),
+      exception: result['exception'] ?? {'status': false},
+    );
+  }
+
+  Future<ApiReturnValueModel<bool>> markApplied(
+    int id, {
+    String gateStatus = 'APPLIED',
+  }) async {
+    final normalized = gateStatus.trim().toUpperCase() == 'SKIPPED'
+        ? 'SKIPPED'
+        : 'APPLIED';
+    final result = await ApiService().exec(
+      '$action/$id/mark-applied',
+      HttpMethod.POST,
+      param: jsonEncode({
+        'session': await Session.getSession(),
+        'gate_status': normalized,
+      }),
+    );
+
+    if (result['status'] == true) {
+      return ApiReturnValueModel(
+        status: true,
+        data: true,
+        message: result['message'] ??
+            (normalized == 'SKIPPED'
+                ? 'Job marked as skipped.'
+                : 'Job marked as applied.'),
+      );
+    }
+
+    return ApiReturnValueModel(
+      status: false,
+      data: false,
+      message: ApiService()._extractErrorMessage(
+        result,
+        fallback: 'Failed to update job gate status.',
+      ),
       exception: result['exception'] ?? {'status': false},
     );
   }
