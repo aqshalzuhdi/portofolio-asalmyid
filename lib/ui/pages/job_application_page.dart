@@ -14,6 +14,7 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
   Timer? _searchDebounce;
   bool _onlyTrashed = false;
   bool _isSearching = false;
+  String _gateFilter = '';
 
   @override
   void initState() {
@@ -57,13 +58,25 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
     setState(() => _onlyTrashed = trashed);
     context.read<JobApplicationCubit>().fetch(
       search: _searchController.text,
+      gateStatus: _gateFilter,
       onlyTrashed: trashed,
+    );
+  }
+
+  void _onSwitchGateFilter(String gateStatus) {
+    if (_gateFilter == gateStatus) return;
+    setState(() => _gateFilter = gateStatus);
+    context.read<JobApplicationCubit>().fetch(
+      search: _searchController.text,
+      gateStatus: gateStatus,
+      onlyTrashed: Config.isDebug ? _onlyTrashed : false,
     );
   }
 
   Future<void> _onRefresh() async {
     await context.read<JobApplicationCubit>().fetch(
       search: _searchController.text,
+      gateStatus: _gateFilter,
       onlyTrashed: Config.isDebug ? _onlyTrashed : false,
     );
   }
@@ -264,7 +277,9 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
         child: const Icon(Icons.add),
       ),
       children: [
-        if (showTrashTab) ...[_buildTrashTabs(), const SizedBox(height: 12)],
+        if (showTrashTab) ...[_buildTrashTabs(), const SizedBox(height: 10)],
+        _buildGateFilterBar(),
+        const SizedBox(height: 12),
         BlocBuilder<JobApplicationCubit, JobApplicationState>(
           builder: (context, state) {
             if (state is JobApplicationInitial) {
@@ -335,6 +350,38 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
                                 .forceDeleteJobApplication(application.id!),
                           );
                         },
+                        onMarkApplied: () {
+                          if (application.id == null) return;
+                          _confirmAction(
+                            title: 'Mark as Applied',
+                            message:
+                                'Move "${application.position ?? 'this job'}" from PENDING_REVIEW to APPLIED?',
+                            confirmLabel: 'Mark as Applied',
+                            confirmColor: kSuccessColor,
+                            action: () => context
+                                .read<JobApplicationCubit>()
+                                .markGateStatus(
+                                  application.id!,
+                                  gateStatus: 'APPLIED',
+                                ),
+                          );
+                        },
+                        onSkipGate: () {
+                          if (application.id == null) return;
+                          _confirmAction(
+                            title: 'Skip Job',
+                            message:
+                                'Mark "${application.position ?? 'this job'}" as SKIPPED?',
+                            confirmLabel: 'Skip',
+                            confirmColor: kGreyColor,
+                            action: () => context
+                                .read<JobApplicationCubit>()
+                                .markGateStatus(
+                                  application.id!,
+                                  gateStatus: 'SKIPPED',
+                                ),
+                          );
+                        },
                       ),
                     );
                   }),
@@ -358,6 +405,52 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
           },
         ),
       ],
+    );
+  }
+
+  Widget _buildGateFilterBar() {
+    const options = <MapEntry<String, String>>[
+      MapEntry('', 'All'),
+      MapEntry('PENDING_REVIEW', 'Pending'),
+      MapEntry('APPLIED', 'Applied'),
+      MapEntry('SKIPPED', 'Skipped'),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: options.map((entry) {
+          final selected = _gateFilter == entry.key;
+          return Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: InkWell(
+              onTap: () => _onSwitchGateFilter(entry.key),
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: selected ? kDarkColor : kWhiteColor,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: selected ? kDarkColor : kBorderColor,
+                    width: 1,
+                  ),
+                ),
+                child: Text(
+                  entry.value,
+                  style: textStyle.copyWith(
+                    fontSize: 12,
+                    fontWeight: semiBold,
+                    color: selected ? kWhiteColor : kBlackColor,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
     );
   }
 
@@ -496,6 +589,8 @@ class _JobApplicationCard extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onRestore;
   final VoidCallback onForceDelete;
+  final VoidCallback onMarkApplied;
+  final VoidCallback onSkipGate;
 
   const _JobApplicationCard({
     required this.application,
@@ -505,6 +600,8 @@ class _JobApplicationCard extends StatelessWidget {
     required this.onDelete,
     required this.onRestore,
     required this.onForceDelete,
+    required this.onMarkApplied,
+    required this.onSkipGate,
   });
 
   @override
@@ -624,6 +721,45 @@ class _JobApplicationCard extends StatelessWidget {
                   ),
                 ],
               ),
+              if (application.normalizedGateStatus.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _JobApplicationTag(
+                      icon: application.isPendingReview
+                          ? Icons.pending_actions_outlined
+                          : (application.isGateApplied
+                                ? Icons.check_circle_outline
+                                : Icons.block_outlined),
+                      text: application.normalizedGateStatus.replaceAll('_', ' '),
+                    ),
+                    if ((application.gateScore ?? '').trim().isNotEmpty)
+                      _JobApplicationTag(
+                        icon: Icons.analytics_outlined,
+                        text: 'Score: ${application.gateScore!.trim()}',
+                      ),
+                    if ((application.sourcePortalKey ?? '').trim().isNotEmpty)
+                      _JobApplicationTag(
+                        icon: Icons.public_outlined,
+                        text: application.sourcePortalKey!.trim(),
+                      ),
+                    if (application.hasSafeApplyUrl)
+                      InkWell(
+                        onTap: () => UrlLauncherHelper.openUrl(
+                          context,
+                          application.sourceApplyUrl!.trim(),
+                        ),
+                        borderRadius: BorderRadius.circular(4),
+                        child: const _JobApplicationTag(
+                          icon: Icons.open_in_new,
+                          text: 'Apply Link',
+                        ),
+                      ),
+                  ],
+                ),
+              ],
               if (jobIdentity.isNotEmpty ||
                   location.isNotEmpty ||
                   jobType.isNotEmpty ||
@@ -704,6 +840,34 @@ class _JobApplicationCard extends StatelessWidget {
               const SizedBox(height: 12),
               Divider(height: 1, thickness: 1, color: kSurfaceMutedColor),
               const SizedBox(height: 10),
+              if (!isTrashed && application.isPendingReview) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: _CardActionButton(
+                        label: 'Mark as Applied',
+                        icon: Icons.check_outlined,
+                        textColor: kSuccessColor,
+                        borderColor: kSuccessColor.withValues(alpha: 0.35),
+                        backgroundColor: kSuccessColor.withValues(alpha: 0.08),
+                        onTap: onMarkApplied,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _CardActionButton(
+                        label: 'Skip',
+                        icon: Icons.close_outlined,
+                        textColor: kGreyColor,
+                        borderColor: kBorderColor,
+                        backgroundColor: kSurfaceMutedColor,
+                        onTap: onSkipGate,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+              ],
               Row(
                 children: isTrashed
                     ? [

@@ -13,17 +13,20 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
   int _lastPage = 1;
   bool _isNextPage = false;
   String _search = '';
+  String _gateStatus = '';
   String _perPage = '10';
   bool _onlyTrashed = false;
   int _requestId = 0;
 
   bool get onlyTrashed => _onlyTrashed;
   String get search => _search;
+  String get gateStatus => _gateStatus;
 
   Future<void> fetch({
     String page = '1',
     String perPage = '10',
     String search = '',
+    String gateStatus = '',
     bool onlyTrashed = false,
     bool silent = false,
   }) async {
@@ -34,6 +37,7 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
       _lastPage = 1;
       _isNextPage = false;
       _search = search;
+      _gateStatus = gateStatus;
       _perPage = perPage;
       _onlyTrashed = onlyTrashed;
 
@@ -45,6 +49,7 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
         page: page,
         perPage: perPage,
         search: search,
+        gateStatus: gateStatus,
         onlyTrashed: onlyTrashed,
       );
 
@@ -104,6 +109,7 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
         page: nextPage.toString(),
         perPage: _perPage,
         search: _search,
+        gateStatus: _gateStatus,
         onlyTrashed: _onlyTrashed,
       );
 
@@ -192,6 +198,27 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
     final result = await JobApplicationService().forceDelete(id);
     if (result.status == true && !isClosed) {
       _removeFromCurrentList(id);
+    }
+    return result;
+  }
+
+  Future<ApiReturnValueModel<bool>> markGateStatus(
+    int id, {
+    required String gateStatus,
+  }) async {
+    final result = await JobApplicationService().markApplied(
+      id,
+      gateStatus: gateStatus,
+    );
+    if (result.status == true && !isClosed) {
+      await fetch(
+        page: '1',
+        perPage: _perPage,
+        search: _search,
+        gateStatus: _gateStatus,
+        onlyTrashed: _onlyTrashed,
+        silent: true,
+      );
     }
     return result;
   }

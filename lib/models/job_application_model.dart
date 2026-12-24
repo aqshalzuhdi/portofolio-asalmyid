@@ -9,6 +9,12 @@ class JobApplicationModel extends Equatable {
   final String? cvAiUrl;
   final String? coverLetterAiFilename;
   final String? coverLetterAiUrl;
+  final String? externalJobHash;
+  final String? sourcePortalKey;
+  final String? sourceApplyUrl;
+  final String? gateStatus;
+  final String? gateScore;
+  final String? discoveredAt;
   final int? companyId;
   final String? position;
   final String? jobType;
@@ -35,6 +41,12 @@ class JobApplicationModel extends Equatable {
     this.cvAiUrl,
     this.coverLetterAiFilename,
     this.coverLetterAiUrl,
+    this.externalJobHash,
+    this.sourcePortalKey,
+    this.sourceApplyUrl,
+    this.gateStatus,
+    this.gateScore,
+    this.discoveredAt,
     this.companyId,
     this.position,
     this.jobType,
@@ -67,6 +79,23 @@ class JobApplicationModel extends Equatable {
       (coverLetterAiUrl ?? '').trim().isNotEmpty ||
       (coverLetterAiFilename ?? '').trim().isNotEmpty;
 
+  String get normalizedGateStatus => (gateStatus ?? '').trim().toUpperCase();
+
+  bool get isPendingReview => normalizedGateStatus == 'PENDING_REVIEW';
+
+  bool get isGateApplied => normalizedGateStatus == 'APPLIED';
+
+  bool get isGateSkipped => normalizedGateStatus == 'SKIPPED';
+
+  bool get hasSafeApplyUrl {
+    final raw = (sourceApplyUrl ?? '').trim();
+    if (raw.isEmpty) return false;
+    final uri = Uri.tryParse(raw);
+    return uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host.isNotEmpty;
+  }
+
   int get latestStatus {
     if (jobApplicationActivities != null &&
         jobApplicationActivities!.isNotEmpty) {
@@ -95,6 +124,12 @@ class JobApplicationModel extends Equatable {
           data['cover_letter_ai_filename'],
         ),
         coverLetterAiUrl: Utils.toStringSafe(data['cover_letter_ai_url']),
+        externalJobHash: Utils.toStringSafe(data['external_job_hash']),
+        sourcePortalKey: Utils.toStringSafe(data['source_portal_key']),
+        sourceApplyUrl: Utils.toStringSafe(data['source_apply_url']),
+        gateStatus: Utils.toStringSafe(data['gate_status']),
+        gateScore: Utils.toStringSafe(data['gate_score']),
+        discoveredAt: Utils.toStringSafe(data['discovered_at']),
         companyId: Utils.toIntSafe(data['company_id']),
         position: Utils.toStringSafe(data['position']),
         jobType: Utils.toStringSafe(data['job_type']),
@@ -162,6 +197,12 @@ class JobApplicationModel extends Equatable {
     String? cvAiUrl,
     String? coverLetterAiFilename,
     String? coverLetterAiUrl,
+    String? externalJobHash,
+    String? sourcePortalKey,
+    String? sourceApplyUrl,
+    String? gateStatus,
+    String? gateScore,
+    String? discoveredAt,
     int? companyId,
     String? position,
     String? jobType,
@@ -189,6 +230,12 @@ class JobApplicationModel extends Equatable {
       coverLetterAiFilename:
           coverLetterAiFilename ?? this.coverLetterAiFilename,
       coverLetterAiUrl: coverLetterAiUrl ?? this.coverLetterAiUrl,
+      externalJobHash: externalJobHash ?? this.externalJobHash,
+      sourcePortalKey: sourcePortalKey ?? this.sourcePortalKey,
+      sourceApplyUrl: sourceApplyUrl ?? this.sourceApplyUrl,
+      gateStatus: gateStatus ?? this.gateStatus,
+      gateScore: gateScore ?? this.gateScore,
+      discoveredAt: discoveredAt ?? this.discoveredAt,
       companyId: companyId ?? this.companyId,
       position: position ?? this.position,
       jobType: jobType ?? this.jobType,
@@ -220,6 +267,12 @@ class JobApplicationModel extends Equatable {
     cvAiUrl,
     coverLetterAiFilename,
     coverLetterAiUrl,
+    externalJobHash,
+    sourcePortalKey,
+    sourceApplyUrl,
+    gateStatus,
+    gateScore,
+    discoveredAt,
     companyId,
     position,
     jobType,
