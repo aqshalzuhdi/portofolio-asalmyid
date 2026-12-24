@@ -125,7 +125,18 @@ class JobApplicationTailoredCvService {
     Map<String, bool>? include,
     Map<String, dynamic>? tailoredCv,
     Map<String, dynamic>? coverLetter,
+    String cvIngestLanguage = '',
+    String jobEvaluationLanguage = '',
+    String formAnswersLanguage = '',
+    String applyPrefillLanguage = '',
+    String cvStudioRewriteLanguage = '',
+    List<String>? formQuestions,
+    String company = '',
+    String role = '',
   }) async {
+    final String defaultLang = language.trim().isNotEmpty
+        ? language.trim()
+        : 'en';
     final Map<String, bool> safeInclude = {
       'cvIngest': include?['cvIngest'] ?? true,
       'tailoredCv': include?['tailoredCv'] ?? true,
@@ -137,22 +148,66 @@ class JobApplicationTailoredCvService {
     };
     final Map<String, dynamic> body = {
       'session': await Session.getSession(),
-      'language': language.trim().isNotEmpty ? language.trim() : 'en',
+      'language': defaultLang,
       'generate_pdf': generatePdf,
       'format': format == 'letter' ? 'letter' : 'a4',
       'model': model.trim(),
       'template': template.trim(),
+      'company': company.trim(),
+      'role': role.trim(),
       'include': safeInclude,
+      'cvIngest': {
+        'language': cvIngestLanguage.trim().isNotEmpty
+            ? cvIngestLanguage.trim()
+            : defaultLang,
+      },
+      'jobEvaluation': {
+        'language': jobEvaluationLanguage.trim().isNotEmpty
+            ? jobEvaluationLanguage.trim()
+            : defaultLang,
+      },
+      'formAnswers': {
+        'language': formAnswersLanguage.trim().isNotEmpty
+            ? formAnswersLanguage.trim()
+            : defaultLang,
+      },
+      'applyPrefill': {
+        'language': applyPrefillLanguage.trim().isNotEmpty
+            ? applyPrefillLanguage.trim()
+            : defaultLang,
+      },
+      'cvStudioRewrite': {
+        'language': cvStudioRewriteLanguage.trim().isNotEmpty
+            ? cvStudioRewriteLanguage.trim()
+            : defaultLang,
+      },
     };
     if (tone.trim().isNotEmpty) {
       body['tone'] = tone.trim();
     }
-    if (tailoredCv != null && tailoredCv.isNotEmpty) {
-      body['tailoredCv'] = tailoredCv;
+    if (formQuestions != null) {
+      final cleanedQuestions = formQuestions
+          .map((q) => q.trim())
+          .where((q) => q.isNotEmpty)
+          .toList();
+      if (cleanedQuestions.isNotEmpty) {
+        body['formQuestions'] = cleanedQuestions;
+      }
     }
-    if (coverLetter != null && coverLetter.isNotEmpty) {
-      body['coverLetter'] = coverLetter;
+    final Map<String, dynamic> cvPayload = {
+      ...(tailoredCv ?? const <String, dynamic>{}),
+    };
+    if ((cvPayload['language']?.toString().trim() ?? '').isEmpty) {
+      cvPayload['language'] = defaultLang;
     }
+    body['tailoredCv'] = cvPayload;
+    final Map<String, dynamic> clPayload = {
+      ...(coverLetter ?? const <String, dynamic>{}),
+    };
+    if ((clPayload['language']?.toString().trim() ?? '').isEmpty) {
+      clPayload['language'] = defaultLang;
+    }
+    body['coverLetter'] = clPayload;
 
     final result = await ApiService().exec(
       '/job-application/$jobApplicationId/application-kit',
