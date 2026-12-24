@@ -1532,7 +1532,8 @@
                   "value": "-id"
                 }
               ]
-            }
+            },
+            "description": "Membaca daftar job_applications dengan relasi company. Mendukung filter gerbang Career-Ops via query `filter[gate_status]=PENDING_REVIEW` (opsi: `PENDING_REVIEW`, `APPLIED`, `SKIPPED`)."
           },
           "response": []
         },
@@ -1667,6 +1668,87 @@
                 "force-delete"
               ]
             }
+          },
+          "response": []
+        },
+        {
+          "name": "Exists (Career-Ops Dedup)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/job-application/exists?session={{session}}&jobHash=sample_sha256_hash&applyUrl=https://example.com/jobs/backend-1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "job-application",
+                "exists"
+              ],
+              "query": [
+                {
+                  "key": "session",
+                  "value": "{{session}}"
+                },
+                {
+                  "key": "jobHash",
+                  "value": "sample_sha256_hash",
+                  "description": "SHA-256 hash unik dari Career-Ops"
+                },
+                {
+                  "key": "applyUrl",
+                  "value": "https://example.com/jobs/backend-1",
+                  "description": "URL apply untuk dedup cadangan"
+                }
+              ]
+            },
+            "description": "Endpoint deduplikasi untuk worker Career-Ops (`GET /job-application/exists`). Memeriksa apakah lowongan sudah tercatat berdasarkan `external_job_hash` atau `source_apply_url` yang dinormalisasi."
+          },
+          "response": []
+        },
+        {
+          "name": "Mark Applied (Career-Ops Gate)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"session\": \"{{session}}\",\n  \"gate_status\": \"APPLIED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/job-application/194/mark-applied",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "job-application",
+                "194",
+                "mark-applied"
+              ]
+            },
+            "description": "Mempromosikan status gerbang lowongan dari `PENDING_REVIEW` ke `APPLIED` (mengisi `applied_at` bila kosong) atau `SKIPPED`. Mendukung metode `POST`, `PUT`, atau `PATCH`."
           },
           "response": []
         }
@@ -4247,6 +4329,96 @@
               ]
             },
             "description": "Panggilan langsung ke `POST /api/v1/cover-letter` di `career-ops`."
+          },
+          "response": []
+        },
+        {
+          "name": "Webhook Callback (GAS) - job_discovered",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "x-callback-token",
+                "value": "{{career_ops_callback_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"job_discovered\",\n  \"source\": \"career-ops-worker\",\n  \"ownerUsername\": \"admin\",\n  \"timestamp\": \"2026-12-24T09:00:00.000Z\",\n  \"callbackToken\": \"{{career_ops_callback_token}}\",\n  \"data\": {\n    \"portalKey\": \"linkedin\",\n    \"jobHash\": \"sample_sha256_hash_123456\",\n    \"title\": \"Backend Developer\",\n    \"company\": \"PT Contoh Teknologi\",\n    \"location\": \"Surabaya, East Java, Indonesia\",\n    \"applyUrl\": \"https://www.linkedin.com/jobs/view/1234567890\",\n    \"score\": 78,\n    \"status\": \"PENDING_REVIEW\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/webhook/career-ops?callbackToken={{career_ops_callback_token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webhook",
+                "career-ops"
+              ],
+              "query": [
+                {
+                  "key": "callbackToken",
+                  "value": "{{career_ops_callback_token}}"
+                }
+              ]
+            },
+            "description": "Webhook publik (`POST /webhook/career-ops`) untuk event `job_discovered`. Backend melakukan dedup idempoten via `LockService`, auto-resolve atau auto-create `company_id` di sheet `companies`, menyimpan baris baru dengan `gate_status: PENDING_REVIEW`, lalu mengirim notifikasi FCM."
+          },
+          "response": []
+        },
+        {
+          "name": "Webhook Callback (GAS) - automation_error",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "x-callback-token",
+                "value": "{{career_ops_callback_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"automation_error\",\n  \"source\": \"career-ops-worker\",\n  \"ownerUsername\": \"admin\",\n  \"timestamp\": \"2026-12-24T09:00:00.000Z\",\n  \"callbackToken\": \"{{career_ops_callback_token}}\",\n  \"data\": {\n    \"portalKey\": \"indofood\",\n    \"errorType\": \"SCHEMA_CHANGED\",\n    \"message\": \"HTML response returned 0 parseable jobs\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/webhook/career-ops?callbackToken={{career_ops_callback_token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webhook",
+                "career-ops"
+              ],
+              "query": [
+                {
+                  "key": "callbackToken",
+                  "value": "{{career_ops_callback_token}}"
+                }
+              ]
+            },
+            "description": "Webhook publik (`POST /webhook/career-ops`) untuk laporan error otomasi atau health alert portal dari worker Career-Ops."
           },
           "response": []
         }
