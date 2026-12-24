@@ -64,24 +64,36 @@ const includeOptionList: Array<{ key: keyof CareerOpsIncludeFlags; label: string
     { key: 'formAnswers', label: 'Form Answers' }
 ]
 
-const cvOverride = ref<{ template: string; tone: string; format: '' | 'a4' | 'letter' }>({
+const cvOverride = ref<{ template: string; tone: string; format: '' | 'a4' | 'letter'; language: string }>({
     template: '',
     tone: '',
-    format: ''
+    format: '',
+    language: ''
 })
 
-const clOverride = ref<{ template: string; tone: string; format: '' | 'a4' | 'letter' }>({
+const clOverride = ref<{ template: string; tone: string; format: '' | 'a4' | 'letter'; language: string }>({
     template: '',
     tone: '',
-    format: ''
+    format: '',
+    language: ''
 })
 
-const buildModuleOverride = (raw: { template: string; tone: string; format: '' | 'a4' | 'letter' }) => {
-    const out: Record<string, string> = {}
+const moduleLangs = ref<{ cvIngest: string; jobEvaluation: string; formAnswers: string }>({
+    cvIngest: '',
+    jobEvaluation: '',
+    formAnswers: ''
+})
+
+const formQuestionsText = ref('')
+
+const buildModuleOverride = (raw: { template: string; tone: string; format: '' | 'a4' | 'letter'; language: string }, fallbackLang: string) => {
+    const out: Record<string, string> = {
+        language: raw.language.trim() || fallbackLang
+    }
     if (raw.template.trim()) out.template = raw.template.trim()
     if (raw.tone.trim()) out.tone = raw.tone.trim()
     if (raw.format) out.format = raw.format
-    return Object.keys(out).length > 0 ? out : undefined
+    return out
 }
 
 const isAsyncLocked = computed(() => selectedMode.value === 'application_kit')
@@ -309,10 +321,23 @@ const handleGenerate = async () => {
         }
 
         if (selectedMode.value === 'application_kit') {
-            const cvOv = buildModuleOverride(cvOverride.value)
-            const clOv = buildModuleOverride(clOverride.value)
-            if (cvOv) payload.tailoredCv = cvOv
-            if (clOv) payload.coverLetter = clOv
+            const fallbackLang = (form.value.language || 'en').trim() || 'en'
+            payload.company = props.companyName || ''
+            payload.role = props.positionTitle || ''
+            payload.tailoredCv = buildModuleOverride(cvOverride.value, fallbackLang)
+            payload.coverLetter = buildModuleOverride(clOverride.value, fallbackLang)
+            payload.cvIngest = { language: moduleLangs.value.cvIngest.trim() || fallbackLang }
+            payload.jobEvaluation = { language: moduleLangs.value.jobEvaluation.trim() || fallbackLang }
+            payload.formAnswers = { language: moduleLangs.value.formAnswers.trim() || fallbackLang }
+            payload.applyPrefill = { language: fallbackLang }
+            payload.cvStudioRewrite = { language: fallbackLang }
+            const qList = formQuestionsText.value
+                .split(/\r?\n/)
+                .map((s) => s.trim())
+                .filter(Boolean)
+            if (qList.length > 0) {
+                payload.formQuestions = qList
+            }
         }
 
         let response: any
@@ -675,10 +700,15 @@ onBeforeUnmount(() => {
                                                 class="form-control form-control-sm mb-2"
                                                 placeholder="Tone CV (mis. technical direct)"
                                             />
-                                            <select v-model="cvOverride.format" class="form-select form-select-sm">
+                                            <select v-model="cvOverride.format" class="form-select form-select-sm mb-2">
                                                 <option value="">Format CV (default)</option>
                                                 <option value="a4">A4</option>
                                                 <option value="letter">Letter</option>
+                                            </select>
+                                            <select v-model="cvOverride.language" class="form-select form-select-sm">
+                                                <option value="">Bahasa CV (ikuti global)</option>
+                                                <option value="en">English (en)</option>
+                                                <option value="id">Indonesia (id)</option>
                                             </select>
                                         </div>
                                     </div>
@@ -697,13 +727,55 @@ onBeforeUnmount(() => {
                                                 class="form-control form-control-sm mb-2"
                                                 placeholder="Tone Cover Letter (mis. warm and concise)"
                                             />
-                                            <select v-model="clOverride.format" class="form-select form-select-sm">
+                                            <select v-model="clOverride.format" class="form-select form-select-sm mb-2">
                                                 <option value="">Format Cover Letter (default)</option>
                                                 <option value="a4">A4</option>
                                                 <option value="letter">Letter</option>
                                             </select>
+                                            <select v-model="clOverride.language" class="form-select form-select-sm">
+                                                <option value="">Bahasa Cover Letter (ikuti global)</option>
+                                                <option value="en">English (en)</option>
+                                                <option value="id">Indonesia (id)</option>
+                                            </select>
                                         </div>
                                     </div>
+                                </div>
+
+                                <div class="row g-2 mt-2">
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1">Bahasa CV Ingest</label>
+                                        <select v-model="moduleLangs.cvIngest" class="form-select form-select-sm">
+                                            <option value="">Ikuti global</option>
+                                            <option value="en">English (en)</option>
+                                            <option value="id">Indonesia (id)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1">Bahasa Job Evaluation</label>
+                                        <select v-model="moduleLangs.jobEvaluation" class="form-select form-select-sm">
+                                            <option value="">Ikuti global</option>
+                                            <option value="en">English (en)</option>
+                                            <option value="id">Indonesia (id)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1">Bahasa Form Answers</label>
+                                        <select v-model="moduleLangs.formAnswers" class="form-select form-select-sm">
+                                            <option value="">Ikuti global</option>
+                                            <option value="en">English (en)</option>
+                                            <option value="id">Indonesia (id)</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div v-if="includeFlags.formAnswers" class="mt-2">
+                                    <label class="form-label small mb-1">Form Questions (1 pertanyaan per baris, opsional)</label>
+                                    <textarea
+                                        v-model="formQuestionsText"
+                                        rows="2"
+                                        class="form-control form-control-sm"
+                                        placeholder="Years of Node.js experience?"
+                                    ></textarea>
                                 </div>
                             </div>
 

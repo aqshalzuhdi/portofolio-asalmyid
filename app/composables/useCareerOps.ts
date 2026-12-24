@@ -35,6 +35,14 @@ export type CareerOpsGeneratePayload = {
     include?: CareerOpsIncludeFlags
     tailoredCv?: CareerOpsModuleOverride
     coverLetter?: CareerOpsModuleOverride
+    cvIngest?: { language: string }
+    jobEvaluation?: { language: string }
+    formAnswers?: { language: string }
+    applyPrefill?: { language: string }
+    cvStudioRewrite?: { language: string }
+    formQuestions?: string[]
+    company?: string
+    role?: string
 }
 
 export type CareerOpsListParams = {
@@ -147,10 +155,31 @@ export function buildCareerOpsRequestBody(
     }
 
     if (mode === 'application_kit') {
-        body.include = input.include ? { ...input.include } : { ...CAREER_OPS_DEFAULT_INCLUDE }
+        const defaultLang = String(body.language || 'en')
+        body.include = input.include
+            ? { ...input.include, applyPrefill: false, cvStudioRewrite: false }
+            : { ...CAREER_OPS_DEFAULT_INCLUDE, applyPrefill: false, cvStudioRewrite: false }
         if (cleanTone) {
             body.tone = cleanTone
         }
+        if (input.company !== undefined) body.company = String(input.company || '').trim()
+        if (input.role !== undefined) body.role = String(input.role || '').trim()
+        if (Array.isArray(input.formQuestions) && input.formQuestions.length > 0) {
+            body.formQuestions = input.formQuestions.map((q) => String(q || '').trim()).filter(Boolean)
+        }
+        body.tailoredCv = {
+            ...(input.tailoredCv || {}),
+            language: (input.tailoredCv?.language || defaultLang).trim() || defaultLang
+        }
+        body.coverLetter = {
+            ...(input.coverLetter || {}),
+            language: (input.coverLetter?.language || defaultLang).trim() || defaultLang
+        }
+        body.cvIngest = { language: (input.cvIngest?.language || defaultLang).trim() || defaultLang }
+        body.jobEvaluation = { language: (input.jobEvaluation?.language || defaultLang).trim() || defaultLang }
+        body.formAnswers = { language: (input.formAnswers?.language || defaultLang).trim() || defaultLang }
+        body.applyPrefill = { language: (input.applyPrefill?.language || defaultLang).trim() || defaultLang }
+        body.cvStudioRewrite = { language: (input.cvStudioRewrite?.language || defaultLang).trim() || defaultLang }
     }
 
     if (mode === 'tailored_cv' && input.maxPages !== '' && input.maxPages !== undefined) {
