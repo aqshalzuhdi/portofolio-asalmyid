@@ -117,6 +117,15 @@ class JobApplicationTailoredCvController extends Controller {
             return failResponse("Invalid callback token.", 401);
         }
 
+        var rawEvent = this._pickField(body, ["event"]);
+        var eventName = rawEvent !== undefined && rawEvent !== null ? String(rawEvent).trim().toLowerCase() : "";
+        if (eventName === "job_discovered") {
+            return this._handleJobDiscovered(body);
+        }
+        if (eventName === "automation_error" || eventName === "portal_health_alert") {
+            return this._handleAutomationError(eventName, body);
+        }
+
         var rawRequestId = this._pickField(body, ["requestId", "request_id"]);
         var requestId = rawRequestId !== undefined && rawRequestId !== null ? String(rawRequestId).trim() : "";
         if (!requestId) {
@@ -2076,6 +2085,285 @@ class JobApplicationTailoredCvController extends Controller {
             generated_at: item.generated_at,
             created_at: item.created_at,
             updated_at: item.updated_at
+        };
+    }
+
+    _normalizeJobUrl(rawUrl) {
+        var s = rawUrl !== undefined && rawUrl !== null ? String(rawUrl).trim() : "";
+        if (!s) return "";
+        var hashIdx = s.indexOf("#");
+        if (hashIdx >= 0) s = s.slice(0, hashIdx);
+        var lower = s.toLowerCase();
+        while (lower.length > 8 && lower.charAt(lower.length - 1) === "/") {
+            lower = lower.slice(0, -1);
+        }
+        return lower;
+    }
+
+    _dispatchGateFcm(jobAppId, type, title, bodyText, dataPayload) {
+        try {
+            var notifRes = Notification.create({
+                job_application_id: jobAppId || "",
+                type: type,
+                title: String(title || "Career-Ops Update").slice(0, 180),
+                body: String(bodyText || "").slice(0, 500),
+                data_payload: dataPayload || {},
+                is_read: 0,
+                read_at: "",
+                delivery_status: "pending",
+                retry_count: 0,
+                last_error: "",
+                sent_at: ""
+            });
+            if (!notifRes || !notifRes.status || !notifRes.data || !notifRes.data.id) {
+                return { dispatched: false, reason: "notification_create_failed" };
+            }
+            var dispatchRes = QueueDispatcherService.dispatch(
+                "SendFcmNotificationJob",
+                { notification_id: notifRes.data.id },
+                { queue: "notifications" }
+            );
+            if (typeof QueueWorkerService !== "undefined" && typeof QueueWorkerService.work === "function") {
+                try {
+                    QueueWorkerService.work({ queue: "notifications", limit: 1 });
+                } catch (workerErr) {
+                }
+            }
+            return {
+                dispatched: Boolean(dispatchRes && dispatchRes.status),
+                notification_id: notifRes.data.id
+            };
+        } catch (err) {
+            return {
+                dispatched: false,
+                error: err && err.message ? err.message : String(err)
+            };
+        }
+    }
+
+    _findExistingJobApplication(jobHash, applyUrl) {
+        var normHash = jobHash ? String(jobHash).trim() : "";
+        if (normHash) {
+            var byHash = JobApplication.where("external_job_hash", normHash).first();
+            if (byHash) return byHash;
+        }
+        var normUrl = this._normalizeJobUrl(applyUrl);
+        if (normUrl) {
+            var allRows = JobApplication.get();
+            if (Array.isArray(allRows)) {
+                for (var i = 0; i < allRows.length; i++) {
+                    var row = allRows[i];
+                    if (row && row.source_apply_url && this._normalizeJobUrl(row.source_apply_url) === normUrl) {
+                        return row;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    _handleJobDiscovered(body) {
+        var data = body && body.data && typeof body.data === "object" ? body.data : body;
+        var jobHash = String(this._pickField(data, ["jobHash", "job_hash"]) || "").trim();
+        var title = String(this._pickField(data, ["title", "position"]) || "").trim();
+        var company = String(this._pickField(data, ["company", "company_name"]) || "").trim();
+        var location = String(this._pickField(data, ["location"]) || "").trim();
+        var applyUrl = String(this._pickField(data, ["applyUrl", "apply_url"]) || "").trim();
+        var portalKey = String(this._pickField(data, ["portalKey", "portal_key"]) || "").trim();
+        var rawScore = this._pickField(data, ["score", "gateScore", "gate_score"]);
+        var gateScore = rawScore !== undefined && rawScore !== null ? String(rawScore).trim() : "";
+
+        if (!title || (!jobHash && !applyUrl)) {
+            return failResponse("Payload job_discovered wajib memiliki title dan jobHash/applyUrl.", 400);
+        }
+
+        var lock = null;
+        if (typeof LockService !== "undefined" && LockService && typeof LockService.getScriptLock === "function") {
+            try {
+                lock = LockService.getScriptLock();
+                lock.waitLock(15000);
+            } catch (lockErr) {
+                lock = null;
+            }
+        }
+
+        try {
+            var existing = this._findExistingJobApplication(jobHash, applyUrl);
+            if (existing) {
+                return {
+                    status: true,
+                    code: 200,
+                    message: "Lowongan sudah tercatat sebelumnya (idempotent skip).",
+                    data: {
+                        ok: true,
+                        duplicate: true,
+                        id: existing.id,
+                        gate_status: existing.gate_status || "PENDING_REVIEW"
+                    }
+                };
+            }
+
+            var notesParts = ["Auto-discovered by Career-Ops"];
+            if (portalKey) notesParts.push("Portal: " + portalKey);
+            if (company) notesParts.push("Company: " + company);
+            if (applyUrl) notesParts.push("Apply URL: " + applyUrl);
+            if (gateScore) notesParts.push("Score: " + gateScore);
+
+            var createRes = JobApplication.create({
+                job_identity: jobHash ? "co_" + jobHash.slice(0, 16) : "",
+                position: title,
+                location: location,
+                source: portalKey || "career-ops",
+                apply_in: portalKey || "career-ops",
+                applied_at: "",
+                notes: notesParts.join(" | "),
+                external_job_hash: jobHash,
+                source_portal_key: portalKey,
+                source_apply_url: applyUrl,
+                gate_status: "PENDING_REVIEW",
+                gate_score: gateScore,
+                discovered_at: new Date().toISOString()
+            });
+
+            if (!createRes || !createRes.status || !createRes.data) {
+                return failResponse(createRes && createRes.message ? createRes.message : "Gagal menyimpan job_discovered.", 500);
+            }
+
+            var appId = createRes.data.id;
+            var notifTitle = "Lowongan Baru Siap Review";
+            var notifBody = title + (company ? " di " + company : "") + (portalKey ? " (" + portalKey + ")" : "");
+            var fcm = this._dispatchGateFcm(appId, "career_ops_job_discovered", notifTitle, notifBody, {
+                event: "job_discovered",
+                job_application_id: String(appId),
+                job_hash: jobHash,
+                portal_key: portalKey,
+                gate_status: "PENDING_REVIEW",
+                apply_url: applyUrl
+            });
+
+            return {
+                status: true,
+                code: 201,
+                message: "Lowongan masuk gerbang PENDING_REVIEW.",
+                data: {
+                    ok: true,
+                    duplicate: false,
+                    id: appId,
+                    gate_status: "PENDING_REVIEW",
+                    fcm: fcm
+                }
+            };
+        } finally {
+            if (lock && typeof lock.releaseLock === "function") {
+                try {
+                    lock.releaseLock();
+                } catch (relErr) {
+                }
+            }
+        }
+    }
+
+    _handleAutomationError(eventName, body) {
+        var data = body && body.data && typeof body.data === "object" ? body.data : body;
+        var portalKey = String(this._pickField(data, ["portalKey", "portal_key"]) || "career-ops").trim();
+        var errorType = String(this._pickField(data, ["errorType", "error_type"]) || "UNKNOWN").trim();
+        var message = String(this._pickField(data, ["message", "error"]) || "Automation error reported").trim();
+
+        var fcm = this._dispatchGateFcm(
+            "",
+            "career_ops_" + eventName,
+            "Career-Ops Error: " + portalKey,
+            errorType + ": " + message.slice(0, 220),
+            {
+                event: eventName,
+                portal_key: portalKey,
+                error_type: errorType,
+                message: message.slice(0, 400)
+            }
+        );
+
+        return {
+            status: true,
+            code: 200,
+            message: "Error otomasi diterima dan diteruskan ke notifikasi FCM.",
+            data: {
+                ok: true,
+                event: eventName,
+                portal_key: portalKey,
+                error_type: errorType,
+                fcm: fcm
+            }
+        };
+    }
+
+    exists(request) {
+        var params = (request && request.query) || {};
+        var jobHash = String(params.jobHash || params.job_hash || "").trim();
+        var applyUrl = String(params.applyUrl || params.apply_url || "").trim();
+
+        if (!jobHash && !applyUrl) {
+            return failResponse("Parameter jobHash atau applyUrl wajib diisi.", 400);
+        }
+
+        var existing = this._findExistingJobApplication(jobHash, applyUrl);
+        if (existing) {
+            return {
+                status: true,
+                code: 200,
+                exists: true,
+                found: true,
+                data: {
+                    exists: true,
+                    found: true,
+                    id: existing.id,
+                    gate_status: existing.gate_status || ""
+                }
+            };
+        }
+
+        return {
+            status: true,
+            code: 200,
+            exists: false,
+            found: false,
+            data: {
+                exists: false,
+                found: false,
+                id: null
+            }
+        };
+    }
+
+    markApplied(request) {
+        var id = request && request.params ? request.params.id : null;
+        if (!id) {
+            return failResponse("ID job application wajib ada.", 400);
+        }
+        var record = JobApplication.find(id);
+        if (!record) {
+            return failResponse("Job application tidak ditemukan.", 404);
+        }
+
+        var body = (request && request.body) || {};
+        var requested = String(body.gateStatus || body.gate_status || "APPLIED").trim().toUpperCase();
+        var nextStatus = requested === "SKIPPED" ? "SKIPPED" : "APPLIED";
+        var updateData = {
+            gate_status: nextStatus
+        };
+        if (nextStatus === "APPLIED" && (!record.applied_at || String(record.applied_at).trim() === "")) {
+            updateData.applied_at = new Date().toISOString().slice(0, 10);
+        }
+
+        var upd = JobApplication.update(id, updateData);
+        if (!upd || !upd.status) {
+            return failResponse(upd && upd.message ? upd.message : "Gagal memperbarui status gerbang.", 500);
+        }
+
+        return {
+            status: true,
+            code: 200,
+            message: "Status gerbang berhasil diubah ke " + nextStatus + ".",
+            data: upd.data || updateData
         };
     }
 }
