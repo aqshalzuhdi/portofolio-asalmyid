@@ -466,9 +466,59 @@ class JobApplicationTailoredCvController extends Controller {
             if (tone) {
                 payload.tone = tone;
             }
-            if (context.formQuestions) {
-                payload.formQuestions = context.formQuestions;
+
+            var rawReqCompany = this._pickField(data, ["company"]);
+            var kitCompany = (rawReqCompany !== undefined && rawReqCompany !== null && String(rawReqCompany).trim() !== "")
+                ? String(rawReqCompany).trim()
+                : companyName;
+            payload.company = kitCompany || "";
+
+            var rawReqRole = this._pickField(data, ["role"]);
+            var kitRole = (rawReqRole !== undefined && rawReqRole !== null && String(rawReqRole).trim() !== "")
+                ? String(rawReqRole).trim()
+                : (jobApplication.job_title || jobApplication.position || "");
+            payload.role = String(kitRole || "").trim();
+
+            var rawFormQuestionsInput = this._pickField(data, ["formQuestions", "form_questions"]);
+            var parsedFormQuestions = (rawFormQuestionsInput !== undefined && rawFormQuestionsInput !== null)
+                ? this._parseJsonSafe(rawFormQuestionsInput, rawFormQuestionsInput)
+                : context.formQuestions;
+            var normalizedFormQuestions = [];
+            if (Array.isArray(parsedFormQuestions)) {
+                for (var fq = 0; fq < parsedFormQuestions.length; fq++) {
+                    var qLine = String(parsedFormQuestions[fq] || "").trim();
+                    if (qLine) normalizedFormQuestions.push(qLine);
+                }
+            } else if (typeof parsedFormQuestions === "string" && parsedFormQuestions.trim() !== "") {
+                var qLines = parsedFormQuestions.split(/\r?\n/);
+                for (var ql = 0; ql < qLines.length; ql++) {
+                    var cleanLine = String(qLines[ql] || "").replace(/^[-*\d.)\s]+/, "").trim();
+                    if (cleanLine) normalizedFormQuestions.push(cleanLine);
+                }
             }
+            if (normalizedFormQuestions.length > 0) {
+                payload.formQuestions = normalizedFormQuestions;
+            }
+
+            var selfKit = this;
+            var resolveModuleLang = function (modKey) {
+                var rawModObj = selfKit._pickField(data, [modKey]);
+                var parsedModObj = (rawModObj !== undefined && rawModObj !== null)
+                    ? selfKit._parseJsonSafe(rawModObj, null)
+                    : null;
+                if (parsedModObj && typeof parsedModObj === "object" && !Array.isArray(parsedModObj)) {
+                    if (parsedModObj.language !== undefined && parsedModObj.language !== null && String(parsedModObj.language).trim() !== "") {
+                        return String(parsedModObj.language).trim();
+                    }
+                }
+                return language;
+            };
+
+            payload.cvIngest = { language: resolveModuleLang("cvIngest") };
+            payload.jobEvaluation = { language: resolveModuleLang("jobEvaluation") };
+            payload.formAnswers = { language: resolveModuleLang("formAnswers") };
+            payload.applyPrefill = { language: resolveModuleLang("applyPrefill") };
+            payload.cvStudioRewrite = { language: resolveModuleLang("cvStudioRewrite") };
 
             var activeModules = requestedModules || ["tailoredCv", "coverLetter"];
             var includeTailoredCv = activeModules.indexOf("tailoredCv") !== -1;
@@ -478,7 +528,7 @@ class JobApplicationTailoredCvController extends Controller {
             var parsedInclude = (rawInclude !== undefined && rawInclude !== null) ? this._parseJsonSafe(rawInclude, rawInclude) : null;
             var includeCvIngest = true;
             var includeJobEvaluation = false;
-            var includeFormAnswers = Boolean(context.formQuestions);
+            var includeFormAnswers = normalizedFormQuestions.length > 0;
 
             if (parsedInclude && typeof parsedInclude === "object" && !Array.isArray(parsedInclude)) {
                 if (parsedInclude.tailoredCv !== undefined) {
@@ -494,7 +544,7 @@ class JobApplicationTailoredCvController extends Controller {
                     includeJobEvaluation = parsedInclude.jobEvaluation === true;
                 }
                 if (parsedInclude.formAnswers !== undefined) {
-                    includeFormAnswers = parsedInclude.formAnswers === true && Boolean(context.formQuestions);
+                    includeFormAnswers = parsedInclude.formAnswers === true && normalizedFormQuestions.length > 0;
                 }
             }
 
