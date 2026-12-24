@@ -6540,36 +6540,215 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
   InputDecoration _fieldDecoration(String hint) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: textStyle.copyWith(fontSize: 12.5, color: kTextMutedColor),
+      hintStyle: textStyle.copyWith(fontSize: 13, color: kTextMutedColor),
       filled: true,
       fillColor: kWhiteColor,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: kBorderColor, width: 1),
+      ),
+      disabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(color: kBorderColor, width: 1),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(color: kDarkColor, width: 1.2),
       ),
+    );
+  }
+
+  Widget _buildFieldLabel(String label) {
+    return Text(
+      label,
+      style: textStyle.copyWith(
+        fontSize: 12,
+        fontWeight: semiBold,
+        color: kBlackColor,
+      ),
+    );
+  }
+
+  Future<void> _openOptionPicker({
+    required String title,
+    required List<MapEntry<String, String>> options,
+    required String selectedValue,
+    required ValueChanged<String> onSelected,
+  }) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kWhiteColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 16,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: textStyle.copyWith(
+                          fontSize: 15,
+                          fontWeight: bold,
+                          color: kBlackColor,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.close, size: 20, color: kBlackColor),
+                      onPressed: () => Navigator.pop(sheetContext),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(context).size.height * 0.45,
+                  ),
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: options.map((entry) {
+                      final isSelected = selectedValue == entry.key;
+                      return ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        title: Text(
+                          entry.value,
+                          style: textStyle.copyWith(
+                            fontSize: 13,
+                            fontWeight: isSelected ? bold : medium,
+                            color: kBlackColor,
+                          ),
+                        ),
+                        trailing: isSelected
+                            ? Icon(Icons.check, size: 18, color: kDarkColor)
+                            : null,
+                        onTap: () {
+                          onSelected(entry.key);
+                          Navigator.pop(sheetContext);
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSelectPicker({
+    required String label,
+    required String value,
+    required List<MapEntry<String, String>> options,
+    required ValueChanged<String> onSelected,
+  }) {
+    final matched = options.firstWhere(
+      (item) => item.key == value,
+      orElse: () => options.first,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildFieldLabel(label),
+        const SizedBox(height: 6),
+        InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => _openOptionPicker(
+            title: label,
+            options: options,
+            selectedValue: value,
+            onSelected: onSelected,
+          ),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            decoration: BoxDecoration(
+              color: kWhiteColor,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: kBorderColor, width: 1),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    matched.value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textStyle.copyWith(
+                      fontSize: 13,
+                      fontWeight: medium,
+                      color: kBlackColor,
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 18,
+                  color: kTextMutedColor,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTextInput({
+    required TextEditingController controller,
+    required String hintText,
+    int maxLines = 1,
+    TextInputType keyboardType = TextInputType.text,
+  }) {
+    return TextFormField(
+      controller: controller,
+      maxLines: maxLines,
+      keyboardType: keyboardType,
+      style: textStyle.copyWith(
+        fontSize: 13,
+        fontWeight: medium,
+        color: kBlackColor,
+      ),
+      decoration: _fieldDecoration(hintText),
     );
   }
 
   Widget _modeChip(String value, String label) {
     final active = _mode == value;
     return Expanded(
-      child: GestureDetector(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
         onTap: () => setState(() => _mode = value),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 9),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: active
-                ? kPrimaryColor.withValues(alpha: 0.1)
-                : kSurfaceMutedColor,
+            color: active ? kDarkColor : kSurfaceMutedColor,
             borderRadius: BorderRadius.circular(6),
             border: Border.all(
-              color: active ? kPrimaryColor : kBorderColor,
+              color: active ? kDarkColor : kBorderColor,
               width: 1,
             ),
           ),
@@ -6577,8 +6756,8 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
             label,
             style: textStyle.copyWith(
               fontSize: 11.5,
-              fontWeight: active ? bold : medium,
-              color: active ? kPrimaryColor : kBlackColor,
+              fontWeight: semiBold,
+              color: active ? kWhiteColor : kBlackColor,
             ),
           ),
         ),
@@ -6659,61 +6838,26 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
               Row(
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Language',
-                          style: textStyle.copyWith(
-                            fontSize: 11.5,
-                            fontWeight: semiBold,
-                            color: kBlackColor,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        DropdownButtonFormField<String>(
-                          initialValue: _language,
-                          decoration: _fieldDecoration('en'),
-                          items: const [
-                            DropdownMenuItem(value: 'en', child: Text('English')),
-                            DropdownMenuItem(
-                              value: 'id',
-                              child: Text('Indonesia'),
-                            ),
-                          ],
-                          onChanged: (v) =>
-                              setState(() => _language = v ?? 'en'),
-                        ),
+                    child: _buildSelectPicker(
+                      label: 'Language',
+                      value: _language,
+                      options: const [
+                        MapEntry('en', 'English (en)'),
+                        MapEntry('id', 'Indonesia (id)'),
                       ],
+                      onSelected: (v) => setState(() => _language = v),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'PDF Format',
-                          style: textStyle.copyWith(
-                            fontSize: 11.5,
-                            fontWeight: semiBold,
-                            color: kBlackColor,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        DropdownButtonFormField<String>(
-                          initialValue: _format,
-                          decoration: _fieldDecoration('a4'),
-                          items: const [
-                            DropdownMenuItem(value: 'a4', child: Text('A4')),
-                            DropdownMenuItem(
-                              value: 'letter',
-                              child: Text('Letter'),
-                            ),
-                          ],
-                          onChanged: (v) => setState(() => _format = v ?? 'a4'),
-                        ),
+                    child: _buildSelectPicker(
+                      label: 'PDF Format',
+                      value: _format,
+                      options: const [
+                        MapEntry('a4', 'A4'),
+                        MapEntry('letter', 'Letter'),
                       ],
+                      onSelected: (v) => setState(() => _format = v),
                     ),
                   ),
                 ],
@@ -6777,232 +6921,174 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
                   decoration: _fieldDecoration('e.g. concise professional'),
                 ),
                 const SizedBox(height: 12),
-                Text(
-                  'Include Modules',
-                  style: textStyle.copyWith(
-                    fontSize: 11.5,
-                    fontWeight: semiBold,
-                    color: kBlackColor,
-                  ),
-                ),
+                _buildFieldLabel('Include Modules'),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: _include.keys.map((key) {
                     final selected = _include[key] == true;
-                    return FilterChip(
-                      label: Text(
-                        key,
-                        style: textStyle.copyWith(fontSize: 11),
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: () => setState(() => _include[key] = !selected),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selected ? kDarkColor : kSurfaceMutedColor,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: selected ? kDarkColor : kBorderColor,
+                            width: 1,
+                          ),
+                        ),
+                        child: Text(
+                          key,
+                          style: textStyle.copyWith(
+                            fontSize: 11,
+                            fontWeight: semiBold,
+                            color: selected ? kWhiteColor : kBlackColor,
+                          ),
+                        ),
                       ),
-                      selected: selected,
-                      selectedColor: kPrimaryColor.withValues(alpha: 0.1),
-                      checkmarkColor: kPrimaryColor,
-                      side: BorderSide(
-                        color: selected ? kPrimaryColor : kBorderColor,
-                      ),
-                      onSelected: (val) =>
-                          setState(() => _include[key] = val),
                     );
                   }).toList(),
                 ),
                 if (_include['tailoredCv'] == true) ...[
                   const SizedBox(height: 12),
-                  Text(
-                    'Override Tailored CV (Optional)',
-                    style: textStyle.copyWith(
-                      fontSize: 11.5,
-                      fontWeight: semiBold,
-                      color: kBlackColor,
-                    ),
-                  ),
+                  _buildFieldLabel('Override Tailored CV (Optional)'),
                   const SizedBox(height: 6),
-                  TextField(
+                  _buildTextInput(
                     controller: _cvTemplateController,
-                    style: textStyle.copyWith(fontSize: 12),
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      hintText: 'Template CV (optional)',
-                      border: OutlineInputBorder(),
-                    ),
+                    hintText: 'Template CV (optional)',
                   ),
-                  const SizedBox(height: 6),
-                  TextField(
+                  const SizedBox(height: 8),
+                  _buildTextInput(
                     controller: _cvToneController,
-                    style: textStyle.copyWith(fontSize: 12),
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      hintText: 'Tone CV (optional)',
-                      border: OutlineInputBorder(),
-                    ),
+                    hintText: 'Tone CV (optional)',
                   ),
-                  const SizedBox(height: 6),
-                  DropdownButtonFormField<String>(
-                    initialValue: _cvFormat,
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      labelText: 'Format CV (optional)',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: '', child: Text('Default')),
-                      DropdownMenuItem(value: 'a4', child: Text('A4')),
-                      DropdownMenuItem(value: 'letter', child: Text('Letter')),
-                    ],
-                    onChanged: (val) => setState(() => _cvFormat = val ?? ''),
-                  ),
-                  const SizedBox(height: 6),
-                  DropdownButtonFormField<String>(
-                    initialValue: _cvLanguage,
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      labelText: 'Language CV (optional)',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: '', child: Text('Follow global')),
-                      DropdownMenuItem(value: 'en', child: Text('English (en)')),
-                      DropdownMenuItem(
-                        value: 'id',
-                        child: Text('Indonesia (id)'),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildSelectPicker(
+                          label: 'Format CV',
+                          value: _cvFormat,
+                          options: const [
+                            MapEntry('', 'Default'),
+                            MapEntry('a4', 'A4'),
+                            MapEntry('letter', 'Letter'),
+                          ],
+                          onSelected: (val) => setState(() => _cvFormat = val),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _buildSelectPicker(
+                          label: 'Language CV',
+                          value: _cvLanguage,
+                          options: const [
+                            MapEntry('', 'Follow global'),
+                            MapEntry('en', 'English (en)'),
+                            MapEntry('id', 'Indonesia (id)'),
+                          ],
+                          onSelected: (val) =>
+                              setState(() => _cvLanguage = val),
+                        ),
                       ),
                     ],
-                    onChanged: (val) => setState(() => _cvLanguage = val ?? ''),
                   ),
                 ],
                 if (_include['coverLetter'] == true) ...[
                   const SizedBox(height: 12),
-                  Text(
-                    'Override Cover Letter (Optional)',
-                    style: textStyle.copyWith(
-                      fontSize: 11.5,
-                      fontWeight: semiBold,
-                      color: kBlackColor,
-                    ),
-                  ),
+                  _buildFieldLabel('Override Cover Letter (Optional)'),
                   const SizedBox(height: 6),
-                  TextField(
+                  _buildTextInput(
                     controller: _clTemplateController,
-                    style: textStyle.copyWith(fontSize: 12),
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      hintText: 'Template Cover Letter (optional)',
-                      border: OutlineInputBorder(),
-                    ),
+                    hintText: 'Template Cover Letter (optional)',
                   ),
-                  const SizedBox(height: 6),
-                  TextField(
+                  const SizedBox(height: 8),
+                  _buildTextInput(
                     controller: _clToneController,
-                    style: textStyle.copyWith(fontSize: 12),
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      hintText: 'Tone Cover Letter (optional)',
-                      border: OutlineInputBorder(),
-                    ),
+                    hintText: 'Tone Cover Letter (optional)',
                   ),
-                  const SizedBox(height: 6),
-                  DropdownButtonFormField<String>(
-                    initialValue: _clFormat,
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      labelText: 'Format Cover Letter (optional)',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: '', child: Text('Default')),
-                      DropdownMenuItem(value: 'a4', child: Text('A4')),
-                      DropdownMenuItem(value: 'letter', child: Text('Letter')),
-                    ],
-                    onChanged: (val) => setState(() => _clFormat = val ?? ''),
-                  ),
-                  const SizedBox(height: 6),
-                  DropdownButtonFormField<String>(
-                    initialValue: _clLanguage,
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      labelText: 'Language Cover Letter (optional)',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: '', child: Text('Follow global')),
-                      DropdownMenuItem(value: 'en', child: Text('English (en)')),
-                      DropdownMenuItem(
-                        value: 'id',
-                        child: Text('Indonesia (id)'),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildSelectPicker(
+                          label: 'Format Cover Letter',
+                          value: _clFormat,
+                          options: const [
+                            MapEntry('', 'Default'),
+                            MapEntry('a4', 'A4'),
+                            MapEntry('letter', 'Letter'),
+                          ],
+                          onSelected: (val) => setState(() => _clFormat = val),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _buildSelectPicker(
+                          label: 'Language Cover Letter',
+                          value: _clLanguage,
+                          options: const [
+                            MapEntry('', 'Follow global'),
+                            MapEntry('en', 'English (en)'),
+                            MapEntry('id', 'Indonesia (id)'),
+                          ],
+                          onSelected: (val) =>
+                              setState(() => _clLanguage = val),
+                        ),
                       ),
                     ],
-                    onChanged: (val) => setState(() => _clLanguage = val ?? ''),
                   ),
                 ],
                 const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: _cvIngestLanguage,
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    labelText: 'Language CV Ingest (optional)',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: '', child: Text('Follow global')),
-                    DropdownMenuItem(value: 'en', child: Text('English (en)')),
-                    DropdownMenuItem(
-                      value: 'id',
-                      child: Text('Indonesia (id)'),
-                    ),
+                _buildSelectPicker(
+                  label: 'Language CV Ingest',
+                  value: _cvIngestLanguage,
+                  options: const [
+                    MapEntry('', 'Follow global'),
+                    MapEntry('en', 'English (en)'),
+                    MapEntry('id', 'Indonesia (id)'),
                   ],
-                  onChanged: (val) =>
-                      setState(() => _cvIngestLanguage = val ?? ''),
+                  onSelected: (val) => setState(() => _cvIngestLanguage = val),
                 ),
-                const SizedBox(height: 6),
-                DropdownButtonFormField<String>(
-                  initialValue: _jobEvaluationLanguage,
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    labelText: 'Language Job Evaluation (optional)',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: '', child: Text('Follow global')),
-                    DropdownMenuItem(value: 'en', child: Text('English (en)')),
-                    DropdownMenuItem(
-                      value: 'id',
-                      child: Text('Indonesia (id)'),
-                    ),
+                const SizedBox(height: 8),
+                _buildSelectPicker(
+                  label: 'Language Job Evaluation',
+                  value: _jobEvaluationLanguage,
+                  options: const [
+                    MapEntry('', 'Follow global'),
+                    MapEntry('en', 'English (en)'),
+                    MapEntry('id', 'Indonesia (id)'),
                   ],
-                  onChanged: (val) =>
-                      setState(() => _jobEvaluationLanguage = val ?? ''),
+                  onSelected: (val) =>
+                      setState(() => _jobEvaluationLanguage = val),
                 ),
-                const SizedBox(height: 6),
-                DropdownButtonFormField<String>(
-                  initialValue: _formAnswersLanguage,
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    labelText: 'Language Form Answers (optional)',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: '', child: Text('Follow global')),
-                    DropdownMenuItem(value: 'en', child: Text('English (en)')),
-                    DropdownMenuItem(
-                      value: 'id',
-                      child: Text('Indonesia (id)'),
-                    ),
+                const SizedBox(height: 8),
+                _buildSelectPicker(
+                  label: 'Language Form Answers',
+                  value: _formAnswersLanguage,
+                  options: const [
+                    MapEntry('', 'Follow global'),
+                    MapEntry('en', 'English (en)'),
+                    MapEntry('id', 'Indonesia (id)'),
                   ],
-                  onChanged: (val) =>
-                      setState(() => _formAnswersLanguage = val ?? ''),
+                  onSelected: (val) =>
+                      setState(() => _formAnswersLanguage = val),
                 ),
                 if (_include['formAnswers'] == true) ...[
+                  const SizedBox(height: 8),
+                  _buildFieldLabel('Form Questions (Optional)'),
                   const SizedBox(height: 6),
-                  TextField(
+                  _buildTextInput(
                     controller: _formQuestionsController,
+                    hintText: '1 question per line',
                     maxLines: 3,
-                    style: textStyle.copyWith(fontSize: 12),
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      hintText: 'Form questions (1 per line, optional)',
-                      border: OutlineInputBorder(),
-                    ),
                   ),
                 ],
               ],
