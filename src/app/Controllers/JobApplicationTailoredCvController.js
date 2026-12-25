@@ -2495,7 +2495,7 @@ class JobApplicationTailoredCvController extends Controller {
                         title: title,
                         company: company,
                         notes: dupNote,
-                        gate_status: existing.gate_status || "PENDING_REVIEW",
+                        activity_status: 2, activity_label: "UNDER_REVIEW",
                         ...(dupFcm ? { fcm: dupFcm } : {})
                     }
                 };
@@ -2572,7 +2572,6 @@ class JobApplicationTailoredCvController extends Controller {
                 external_job_hash: jobHash,
                 source_portal_key: portalKey,
                 source_apply_url: applyUrl,
-                gate_status: "PENDING_REVIEW",
                 gate_score: gateScore,
                 discovered_at: new Date().toISOString()
             });
@@ -2599,6 +2598,12 @@ class JobApplicationTailoredCvController extends Controller {
             }
 
             var appId = createRes.data.id;
+            var activityRes = this._createActivityStatus(
+                appId,
+                2,
+                "Application is currently under review by the recruitment team." + (portalKey ? " (Portal: " + portalKey + ")" : ""),
+                "/webhook/career-ops"
+            );
             var rawSections = Array.isArray(body && body.sections) ? body.sections : [];
             var sectionStats = rawSections.length > 0
                 ? this._persistJobApplicationSections(appId, rawSections)
@@ -2606,7 +2611,7 @@ class JobApplicationTailoredCvController extends Controller {
 
             var outcomeNotes = [
                 companyCreated ? "Company baru dibuat (" + resolvedCompanyName + ")" : "Company existing dipakai (" + resolvedCompanyName + ")",
-                "Gate: PENDING_REVIEW",
+                "Status: UNDER_REVIEW (2)",
                 portalKey ? "Portal: " + portalKey : ""
             ].filter(Boolean);
             if (gateScore) outcomeNotes.push("Skor: " + gateScore);
@@ -2628,7 +2633,8 @@ class JobApplicationTailoredCvController extends Controller {
                     company_id: String(companyId),
                     job_hash: jobHash,
                     portal_key: portalKey,
-                    gate_status: "PENDING_REVIEW",
+                    activity_status: "2",
+                    activity_label: "UNDER_REVIEW",
                     apply_url: applyUrl,
                     sections_created: String(sectionStats.sectionsCreated),
                     items_created: String(sectionStats.itemsCreated),
@@ -2639,7 +2645,7 @@ class JobApplicationTailoredCvController extends Controller {
             return {
                 status: true,
                 code: 201,
-                message: "Lowongan masuk gerbang PENDING_REVIEW.",
+                message: "Lowongan dicatat dengan activity status UNDER_REVIEW (2).",
                 data: {
                     ok: true,
                     duplicate: false,
@@ -2649,7 +2655,8 @@ class JobApplicationTailoredCvController extends Controller {
                     company_created: companyCreated,
                     title: title,
                     notes: outcomeNotes.join(" | "),
-                    gate_status: "PENDING_REVIEW",
+                    activity_status: "2",
+                    activity_label: "UNDER_REVIEW",
                     sections_created: sectionStats.sectionsCreated,
                     items_created: sectionStats.itemsCreated,
                     ...(sectionStats.errors.length > 0 ? { section_errors: sectionStats.errors.slice(0, 5) } : {}),
@@ -2663,6 +2670,29 @@ class JobApplicationTailoredCvController extends Controller {
                 } catch (relErr) {
                 }
             }
+        }
+    }
+
+    _createActivityStatus(jobAppId, statusId, noteText, pathText) {
+        if (!jobAppId) return { ok: false, error: "Missing job_application_id" };
+        if (typeof JobApplicationActivity === "undefined" || !JobApplicationActivity || typeof JobApplicationActivity.create !== "function") {
+            return { ok: false, error: "Model JobApplicationActivity tidak tersedia." };
+        }
+        try {
+            var res = JobApplicationActivity.create({
+                job_application_id: jobAppId,
+                ip_address: "",
+                activity_type: "status_change",
+                path: pathText || "/webhook/career-ops",
+                user_agent: "career-ops-webhook",
+                notes: String(noteText || "").trim().slice(0, 500),
+                activity_date: new Date().toISOString(),
+                status: Number(statusId)
+            });
+            if (res && res.status) return { ok: true, id: res.data && res.data.id };
+            return { ok: false, error: String((res && res.message) || "Gagal membuat activity status") };
+        } catch (err) {
+            return { ok: false, error: String((err && err.message) || err).slice(0, 200) };
         }
     }
 
@@ -2681,7 +2711,7 @@ class JobApplicationTailoredCvController extends Controller {
             try {
                 var sec = rawSections[i];
                 if (!sec || typeof sec !== "object") continue;
-                var sectionType = String(sec.section_type || sec.sectionType || "description").trim().slice(0, 255) || "description";
+                var sectionType = String(sec.section_type || sec.sectionType || "TEXT").trim().slice(0, 255) || "TEXT";
                 var title = String(sec.title || sectionType).trim().slice(0, 255) || "Deskripsi Pekerjaan";
                 var visibility = Number(sec.visibility);
                 if (!Number.isFinite(visibility)) visibility = 1;
@@ -2714,7 +2744,7 @@ class JobApplicationTailoredCvController extends Controller {
                         if (!item || typeof item !== "object") continue;
                         var content = String(item.content || "").trim();
                         if (!content) continue;
-                        var itemType = String(item.item_type || item.itemType || "text").trim() || "text";
+                        var itemType = String(item.item_type || item.itemType || "PARAGRAPH").trim() || "PARAGRAPH";
                         var itemOrder = Number(item.display_order || item.displayOrder);
                         if (!Number.isFinite(itemOrder) || itemOrder < 1) itemOrder = j + 1;
 
@@ -2970,7 +3000,7 @@ class JobApplicationTailoredCvController extends Controller {
                     id: existing.id,
                     position: existing.position || "",
                     company_id: existing.company_id || "",
-                    gate_status: existing.gate_status || ""
+                    activity_status: 2
                 }
             };
         }
@@ -3001,25 +3031,29 @@ class JobApplicationTailoredCvController extends Controller {
         }
 
         var body = (request && request.body) || {};
-        var requested = String(body.gateStatus || body.gate_status || "APPLIED").trim().toUpperCase();
-        var nextStatus = requested === "SKIPPED" ? "SKIPPED" : "APPLIED";
-        var updateData = {
-            gate_status: nextStatus
-        };
-        if (nextStatus === "APPLIED" && (!record.applied_at || String(record.applied_at).trim() === "")) {
-            updateData.applied_at = new Date().toISOString().slice(0, 10);
+        var requested = String(body.gateStatus || body.gate_status || body.status || "APPLIED").trim().toUpperCase();
+        var statusId = requested === "SKIPPED" || requested === "WITHDRAWN" ? 10 : requested === "REJECTED" ? 0 : requested === "UNDER_REVIEW" ? 2 : 1;
+        var defaultNote = statusId === 1
+            ? "Application submitted and logged."
+            : statusId === 10
+                ? "Application withdrawn by candidate."
+                : statusId === 0
+                    ? "Application was not selected to proceed."
+                    : "Application is currently under review by the recruitment team.";
+        var actRes = this._createActivityStatus(id, statusId, body.notes || defaultNote, "/job-applications/" + id + "/status");
+        if (!actRes.ok) {
+            return failResponse(actRes.error || "Gagal menyimpan activity status.", 500);
         }
 
-        var upd = JobApplication.update(id, updateData);
-        if (!upd || !upd.status) {
-            return failResponse(upd && upd.message ? upd.message : "Gagal memperbarui status gerbang.", 500);
+        if (statusId === 1 && (!record.applied_at || String(record.applied_at).trim() === "")) {
+            JobApplication.update(id, { applied_at: new Date().toISOString().slice(0, 10) });
         }
 
         return {
             status: true,
             code: 200,
-            message: "Status gerbang berhasil diubah ke " + nextStatus + ".",
-            data: upd.data || updateData
+            message: "Status activity berhasil diubah ke " + statusId + ".",
+            data: { id: id, status: statusId, activity_id: actRes.id || null }
         };
     }
 }
