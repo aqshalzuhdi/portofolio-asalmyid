@@ -111,70 +111,98 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
     required Color confirmColor,
     required Future<ApiReturnValueModel<bool>> Function() action,
   }) async {
-    final confirmed = await showDialog<bool>(
+    bool isSubmitting = false;
+    final res = await showDialog<ApiReturnValueModel<bool>>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: kWhiteColor,
-        surfaceTintColor: kTransparentColor,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: kBorderColor, width: 1),
-        ),
-        title: Text(
-          title,
-          style: textStyle.copyWith(
-            fontSize: 16,
-            fontWeight: bold,
-            color: kBlackColor,
-          ),
-        ),
-        content: Text(
-          message,
-          style: textStyle.copyWith(
-            fontSize: 13,
-            color: kGreyColor,
-            height: 1.5,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            style: TextButton.styleFrom(
-              foregroundColor: kGreyColor,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => PopScope(
+          canPop: !isSubmitting,
+          child: AlertDialog(
+            backgroundColor: kWhiteColor,
+            surfaceTintColor: kTransparentColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: BorderSide(color: kBorderColor, width: 1),
+            ),
+            title: Text(
+              title,
+              style: textStyle.copyWith(
+                fontSize: 16,
+                fontWeight: bold,
+                color: kBlackColor,
               ),
             ),
-            child: Text(
-              'Cancel',
-              style: textStyle.copyWith(fontSize: 13, fontWeight: semiBold),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: confirmColor,
-              foregroundColor: kWhiteColor,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
-              ),
-            ),
-            child: Text(
-              confirmLabel,
+            content: Text(
+              message,
               style: textStyle.copyWith(
                 fontSize: 13,
-                fontWeight: semiBold,
-                color: kWhiteColor,
+                color: kGreyColor,
+                height: 1.5,
               ),
             ),
+            actions: [
+              TextButton(
+                onPressed: isSubmitting
+                    ? null
+                    : () => Navigator.pop(dialogContext, null),
+                style: TextButton.styleFrom(
+                  foregroundColor: kGreyColor,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
+                child: Text(
+                  'Cancel',
+                  style: textStyle.copyWith(fontSize: 13, fontWeight: semiBold),
+                ),
+              ),
+              ElevatedButton(
+                onPressed: isSubmitting
+                    ? null
+                    : () async {
+                        setDialogState(() {
+                          isSubmitting = true;
+                        });
+                        final result = await action();
+                        if (dialogContext.mounted) {
+                          Navigator.pop(dialogContext, result);
+                        }
+                      },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: confirmColor,
+                  disabledBackgroundColor: confirmColor.withValues(alpha: 0.7),
+                  foregroundColor: kWhiteColor,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
+                child: isSubmitting
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: kWhiteColor,
+                        ),
+                      )
+                    : Text(
+                        confirmLabel,
+                        style: textStyle.copyWith(
+                          fontSize: 13,
+                          fontWeight: semiBold,
+                          color: kWhiteColor,
+                        ),
+                      ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
 
-    if (confirmed != true || !mounted) return;
-    final res = await action();
+    if (res == null || !mounted) return;
     _showFeedback(
       res.message ??
           (res.status == true ? 'Action completed.' : 'Action failed.'),
