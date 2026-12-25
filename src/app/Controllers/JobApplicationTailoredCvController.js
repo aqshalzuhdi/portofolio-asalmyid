@@ -2577,12 +2577,23 @@ class JobApplicationTailoredCvController extends Controller {
             }
 
             var appId = createRes.data.id;
+            var rawSections = Array.isArray(body && body.sections) ? body.sections : [];
+            var sectionStats = rawSections.length > 0
+                ? this._persistJobApplicationSections(appId, rawSections)
+                : { sectionsCreated: 0, itemsCreated: 0, errors: [] };
+
             var outcomeNotes = [
                 companyCreated ? "Company baru dibuat (" + resolvedCompanyName + ")" : "Company existing dipakai (" + resolvedCompanyName + ")",
                 "Gate: PENDING_REVIEW",
                 portalKey ? "Portal: " + portalKey : ""
             ].filter(Boolean);
             if (gateScore) outcomeNotes.push("Skor: " + gateScore);
+            if (rawSections.length > 0) {
+                outcomeNotes.push("Sections: " + sectionStats.sectionsCreated + ", Items: " + sectionStats.itemsCreated);
+                if (sectionStats.errors.length > 0) {
+                    outcomeNotes.push("SectionErr: " + sectionStats.errors.slice(0, 2).join("; ").slice(0, 160));
+                }
+            }
 
             var notifTitle = "Lowongan Baru Siap Review";
             var notifBody = title + (resolvedCompanyName ? " di " + resolvedCompanyName : "") + " · " + outcomeNotes.join(" | ");
@@ -2596,7 +2607,10 @@ class JobApplicationTailoredCvController extends Controller {
                     job_hash: jobHash,
                     portal_key: portalKey,
                     gate_status: "PENDING_REVIEW",
-                    apply_url: applyUrl
+                    apply_url: applyUrl,
+                    sections_created: String(sectionStats.sectionsCreated),
+                    items_created: String(sectionStats.itemsCreated),
+                    section_errors: String(sectionStats.errors.length)
                 })
                 : null;
 
@@ -2614,6 +2628,9 @@ class JobApplicationTailoredCvController extends Controller {
                     title: title,
                     notes: outcomeNotes.join(" | "),
                     gate_status: "PENDING_REVIEW",
+                    sections_created: sectionStats.sectionsCreated,
+                    items_created: sectionStats.itemsCreated,
+                    ...(sectionStats.errors.length > 0 ? { section_errors: sectionStats.errors.slice(0, 5) } : {}),
                     ...(fcm ? { fcm: fcm } : {})
                 }
             };
@@ -2625,6 +2642,80 @@ class JobApplicationTailoredCvController extends Controller {
                 }
             }
         }
+    }
+
+    _persistJobApplicationSections(jobAppId, rawSections) {
+        var result = { sectionsCreated: 0, itemsCreated: 0, errors: [] };
+        if (!jobAppId || !Array.isArray(rawSections) || rawSections.length === 0) {
+            return result;
+        }
+        if (typeof JobApplicationSection === "undefined" || !JobApplicationSection || typeof JobApplicationSection.create !== "function") {
+            result.errors.push("Model JobApplicationSection tidak tersedia.");
+            return result;
+        }
+        var canCreateItems = typeof JobApplicationSectionItem !== "undefined" && JobApplicationSectionItem && typeof JobApplicationSectionItem.create === "function";
+        var maxSections = Math.min(rawSections.length, 20);
+        for (var i = 0; i < maxSections; i++) {
+            try {
+                var sec = rawSections[i];
+                if (!sec || typeof sec !== "object") continue;
+                var sectionType = String(sec.section_type || sec.sectionType || "description").trim().slice(0, 255) || "description";
+                var title = String(sec.title || sectionType).trim().slice(0, 255) || "Deskripsi Pekerjaan";
+                var visibility = Number(sec.visibility);
+                if (!Number.isFinite(visibility)) visibility = 1;
+                var displayOrder = Number(sec.display_order || sec.displayOrder);
+                if (!Number.isFinite(displayOrder) || displayOrder < 1) displayOrder = i + 1;
+
+                var secRes = JobApplicationSection.create({
+                    job_application_id: jobAppId,
+                    section_type: sectionType,
+                    title: title,
+                    visibility: visibility,
+                    display_order: displayOrder
+                });
+                if (!secRes || !secRes.status || !secRes.data || secRes.data.id === undefined || secRes.data.id === null || secRes.data.id === "") {
+                    result.errors.push("Section[" + i + "] (" + sectionType + "): " + String((secRes && secRes.message) || "gagal dibuat"));
+                    continue;
+                }
+                var sectionId = secRes.data.id;
+                result.sectionsCreated += 1;
+
+                var items = Array.isArray(sec.items) ? sec.items : [];
+                if (items.length > 0 && !canCreateItems) {
+                    result.errors.push("Model JobApplicationSectionItem tidak tersedia untuk section " + sectionType);
+                    continue;
+                }
+                var maxItems = Math.min(items.length, 50);
+                for (var j = 0; j < maxItems; j++) {
+                    try {
+                        var item = items[j];
+                        if (!item || typeof item !== "object") continue;
+                        var content = String(item.content || "").trim();
+                        if (!content) continue;
+                        var itemType = String(item.item_type || item.itemType || "text").trim() || "text";
+                        var itemOrder = Number(item.display_order || item.displayOrder);
+                        if (!Number.isFinite(itemOrder) || itemOrder < 1) itemOrder = j + 1;
+
+                        var itemRes = JobApplicationSectionItem.create({
+                            job_application_section_id: sectionId,
+                            item_type: itemType,
+                            content: content.slice(0, 4000),
+                            display_order: itemOrder
+                        });
+                        if (itemRes && itemRes.status) {
+                            result.itemsCreated += 1;
+                        } else {
+                            result.errors.push("Item[" + i + "." + j + "]: " + String((itemRes && itemRes.message) || "gagal dibuat"));
+                        }
+                    } catch (itemErr) {
+                        result.errors.push("Item[" + i + "." + j + "]: " + String((itemErr && itemErr.message) || itemErr).slice(0, 120));
+                    }
+                }
+            } catch (secErr) {
+                result.errors.push("Section[" + i + "]: " + String((secErr && secErr.message) || secErr).slice(0, 120));
+            }
+        }
+        return result;
     }
 
     _handleScheduledScanJobsMatched(body) {
