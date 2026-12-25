@@ -122,6 +122,24 @@ class JobApplicationTailoredCvController extends Controller {
         if (eventName === "job_discovered") {
             return this._handleJobDiscovered(body);
         }
+        if (eventName === "scheduled_scan.job_matched") {
+            var singleJob = body && body.job && typeof body.job === "object" ? body.job : body;
+            var singlePayload = {};
+            var sKeys = Object.keys(singleJob || {});
+            for (var si = 0; si < sKeys.length; si++) {
+                singlePayload[sKeys[si]] = singleJob[sKeys[si]];
+            }
+            if (!singlePayload.portalKey && !singlePayload.portal_key) {
+                singlePayload.portalKey = String(this._pickField(body, ["portalKey", "portal_key", "jobId"]) || "career-ops").trim();
+            }
+            return this._handleJobDiscovered(singlePayload);
+        }
+        if (eventName === "scheduled_scan.jobs_matched") {
+            return this._handleScheduledScanJobsMatched(body);
+        }
+        if (eventName === "scheduled_scan.completed") {
+            return this._handleScheduledScanCompleted(body);
+        }
         if (eventName === "automation_error" || eventName === "portal_health_alert") {
             return this._handleAutomationError(eventName, body);
         }
@@ -2141,20 +2159,100 @@ class JobApplicationTailoredCvController extends Controller {
         }
     }
 
-    _findExistingJobApplication(jobHash, applyUrl) {
+    _normalizeComparableText(value) {
+        return String(value || "")
+            .toLowerCase()
+            .replace(/[^a-z0-9\s]/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+    }
+
+    _computeDeterministicJobHash(companyName, title, applyUrl) {
+        var normCompany = this._normalizeComparableText(companyName);
+        var normTitle = this._normalizeComparableText(title);
+        var normUrl = this._normalizeJobUrl(applyUrl);
+        var raw = normCompany + "|" + normTitle + "|" + normUrl;
+        if (typeof Utilities !== "undefined" && Utilities && typeof Utilities.computeDigest === "function") {
+            var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw);
+            var hex = "";
+            for (var i = 0; i < digest.length; i++) {
+                var byteVal = digest[i] < 0 ? digest[i] + 256 : digest[i];
+                var h = byteVal.toString(16);
+                hex += (h.length === 1 ? "0" + h : h);
+            }
+            return hex;
+        }
+        // Pure-JS deterministic FNV-1a 64-bit style fallback for non-GAS test contexts
+        var h1 = 0x811c9dc5;
+        var h2 = 0x01000193;
+        for (var j = 0; j < raw.length; j++) {
+            var ch = raw.charCodeAt(j);
+            h1 ^= ch;
+            h1 = (h1 * 0x01000193) >>> 0;
+            h2 ^= (ch + j);
+            h2 = (h2 * 0x85ebca6b) >>> 0;
+        }
+        return ("00000000" + h1.toString(16)).slice(-8) + ("00000000" + h2.toString(16)).slice(-8);
+    }
+
+    _buildCompanyNameMap() {
+        var map = {};
+        var rows = [];
+        try {
+            var res = Company.all();
+            if (Array.isArray(res)) {
+                rows = res;
+            } else if (res && Array.isArray(res.data)) {
+                rows = res.data;
+            }
+        } catch (err) {
+            rows = [];
+        }
+        for (var i = 0; i < rows.length; i++) {
+            var c = rows[i];
+            if (c && c.id !== undefined && c.id !== null && String(c.id) !== "") {
+                map[String(c.id)] = this._normalizeComparableText(c.name || "");
+            }
+        }
+        return map;
+    }
+
+    _findExistingJobApplicationDetail(jobHash, applyUrl, companyName, title) {
         var normHash = jobHash ? String(jobHash).trim() : "";
         if (normHash) {
             var byHash = JobApplication.where("external_job_hash", normHash).first();
-            if (byHash) return byHash;
+            if (byHash) {
+                return { record: byHash, matchedBy: "hash" };
+            }
         }
+
         var normUrl = this._normalizeJobUrl(applyUrl);
-        if (normUrl) {
+        var normCompany = this._normalizeComparableText(companyName);
+        var normTitle = this._normalizeComparableText(title);
+
+        if (normUrl || (normCompany && normTitle)) {
             var allRows = JobApplication.get();
             if (Array.isArray(allRows)) {
+                var companyMap = (normCompany && normTitle) ? this._buildCompanyNameMap() : {};
                 for (var i = 0; i < allRows.length; i++) {
                     var row = allRows[i];
-                    if (row && row.source_apply_url && this._normalizeJobUrl(row.source_apply_url) === normUrl) {
-                        return row;
+                    if (!row) continue;
+                    if (normUrl && row.source_apply_url && this._normalizeJobUrl(row.source_apply_url) === normUrl) {
+                        return { record: row, matchedBy: "url" };
+                    }
+                    if (normCompany && normTitle) {
+                        var rowTitle = this._normalizeComparableText(row.position || row.title || "");
+                        var rowCompany = "";
+                        if (row.company && typeof row.company === "object" && row.company.name) {
+                            rowCompany = this._normalizeComparableText(row.company.name);
+                        } else if (row.company_id !== undefined && row.company_id !== null && companyMap[String(row.company_id)]) {
+                            rowCompany = companyMap[String(row.company_id)];
+                        } else if (row.company_name) {
+                            rowCompany = this._normalizeComparableText(row.company_name);
+                        }
+                        if (rowCompany && rowTitle && rowCompany === normCompany && rowTitle === normTitle) {
+                            return { record: row, matchedBy: "company_position" };
+                        }
                     }
                 }
             }
@@ -2162,12 +2260,17 @@ class JobApplicationTailoredCvController extends Controller {
         return null;
     }
 
+    _findExistingJobApplication(jobHash, applyUrl, companyName, title) {
+        var detail = this._findExistingJobApplicationDetail(jobHash, applyUrl, companyName, title);
+        return detail ? detail.record : null;
+    }
+
     _resolveOrCreateCompanyId(companyName, portalKey, applyUrl, location) {
         var targetName = String(companyName || "").trim();
         if (!targetName) {
             targetName = portalKey ? "Career-Ops (" + portalKey + ")" : "Unknown Company";
         }
-        var targetLower = targetName.toLowerCase();
+        var targetNorm = this._normalizeComparableText(targetName);
         var existingRows = [];
         try {
             var res = Company.all();
@@ -2181,8 +2284,8 @@ class JobApplicationTailoredCvController extends Controller {
         }
         for (var i = 0; i < existingRows.length; i++) {
             var row = existingRows[i];
-            if (row && row.name && String(row.name).trim().toLowerCase() === targetLower && row.id !== undefined && row.id !== null && String(row.id) !== "") {
-                return row.id;
+            if (row && row.name && this._normalizeComparableText(row.name) === targetNorm && row.id !== undefined && row.id !== null && String(row.id) !== "") {
+                return { companyId: row.id, companyName: String(row.name).trim(), created: false };
             }
         }
         var website = "";
@@ -2201,28 +2304,42 @@ class JobApplicationTailoredCvController extends Controller {
             description: "Auto-created from Career-Ops job discovery."
         });
         if (created && created.status && created.data && created.data.id !== undefined && created.data.id !== null) {
-            return created.data.id;
+            return { companyId: created.data.id, companyName: targetName, created: true };
         }
-        return "";
+        return { companyId: "", companyName: targetName, created: false, error: created && created.message ? created.message : "Gagal membuat company." };
     }
 
-    _handleJobDiscovered(body) {
+    _handleJobDiscovered(body, options) {
+        var opts = options && typeof options === "object" ? options : {};
+        var suppressFcm = Boolean(opts.suppressFcm);
         var data = body && body.data && typeof body.data === "object" ? body.data : body;
-        var jobHash = String(this._pickField(data, ["jobHash", "job_hash"]) || "").trim();
         var title = String(this._pickField(data, ["title", "position"]) || "").trim();
         var company = String(this._pickField(data, ["company", "company_name"]) || "").trim();
         var location = String(this._pickField(data, ["location"]) || "").trim();
-        var applyUrl = String(this._pickField(data, ["applyUrl", "apply_url"]) || "").trim();
-        var portalKey = String(this._pickField(data, ["portalKey", "portal_key"]) || "").trim();
+        var applyUrl = String(this._pickField(data, ["applyUrl", "apply_url", "url"]) || "").trim();
+        var portalKey = String(this._pickField(data, ["portalKey", "portal_key"]) || "career-ops").trim();
         var rawScore = this._pickField(data, ["score", "gateScore", "gate_score"]);
         var gateScore = rawScore !== undefined && rawScore !== null ? String(rawScore).trim() : "";
+        var jobHash = String(this._pickField(data, ["jobHash", "job_hash"]) || "").trim();
 
-        if (!title || (!jobHash && !applyUrl)) {
-            return failResponse("Payload job_discovered wajib memiliki title dan jobHash/applyUrl.", 400);
+        if (!title || (!jobHash && !applyUrl && !company)) {
+            var badMsg = "Payload lowongan wajib memiliki title dan minimal salah satu dari jobHash, applyUrl, atau company.";
+            if (!suppressFcm) {
+                this._dispatchGateFcm("", "career_ops_job_invalid", "Career-Ops Payload Invalid", badMsg, {
+                    event: "job_discovered",
+                    portal_key: portalKey,
+                    error_type: "INVALID_PAYLOAD"
+                });
+            }
+            return failResponse(badMsg, 400);
+        }
+
+        if (!jobHash) {
+            jobHash = this._computeDeterministicJobHash(company, title, applyUrl);
         }
 
         var lock = null;
-        if (typeof LockService !== "undefined" && LockService && typeof LockService.getScriptLock === "function") {
+        if (!opts.skipLock && typeof LockService !== "undefined" && LockService && typeof LockService.getScriptLock === "function") {
             try {
                 lock = LockService.getScriptLock();
                 lock.waitLock(15000);
@@ -2232,36 +2349,96 @@ class JobApplicationTailoredCvController extends Controller {
         }
 
         try {
-            var existing = this._findExistingJobApplication(jobHash, applyUrl);
-            if (existing) {
+            var existingDetail = this._findExistingJobApplicationDetail(jobHash, applyUrl, company, title);
+            if (existingDetail && existingDetail.record) {
+                var existing = existingDetail.record;
+                var dupNote = "Duplikat terdeteksi via " + existingDetail.matchedBy + " (ID: " + existing.id + ").";
+                var dupFcm = null;
+                if (!suppressFcm) {
+                    dupFcm = this._dispatchGateFcm(
+                        existing.id,
+                        "career_ops_job_duplicate",
+                        "Lowongan Duplikat Dilewati",
+                        title + (company ? " di " + company : "") + " · " + dupNote,
+                        {
+                            event: "job_discovered",
+                            outcome: "duplicate",
+                            matched_by: existingDetail.matchedBy,
+                            job_application_id: String(existing.id),
+                            portal_key: portalKey
+                        }
+                    );
+                }
                 return {
                     status: true,
                     code: 200,
-                    message: "Lowongan sudah tercatat sebelumnya (idempotent skip).",
+                    message: "Lowongan sudah tercatat sebelumnya (strict idempotent skip).",
                     data: {
                         ok: true,
                         duplicate: true,
+                        matched_by: existingDetail.matchedBy,
                         id: existing.id,
-                        gate_status: existing.gate_status || "PENDING_REVIEW"
+                        title: title,
+                        company: company,
+                        notes: dupNote,
+                        gate_status: existing.gate_status || "PENDING_REVIEW",
+                        ...(dupFcm ? { fcm: dupFcm } : {})
                     }
                 };
             }
 
+            var compRes = null;
+            try {
+                compRes = this._resolveOrCreateCompanyId(company, portalKey, applyUrl, location);
+            } catch (compErr) {
+                var compErrMsg = "Gagal menyiapkan relasi company di sheets companies: " + (compErr && compErr.message ? compErr.message : String(compErr));
+                var compErrFcm = !suppressFcm
+                    ? this._dispatchGateFcm("", "career_ops_company_error", "Error Buat Company: " + (company || portalKey), title + " · " + compErrMsg, {
+                        event: "job_discovered",
+                        outcome: "error_create_company",
+                        company: company,
+                        title: title,
+                        portal_key: portalKey,
+                        error: compErrMsg.slice(0, 300)
+                    })
+                    : null;
+                return {
+                    status: false,
+                    code: 500,
+                    message: compErrMsg,
+                    data: { ok: false, stage: "company", title: title, company: company, ...(compErrFcm ? { fcm: compErrFcm } : {}) }
+                };
+            }
+
+            if (!compRes || compRes.companyId === "" || compRes.companyId === null || compRes.companyId === undefined) {
+                var compCreateMsg = (compRes && compRes.error) ? compRes.error : "Gagal membuat atau menemukan company_id di sheets companies.";
+                var compCreateFcm = !suppressFcm
+                    ? this._dispatchGateFcm("", "career_ops_company_error", "Error Buat Company: " + (company || portalKey), title + " · " + compCreateMsg, {
+                        event: "job_discovered",
+                        outcome: "error_create_company",
+                        company: company,
+                        title: title,
+                        portal_key: portalKey,
+                        error: compCreateMsg.slice(0, 300)
+                    })
+                    : null;
+                return {
+                    status: false,
+                    code: 500,
+                    message: compCreateMsg,
+                    data: { ok: false, stage: "company", title: title, company: company, ...(compCreateFcm ? { fcm: compCreateFcm } : {}) }
+                };
+            }
+
+            var companyId = compRes.companyId;
+            var companyCreated = Boolean(compRes.created);
+            var resolvedCompanyName = compRes.companyName || company;
+
             var notesParts = ["Auto-discovered by Career-Ops"];
             if (portalKey) notesParts.push("Portal: " + portalKey);
-            if (company) notesParts.push("Company: " + company);
+            if (resolvedCompanyName) notesParts.push("Company: " + resolvedCompanyName + (companyCreated ? " (baru dibuat)" : " (sudah ada)"));
             if (applyUrl) notesParts.push("Apply URL: " + applyUrl);
             if (gateScore) notesParts.push("Score: " + gateScore);
-
-            var companyId = "";
-            try {
-                companyId = this._resolveOrCreateCompanyId(company, portalKey, applyUrl, location);
-            } catch (compErr) {
-                return failResponse("Gagal menyiapkan relasi company di sheets companies: " + (compErr && compErr.message ? compErr.message : String(compErr)), 500);
-            }
-            if (companyId === "" || companyId === null || companyId === undefined) {
-                return failResponse("Gagal membuat atau menemukan company_id di sheets companies.", 500);
-            }
 
             var createRes = JobApplication.create({
                 job_identity: jobHash ? "co_" + jobHash.slice(0, 16) : "",
@@ -2283,20 +2460,49 @@ class JobApplicationTailoredCvController extends Controller {
             });
 
             if (!createRes || !createRes.status || !createRes.data) {
-                return failResponse(createRes && createRes.message ? createRes.message : "Gagal menyimpan job_discovered.", 500);
+                var jobErrMsg = createRes && createRes.message ? createRes.message : "Gagal menyimpan job_application.";
+                var jobErrFcm = !suppressFcm
+                    ? this._dispatchGateFcm("", "career_ops_job_create_error", "Error Simpan Lowongan: " + title, (resolvedCompanyName ? resolvedCompanyName + " · " : "") + jobErrMsg, {
+                        event: "job_discovered",
+                        outcome: "error_create_job_application",
+                        company_id: String(companyId),
+                        company: resolvedCompanyName,
+                        title: title,
+                        portal_key: portalKey,
+                        error: jobErrMsg.slice(0, 300)
+                    })
+                    : null;
+                return {
+                    status: false,
+                    code: 500,
+                    message: jobErrMsg,
+                    data: { ok: false, stage: "job_application", company_id: companyId, company_created: companyCreated, title: title, company: resolvedCompanyName, ...(jobErrFcm ? { fcm: jobErrFcm } : {}) }
+                };
             }
 
             var appId = createRes.data.id;
+            var outcomeNotes = [
+                companyCreated ? "Company baru dibuat (" + resolvedCompanyName + ")" : "Company existing dipakai (" + resolvedCompanyName + ")",
+                "Gate: PENDING_REVIEW",
+                portalKey ? "Portal: " + portalKey : ""
+            ].filter(Boolean);
+            if (gateScore) outcomeNotes.push("Skor: " + gateScore);
+
             var notifTitle = "Lowongan Baru Siap Review";
-            var notifBody = title + (company ? " di " + company : "") + (portalKey ? " (" + portalKey + ")" : "");
-            var fcm = this._dispatchGateFcm(appId, "career_ops_job_discovered", notifTitle, notifBody, {
-                event: "job_discovered",
-                job_application_id: String(appId),
-                job_hash: jobHash,
-                portal_key: portalKey,
-                gate_status: "PENDING_REVIEW",
-                apply_url: applyUrl
-            });
+            var notifBody = title + (resolvedCompanyName ? " di " + resolvedCompanyName : "") + " · " + outcomeNotes.join(" | ");
+            var fcm = !suppressFcm
+                ? this._dispatchGateFcm(appId, "career_ops_job_discovered", notifTitle, notifBody, {
+                    event: "job_discovered",
+                    outcome: "created",
+                    company_created: String(companyCreated),
+                    job_application_id: String(appId),
+                    company_id: String(companyId),
+                    job_hash: jobHash,
+                    portal_key: portalKey,
+                    gate_status: "PENDING_REVIEW",
+                    apply_url: applyUrl
+                })
+                : null;
 
             return {
                 status: true,
@@ -2307,8 +2513,12 @@ class JobApplicationTailoredCvController extends Controller {
                     duplicate: false,
                     id: appId,
                     company_id: companyId,
+                    company_name: resolvedCompanyName,
+                    company_created: companyCreated,
+                    title: title,
+                    notes: outcomeNotes.join(" | "),
                     gate_status: "PENDING_REVIEW",
-                    fcm: fcm
+                    ...(fcm ? { fcm: fcm } : {})
                 }
             };
         } finally {
@@ -2319,6 +2529,164 @@ class JobApplicationTailoredCvController extends Controller {
                 }
             }
         }
+    }
+
+    _handleScheduledScanJobsMatched(body) {
+        var jobs = Array.isArray(body && body.jobs) ? body.jobs : [];
+        var jobId = String(this._pickField(body, ["jobId", "job_id"]) || "scheduled-scan").trim();
+        var runId = String(this._pickField(body, ["runId", "run_id"]) || "").trim();
+        var portalKeyFallback = String(this._pickField(body, ["portalKey", "portal_key"]) || jobId).trim();
+
+        var createdCount = 0;
+        var duplicateCount = 0;
+        var companiesCreatedCount = 0;
+        var errorCompanyCount = 0;
+        var errorJobCount = 0;
+        var errorSamples = [];
+        var itemResults = [];
+
+        var lock = null;
+        if (typeof LockService !== "undefined" && LockService && typeof LockService.getScriptLock === "function") {
+            try {
+                lock = LockService.getScriptLock();
+                lock.waitLock(25000);
+            } catch (lockErr) {
+                lock = null;
+            }
+        }
+
+        try {
+            for (var i = 0; i < jobs.length; i++) {
+                var item = jobs[i];
+                if (!item || typeof item !== "object") continue;
+                var itemPayload = {};
+                var keys = Object.keys(item);
+                for (var k = 0; k < keys.length; k++) {
+                    itemPayload[keys[k]] = item[keys[k]];
+                }
+                if (!itemPayload.portalKey && !itemPayload.portal_key) {
+                    itemPayload.portalKey = portalKeyFallback;
+                }
+                var res = this._handleJobDiscovered(itemPayload, { suppressFcm: true, skipLock: true });
+                var resData = (res && res.data) || {};
+                itemResults.push({
+                    title: String(itemPayload.title || ""),
+                    company: String(itemPayload.company || ""),
+                    status: Boolean(res && res.status),
+                    code: res && res.code ? res.code : 500,
+                    duplicate: Boolean(resData.duplicate),
+                    company_created: Boolean(resData.company_created),
+                    id: resData.id || null,
+                    stage: resData.stage || null,
+                    message: res && res.message ? res.message : ""
+                });
+
+                if (res && res.status) {
+                    if (resData.duplicate) {
+                        duplicateCount += 1;
+                    } else {
+                        createdCount += 1;
+                        if (resData.company_created) companiesCreatedCount += 1;
+                    }
+                } else {
+                    if (resData.stage === "company") errorCompanyCount += 1;
+                    else errorJobCount += 1;
+                    if (errorSamples.length < 3) {
+                        errorSamples.push(String(res && res.message ? res.message : "Unknown error").slice(0, 120));
+                    }
+                }
+            }
+        } finally {
+            if (lock && typeof lock.releaseLock === "function") {
+                try {
+                    lock.releaseLock();
+                } catch (relErr) {
+                }
+            }
+        }
+
+        var totalErrors = errorCompanyCount + errorJobCount;
+        var summaryNotes = [
+            createdCount + " lowongan baru masuk PENDING_REVIEW",
+            companiesCreatedCount + " company baru dibuat",
+            duplicateCount + " duplikat dilewati"
+        ];
+        if (errorCompanyCount > 0) summaryNotes.push(errorCompanyCount + " error create company");
+        if (errorJobCount > 0) summaryNotes.push(errorJobCount + " error create job_application");
+        if (errorSamples.length > 0) summaryNotes.push("Detail: " + errorSamples.join("; "));
+
+        var notifTitle = totalErrors > 0
+            ? "Career-Ops Scan Selesai (Ada Error)"
+            : "Career-Ops Scan Selesai (" + createdCount + " Baru)";
+        var fcm = this._dispatchGateFcm(
+            "",
+            totalErrors > 0 ? "career_ops_scan_partial_error" : "career_ops_scan_synced",
+            notifTitle,
+            summaryNotes.join(" | "),
+            {
+                event: "scheduled_scan.jobs_matched",
+                job_id: jobId,
+                run_id: runId,
+                total_received: String(jobs.length),
+                created: String(createdCount),
+                companies_created: String(companiesCreatedCount),
+                duplicates: String(duplicateCount),
+                error_company: String(errorCompanyCount),
+                error_job: String(errorJobCount)
+            }
+        );
+
+        return {
+            status: true,
+            code: 200,
+            message: summaryNotes.join(" | "),
+            data: {
+                ok: true,
+                event: "scheduled_scan.jobs_matched",
+                job_id: jobId,
+                run_id: runId,
+                total: jobs.length,
+                created: createdCount,
+                companies_created: companiesCreatedCount,
+                duplicates: duplicateCount,
+                error_company: errorCompanyCount,
+                error_job: errorJobCount,
+                results: itemResults,
+                fcm: fcm
+            }
+        };
+    }
+
+    _handleScheduledScanCompleted(body) {
+        var jobId = String(this._pickField(body, ["jobId", "job_id"]) || "scheduled-scan").trim();
+        var runId = String(this._pickField(body, ["runId", "run_id"]) || "").trim();
+        var summary = (body && body.summary && typeof body.summary === "object") ? body.summary : {};
+        var found = Number(summary.jobsFound || 0);
+        var msg = "Scan " + jobId + " selesai: " + found + " ditemukan, 0 lowongan baru cocok.";
+        var fcm = this._dispatchGateFcm(
+            "",
+            "career_ops_scan_completed",
+            "Career-Ops Scan Selesai (0 Baru)",
+            msg,
+            {
+                event: "scheduled_scan.completed",
+                job_id: jobId,
+                run_id: runId,
+                jobs_found: String(found)
+            }
+        );
+        return {
+            status: true,
+            code: 200,
+            message: msg,
+            data: {
+                ok: true,
+                event: "scheduled_scan.completed",
+                job_id: jobId,
+                run_id: runId,
+                fcm: fcm
+            }
+        };
     }
 
     _handleAutomationError(eventName, body) {
@@ -2357,7 +2725,9 @@ class JobApplicationTailoredCvController extends Controller {
     exists(request) {
         var params = (request && request.query) || {};
         var jobHash = String(params.jobHash || params.job_hash || "").trim();
-        var applyUrl = String(params.applyUrl || params.apply_url || "").trim();
+        var applyUrl = String(params.applyUrl || params.apply_url || params.url || "").trim();
+        var companyName = String(params.company || params.company_name || "").trim();
+        var title = String(params.title || params.position || "").trim();
 
         var expectedToken = CONFIG.getOptional("CAREER_OPS_CALLBACK_TOKEN", "");
         var extracted = this._extractWebhookPayload(request);
@@ -2371,21 +2741,26 @@ class JobApplicationTailoredCvController extends Controller {
             return failResponse("Invalid callback token.", 401);
         }
 
-        if (!jobHash && !applyUrl) {
-            return failResponse("Parameter jobHash atau applyUrl wajib diisi.", 400);
+        if (!jobHash && !applyUrl && !(companyName && title)) {
+            return failResponse("Parameter jobHash, applyUrl, atau kombinasi company + title wajib diisi.", 400);
         }
 
-        var existing = this._findExistingJobApplication(jobHash, applyUrl);
-        if (existing) {
+        var existingDetail = this._findExistingJobApplicationDetail(jobHash, applyUrl, companyName, title);
+        if (existingDetail && existingDetail.record) {
+            var existing = existingDetail.record;
             return {
                 status: true,
                 code: 200,
                 exists: true,
                 found: true,
+                matched_by: existingDetail.matchedBy,
                 data: {
                     exists: true,
                     found: true,
+                    matched_by: existingDetail.matchedBy,
                     id: existing.id,
+                    position: existing.position || "",
+                    company_id: existing.company_id || "",
                     gate_status: existing.gate_status || ""
                 }
             };
@@ -2396,9 +2771,11 @@ class JobApplicationTailoredCvController extends Controller {
             code: 200,
             exists: false,
             found: false,
+            matched_by: null,
             data: {
                 exists: false,
                 found: false,
+                matched_by: null,
                 id: null
             }
         };
