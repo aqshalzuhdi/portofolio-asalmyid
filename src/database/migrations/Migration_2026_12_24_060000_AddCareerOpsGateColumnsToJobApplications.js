@@ -13,9 +13,6 @@ Migration.register({
                 if (!Schema.hasColumn("job_applications", "source_apply_url")) {
                     table.text("source_apply_url").nullable();
                 }
-                if (!Schema.hasColumn("job_applications", "gate_status")) {
-                    table.string("gate_status").nullable();
-                }
                 if (!Schema.hasColumn("job_applications", "gate_score")) {
                     table.string("gate_score").nullable();
                 }
@@ -33,7 +30,6 @@ Migration.register({
                     "external_job_hash",
                     "source_portal_key",
                     "source_apply_url",
-                    "gate_status",
                     "gate_score",
                     "discovered_at"
                 ].forEach(function (col) {
