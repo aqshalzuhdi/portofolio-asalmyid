@@ -179,7 +179,7 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
                   ),
                 ),
                 child: isSubmitting
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 14,
                         height: 14,
                         child: CircularProgressIndicator(
