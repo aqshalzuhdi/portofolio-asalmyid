@@ -1,10 +1,135 @@
 class JobApplicationController extends Controller {
     index(request) {
-        return JobApplication.with([
+        var params = {};
+        var rawAll = (request && typeof request.all === "function") ? request.all() : (request || {});
+        for (var k in rawAll) {
+            if (Object.prototype.hasOwnProperty.call(rawAll, k)) {
+                params[k] = rawAll[k];
+            }
+        }
+
+        // Extract filter[activity_status] (or legacy gate_status) before passing to datatable
+        var rawStatusFilter = null;
+        if (params["filter[activity_status]"] !== undefined && params["filter[activity_status]"] !== "") {
+            rawStatusFilter = params["filter[activity_status]"];
+            delete params["filter[activity_status]"];
+        } else if (params["filter[gate_status]"] !== undefined && params["filter[gate_status]"] !== "") {
+            rawStatusFilter = params["filter[gate_status]"];
+            delete params["filter[gate_status]"];
+        }
+
+        if (params.filter && typeof params.filter === "object") {
+            var cleanFilter = {};
+            for (var fk in params.filter) {
+                if (!Object.prototype.hasOwnProperty.call(params.filter, fk)) continue;
+                if (fk === "activity_status" || fk === "gate_status") {
+                    if (rawStatusFilter === null && params.filter[fk] !== undefined && params.filter[fk] !== "") {
+                        rawStatusFilter = params.filter[fk];
+                    }
+                    continue;
+                }
+                cleanFilter[fk] = params.filter[fk];
+            }
+            params.filter = cleanFilter;
+        }
+
+        var query = JobApplication.with([
             "company",
             "job_application_sections.job_application_section_items",
             "job_application_activities.job_application_activity_location"
-        ]).datatable(request);
+        ]);
+
+        if (rawStatusFilter !== null && String(rawStatusFilter).trim() !== "") {
+            var targetStatusId = this._resolveActivityStatusFilter(rawStatusFilter);
+            if (targetStatusId !== null) {
+                var matchedIds = this._getJobApplicationIdsByLatestActivityStatus(targetStatusId);
+                if (matchedIds.length === 0) {
+                    var drawVal = parseInt(params.draw, 10) || 0;
+                    var pageVal = Math.max(1, parseInt(params.page, 10) || 1);
+                    var perPageVal = Math.max(1, parseInt(params.per_page || params.length, 10) || 10);
+                    return {
+                        status: true,
+                        code: 200,
+                        draw: drawVal,
+                        recordsTotal: 0,
+                        recordsFiltered: 0,
+                        data: [],
+                        meta: { total: 0, page: pageVal, per_page: perPageVal, last_page: 1 }
+                    };
+                }
+                query = query.whereIn("id", matchedIds);
+            }
+        }
+
+        return query.datatable(params);
+    }
+
+    _resolveActivityStatusFilter(rawValue) {
+        var str = String(rawValue === undefined || rawValue === null ? "" : rawValue).trim().toUpperCase();
+        if (str === "") return null;
+        if (str === "UNDER_REVIEW" || str === "PENDING_REVIEW") return 2;
+        if (str === "APPLIED") return 1;
+        if (str === "SKIPPED" || str === "WITHDRAWN") return 10;
+        if (str === "REJECTED") return 0;
+        var parsed = parseInt(str, 10);
+        return isNaN(parsed) ? null : parsed;
+    }
+
+    _getJobApplicationIdsByLatestActivityStatus(targetStatusId) {
+        var activities = [];
+        try {
+            activities = JobApplicationActivity.get();
+        } catch (err) {
+            activities = [];
+        }
+        if (!Array.isArray(activities)) activities = [];
+
+        var latestByJob = {};
+        for (var i = 0; i < activities.length; i++) {
+            var act = activities[i];
+            if (!act || act.deleted_at) continue;
+            var jobId = act.job_application_id;
+            if (jobId === undefined || jobId === null || jobId === "") continue;
+            var key = String(jobId);
+
+            var tsRaw = act.updated_at || act.activity_date || act.created_at || "";
+            var ts = tsRaw ? new Date(tsRaw).getTime() : 0;
+            if (isNaN(ts)) ts = 0;
+            var actId = Number(act.id) || 0;
+
+            var prev = latestByJob[key];
+            if (!prev || ts > prev.ts || (ts === prev.ts && actId >= prev.actId)) {
+                latestByJob[key] = {
+                    jobId: jobId,
+                    status: Number(act.status),
+                    ts: ts,
+                    actId: actId
+                };
+            }
+        }
+
+        var matched = [];
+        for (var jk in latestByJob) {
+            if (!Object.prototype.hasOwnProperty.call(latestByJob, jk)) continue;
+            if (latestByJob[jk].status === targetStatusId) {
+                matched.push(latestByJob[jk].jobId);
+                var numId = Number(latestByJob[jk].jobId);
+                if (!isNaN(numId) && String(numId) === jk) {
+                    matched.push(numId);
+                }
+            }
+        }
+
+        var unique = [];
+        var seen = {};
+        for (var u = 0; u < matched.length; u++) {
+            var uk = typeof matched[u] + ":" + String(matched[u]);
+            if (!seen[uk]) {
+                seen[uk] = true;
+                unique.push(matched[u]);
+            }
+        }
+        return unique;
     }
 
     store(request) {
