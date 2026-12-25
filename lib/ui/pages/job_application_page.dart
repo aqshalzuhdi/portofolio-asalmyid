@@ -355,7 +355,7 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
                           _confirmAction(
                             title: 'Mark as Applied',
                             message:
-                                'Move "${application.position ?? 'this job'}" from PENDING_REVIEW to APPLIED?',
+                                'Record activity status Applied (1) for "${application.position ?? 'this job'}"?',
                             confirmLabel: 'Mark as Applied',
                             confirmColor: kSuccessColor,
                             action: () => context
@@ -371,7 +371,7 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
                           _confirmAction(
                             title: 'Skip Job',
                             message:
-                                'Mark "${application.position ?? 'this job'}" as SKIPPED?',
+                                'Record activity status Withdrawn (10) for "${application.position ?? 'this job'}"?',
                             confirmLabel: 'Skip',
                             confirmColor: kGreyColor,
                             action: () => context
@@ -411,9 +411,9 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
   Widget _buildGateFilterBar() {
     const options = <MapEntry<String, String>>[
       MapEntry('', 'All'),
-      MapEntry('PENDING_REVIEW', 'Pending'),
-      MapEntry('APPLIED', 'Applied'),
-      MapEntry('SKIPPED', 'Skipped'),
+      MapEntry('2', 'Under Review'),
+      MapEntry('1', 'Applied'),
+      MapEntry('10', 'Withdrawn'),
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
