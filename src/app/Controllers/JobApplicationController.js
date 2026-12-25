@@ -67,9 +67,11 @@ class JobApplicationController extends Controller {
     _resolveActivityStatusFilter(rawValue) {
         var str = String(rawValue === undefined || rawValue === null ? "" : rawValue).trim().toUpperCase();
         if (str === "") return null;
-        if (str === "UNDER_REVIEW" || str === "PENDING_REVIEW") return 2;
+        if (str === "JOB_DISCOVERED" || str === "PENDING_REVIEW") return 16;
+        if (str === "SKIPPED_PRE_APPLY" || str === "SKIPPED") return 17;
+        if (str === "UNDER_REVIEW") return 2;
         if (str === "APPLIED") return 1;
-        if (str === "SKIPPED" || str === "WITHDRAWN") return 10;
+        if (str === "WITHDRAWN") return 10;
         if (str === "REJECTED") return 0;
         var parsed = parseInt(str, 10);
         return isNaN(parsed) ? null : parsed;
