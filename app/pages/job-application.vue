@@ -37,9 +37,10 @@ const historyJobAppId = ref(null);
 const gateFilter = ref('');
 const gateFilterOptions = [
     { value: '', label: 'All' },
-    { value: '2', label: 'Under Review' },
+    { value: '16', label: 'Job Discovered' },
     { value: '1', label: 'Applied' },
-    { value: '10', label: 'Withdrawn / Skipped' },
+    { value: '17', label: 'Skipped' },
+    { value: '2', label: 'Under Review (HR)' },
 ];
 
 const escapeHtml = (value) => String(value ?? '')
@@ -70,8 +71,12 @@ const getLatestActivityStatusId = (row) => {
 const renderGateBadge = (row) => {
     const statusId = getLatestActivityStatusId(row);
     const parts = [];
-    if (statusId === 2) {
-        parts.push('<span class="badge" style="border-radius:4px;font-size:10px;font-weight:600;background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;">UNDER REVIEW</span>');
+    if (statusId === 16) {
+        parts.push('<span class="badge" style="border-radius:4px;font-size:10px;font-weight:600;background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;">JOB DISCOVERED</span>');
+    } else if (statusId === 17) {
+        parts.push('<span class="badge" style="border-radius:4px;font-size:10px;font-weight:600;background:#F4F4F5;color:#52525B;border:1px solid #E4E4E7;">SKIPPED</span>');
+    } else if (statusId === 2) {
+        parts.push('<span class="badge" style="border-radius:4px;font-size:10px;font-weight:600;background:#F5F3FF;color:#5B21B6;border:1px solid #DDD6FE;">UNDER REVIEW</span>');
     } else if (statusId === 1) {
         parts.push('<span class="badge" style="border-radius:4px;font-size:10px;font-weight:600;background:#F0FDFA;color:#0F766E;border:1px solid #99F6E4;">APPLIED</span>');
     } else if (statusId === 10) {
@@ -391,7 +396,7 @@ const initTable = async () => {
                 className: 'text-center align-middle',
                 render: function (data, type, row) {
                     const latestActivityStatus = getLatestActivityStatusId(row);
-                    const gateButtons = latestActivityStatus === 2
+                    const gateButtons = latestActivityStatus === 16
                         ? `
                         <button type="button" title="Mark as Applied" class="btn btn-sm btn-outline-success btn-mark-applied me-1"
                             data-id="${row.id}">
@@ -1608,15 +1613,15 @@ const activityHandleFormSubmit = async (showMsgBox = true) => {
 
 const handleGateTransition = async (id, nextStatus) => {
     const isApplied = nextStatus === 'APPLIED' || String(nextStatus) === '1';
-    const statusPayload = isApplied ? 1 : 10;
+    const statusPayload = isApplied ? 1 : 17;
     const confirmResult = await Swal.fire({
         title: isApplied ? 'Mark as Applied?' : 'Skip / Withdraw this job?',
         text: isApplied
             ? 'Activity status akan dicatat sebagai Applied (1) dan tanggal applied_at akan diisi.'
-            : 'Activity status akan dicatat sebagai Withdrawn (10) dan tidak akan masuk daftar review aktif.',
+            : 'Activity status akan dicatat sebagai Skipped Pre-Apply (17) dan tidak akan masuk daftar review aktif.',
         icon: 'question',
         showCancelButton: true,
-        confirmButtonText: isApplied ? 'Mark as Applied' : 'Withdraw / Skip',
+        confirmButtonText: isApplied ? 'Mark as Applied' : 'Skip',
         cancelButtonText: 'Cancel',
         confirmButtonColor: isApplied ? '#0F766E' : '#52525B',
     });
@@ -1633,7 +1638,7 @@ const handleGateTransition = async (id, nextStatus) => {
         }
         Swal.fire({
             icon: 'success',
-            title: isApplied ? 'Marked as Applied' : 'Marked as Withdrawn',
+            title: isApplied ? 'Marked as Applied' : 'Marked as Skipped',
             timer: 1500,
             showConfirmButton: false,
         });
