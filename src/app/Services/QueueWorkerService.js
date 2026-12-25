@@ -1,5 +1,6 @@
 var QUEUE_HANDLER_REGISTRY = {
-    SendFcmNotificationJob: () => SendFcmNotificationJob
+    SendFcmNotificationJob: () => SendFcmNotificationJob,
+    ProcessCareerOpsWebhookJob: () => ProcessCareerOpsWebhookJob
 };
 
 class QueueWorkerService {
