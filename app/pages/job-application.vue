@@ -1615,44 +1615,48 @@ const handleGateTransition = async (id, nextStatus) => {
     const isApplied = nextStatus === 'APPLIED' || String(nextStatus) === '1';
     const statusPayload = isApplied ? 1 : 17;
     const confirmResult = await Swal.fire({
-        title: isApplied ? 'Mark as Applied?' : 'Skip / Withdraw this job?',
+        title: isApplied ? 'Mark as Applied?' : 'Skip this job?',
         text: isApplied
-            ? 'Activity status akan dicatat sebagai Applied (1) dan tanggal applied_at akan diisi.'
+            ? 'Activity status akan dicatat sebagai Applied (1), tanggal applied_at diisi, dan CV origin PDF akan dibuat jika belum ada.'
             : 'Activity status akan dicatat sebagai Skipped Pre-Apply (17) dan tidak akan masuk daftar review aktif.',
         icon: 'question',
         showCancelButton: true,
         confirmButtonText: isApplied ? 'Mark as Applied' : 'Skip',
         cancelButtonText: 'Cancel',
         confirmButtonColor: isApplied ? '#0F766E' : '#52525B',
+        showLoaderOnConfirm: true,
+        allowOutsideClick: () => !Swal.isLoading(),
+        preConfirm: async () => {
+            try {
+                const response = await apiFetch(`/job-application/${id}/mark-applied`, {
+                    method: 'POST',
+                    body: { status: statusPayload },
+                });
+                if (response?.status === false) {
+                    throw new Error(response?.message || 'Gagal memperbarui status activity.');
+                }
+                return response;
+            } catch (error) {
+                if (isUnauthorizedError(error)) return false;
+                console.error('Gagal memperbarui activity status:', error);
+                Swal.showValidationMessage(
+                    error?.data?.message || error?.message || 'Terjadi kesalahan saat memperbarui status activity.'
+                );
+                return false;
+            }
+        },
     });
 
-    if (!confirmResult.isConfirmed) return;
+    if (!confirmResult.isConfirmed || !confirmResult.value) return;
 
-    try {
-        const response = await apiFetch(`/job-application/${id}/mark-applied`, {
-            method: 'POST',
-            body: { status: statusPayload },
-        });
-        if (response?.status === false) {
-            throw new Error(response?.message || 'Gagal memperbarui status activity.');
-        }
-        Swal.fire({
-            icon: 'success',
-            title: isApplied ? 'Marked as Applied' : 'Marked as Skipped',
-            timer: 1500,
-            showConfirmButton: false,
-        });
-        if (dataTableInstance) {
-            dataTableInstance.ajax.reload(null, false);
-        }
-    } catch (error) {
-        if (isUnauthorizedError(error)) return;
-        console.error('Gagal memperbarui activity status:', error);
-        Swal.fire({
-            icon: 'error',
-            title: 'Gagal',
-            text: error?.data?.message || error?.message || 'Terjadi kesalahan saat memperbarui status activity.',
-        });
+    Swal.fire({
+        icon: 'success',
+        title: isApplied ? 'Marked as Applied' : 'Marked as Skipped',
+        timer: 1500,
+        showConfirmButton: false,
+    });
+    if (dataTableInstance) {
+        dataTableInstance.ajax.reload(null, false);
     }
 };
 
