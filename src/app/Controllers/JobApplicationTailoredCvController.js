@@ -3121,4 +3121,10 @@ class JobApplicationTailoredCvController extends Controller {
             }
         };
     }
+
+    skip(request) {
+        var req = request || {};
+        var body = Object.assign({}, req.body || {}, { status: 17, gateStatus: "SKIPPED_PRE_APPLY" });
+        return this.markApplied({ params: req.params || {}, body: body });
+    }
 }
