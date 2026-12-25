@@ -65,6 +65,9 @@ class JobApplicationController extends Controller {
     }
 
     _resolveActivityStatusFilter(rawValue) {
+        if (typeof JobApplicationConstants !== "undefined" && typeof JobApplicationConstants.resolveStatusId === "function") {
+            return JobApplicationConstants.resolveStatusId(rawValue);
+        }
         var str = String(rawValue === undefined || rawValue === null ? "" : rawValue).trim().toUpperCase();
         if (str === "") return null;
         if (str === "JOB_DISCOVERED" || str === "PENDING_REVIEW") return 16;

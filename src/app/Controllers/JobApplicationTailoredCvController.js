@@ -2598,11 +2598,18 @@ class JobApplicationTailoredCvController extends Controller {
             }
 
             var appId = createRes.data.id;
+            var defaultDiscoveredNote = (typeof JobApplicationConstants !== "undefined" && typeof JobApplicationConstants.getDefaultNote === "function")
+                ? JobApplicationConstants.getDefaultNote(16)
+                : "Job discovered via Career-Ops; awaiting candidate review before applying.";
+            var activityTypeCareerOps = (typeof JobApplicationConstants !== "undefined" && JobApplicationConstants.ACTIVITY_TYPES)
+                ? JobApplicationConstants.ACTIVITY_TYPES.JOB_CAREER_OPS
+                : "JOB_CAREER-OPS";
             var activityRes = this._createActivityStatus(
                 appId,
                 16,
-                "Job discovered via Career-Ops; awaiting candidate review before applying." + (portalKey ? " (Portal: " + portalKey + ")" : ""),
-                "/webhook/career-ops"
+                defaultDiscoveredNote + (portalKey ? " (Portal: " + portalKey + ")" : ""),
+                "/webhook/career-ops",
+                activityTypeCareerOps
             );
             var rawSections = Array.isArray(body && body.sections) ? body.sections : [];
             var sectionStats = rawSections.length > 0
@@ -2673,16 +2680,19 @@ class JobApplicationTailoredCvController extends Controller {
         }
     }
 
-    _createActivityStatus(jobAppId, statusId, noteText, pathText) {
+    _createActivityStatus(jobAppId, statusId, noteText, pathText, activityType) {
         if (!jobAppId) return { ok: false, error: "Missing job_application_id" };
         if (typeof JobApplicationActivity === "undefined" || !JobApplicationActivity || typeof JobApplicationActivity.create !== "function") {
             return { ok: false, error: "Model JobApplicationActivity tidak tersedia." };
         }
+        var fallbackType = (typeof JobApplicationConstants !== "undefined" && JobApplicationConstants.ACTIVITY_TYPES)
+            ? JobApplicationConstants.ACTIVITY_TYPES.JOB_CAREER_OPS
+            : "JOB_CAREER-OPS";
         try {
             var res = JobApplicationActivity.create({
                 job_application_id: jobAppId,
                 ip_address: "",
-                activity_type: "status_change",
+                activity_type: String(activityType || fallbackType).trim() || fallbackType,
                 path: pathText || "/webhook/career-ops",
                 user_agent: "career-ops-webhook",
                 notes: String(noteText || "").trim().slice(0, 500),
@@ -3032,18 +3042,22 @@ class JobApplicationTailoredCvController extends Controller {
 
         var body = (request && request.body) || {};
         var requested = String(body.gateStatus || body.gate_status || body.status || "APPLIED").trim().toUpperCase();
-        var statusId = requested === "SKIPPED" || requested === "SKIPPED_PRE_APPLY" || requested === "17" ? 17 : requested === "WITHDRAWN" || requested === "10" ? 10 : requested === "REJECTED" || requested === "0" ? 0 : requested === "JOB_DISCOVERED" || requested === "16" ? 16 : requested === "UNDER_REVIEW" || requested === "2" ? 2 : 1;
-        var defaultNote = statusId === 1
-            ? "Application submitted and logged."
-            : statusId === 16
-                ? "Job discovered via Career-Ops; awaiting candidate review before applying."
-                : statusId === 17
-                    ? "Skipped during candidate review prior to applying."
-                    : statusId === 10
-                        ? "Application withdrawn by candidate."
-                        : statusId === 0
-                            ? "Application was not selected to proceed."
-                            : "Application is currently under review by the recruitment team.";
+        var statusId = (typeof JobApplicationConstants !== "undefined" && typeof JobApplicationConstants.resolveStatusId === "function")
+            ? (JobApplicationConstants.resolveStatusId(requested) !== null ? JobApplicationConstants.resolveStatusId(requested) : 1)
+            : (requested === "SKIPPED" || requested === "SKIPPED_PRE_APPLY" || requested === "17" ? 17 : requested === "WITHDRAWN" || requested === "10" ? 10 : requested === "REJECTED" || requested === "0" ? 0 : requested === "JOB_DISCOVERED" || requested === "16" ? 16 : requested === "UNDER_REVIEW" || requested === "2" ? 2 : 1);
+        var defaultNote = (typeof JobApplicationConstants !== "undefined" && typeof JobApplicationConstants.getDefaultNote === "function")
+            ? JobApplicationConstants.getDefaultNote(statusId)
+            : (statusId === 1
+                ? "Application submitted and logged."
+                : statusId === 16
+                    ? "Job discovered via Career-Ops; awaiting candidate review before applying."
+                    : statusId === 17
+                        ? "Skipped during candidate review prior to applying."
+                        : statusId === 10
+                            ? "Application withdrawn by candidate."
+                            : statusId === 0
+                                ? "Application was not selected to proceed."
+                                : "Application is currently under review by the recruitment team.");
         var actRes = this._createActivityStatus(id, statusId, body.notes || defaultNote, "/job-applications/" + id + "/status");
         if (!actRes.ok) {
             return failResponse(actRes.error || "Gagal menyimpan activity status.", 500);

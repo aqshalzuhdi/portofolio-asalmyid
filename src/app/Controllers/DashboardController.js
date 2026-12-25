@@ -287,27 +287,37 @@ class DashboardController extends Controller {
     }
 }
 
-DashboardController.STATUS_KEY_MAP = {
-    0: "rejected",
-    1: "applied",
-    2: "under_review",
-    3: "portfolio_review",
-    4: "shortlisted",
-    5: "assessment",
-    6: "interview_hr",
-    7: "interview_user",
-    8: "offering",
-    9: "hired",
-    10: "withdrawn",
-    11: "on_hold"
-};
+DashboardController.STATUS_KEY_MAP = (typeof JobApplicationConstants !== "undefined" && JobApplicationConstants.STATUS_KEY_MAP)
+    ? JobApplicationConstants.STATUS_KEY_MAP
+    : {
+        0: "rejected",
+        1: "applied",
+        2: "under_review",
+        3: "portfolio_review",
+        4: "shortlisted",
+        5: "assessment",
+        6: "interview_hr",
+        7: "interview_user",
+        8: "offering",
+        9: "hired",
+        10: "withdrawn",
+        11: "on_hold",
+        12: "no_response",
+        13: "talent_pool",
+        14: "re_opened",
+        15: "position_closed",
+        16: "job_discovered",
+        17: "skipped_pre_apply"
+    };
 
-DashboardController.CV_ACTIVITY_TYPES = [
-    "PAGE_VISITED",
-    "PAGE_VIEW",
-    "CV_VIEW",
-    "CV_ACCESS"
-];
+DashboardController.CV_ACTIVITY_TYPES = (typeof JobApplicationConstants !== "undefined" && JobApplicationConstants.CV_ACTIVITY_TYPES)
+    ? JobApplicationConstants.CV_ACTIVITY_TYPES
+    : [
+        "PAGE_VISITED",
+        "PAGE_VIEW",
+        "CV_VIEW",
+        "CV_ACCESS"
+    ];
 
 DashboardController.DEFAULT_PER_PAGE = 5;
 DashboardController.MAX_PER_PAGE = 100;
