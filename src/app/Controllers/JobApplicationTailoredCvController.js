@@ -3057,20 +3057,68 @@ class JobApplicationTailoredCvController extends Controller {
                             : statusId === 0
                                 ? "Application was not selected to proceed."
                                 : "Application is currently under review by the recruitment team.");
+        var updatePayload = {};
+        if (statusId === 1) {
+            var hasCvUrl = record.cv_url && String(record.cv_url).trim() !== "";
+            if (!hasCvUrl) {
+                var hasNodeProcess = typeof process !== "undefined" &&
+                    process !== null &&
+                    typeof process.versions === "object" &&
+                    Boolean(process.versions.node);
+                var missingGasDocApis = typeof DriveApp === "undefined" || typeof DocumentApp === "undefined";
+                var isLocalNodeRuntime = hasNodeProcess || missingGasDocApis;
+
+                if (!isLocalNodeRuntime) {
+                    var jobIdentity = String(record.job_identity || body.job_identity || "").trim();
+                    var companyName = String(record.company_name || body.company_name || "").trim();
+                    if (!companyName && record.company_id && typeof Company !== "undefined") {
+                        var company = Company.find(record.company_id);
+                        if (company && company.name) {
+                            companyName = String(company.name).trim();
+                        }
+                    }
+
+                    var generateCVPdf = CvGeneratorService.generate(jobIdentity, companyName);
+                    if (!generateCVPdf || !generateCVPdf.status) {
+                        var genMessage = (generateCVPdf && generateCVPdf.message !== undefined)
+                            ? "Generate CV PDF Error: " + generateCVPdf.message
+                            : "Generate CV PDF Error: unknown error";
+                        return failResponse(genMessage, 500);
+                    }
+                    if (!generateCVPdf.output) {
+                        return failResponse("Generate CV PDF Error: output pdf URL does not exist!", 500);
+                    }
+
+                    updatePayload.cv_url = generateCVPdf.output;
+                    updatePayload.cv_origin_filename = generateCVPdf.fileName;
+                }
+            }
+
+            if (!record.applied_at || String(record.applied_at).trim() === "") {
+                updatePayload.applied_at = new Date().toISOString().slice(0, 10);
+            }
+        }
+
         var actRes = this._createActivityStatus(id, statusId, body.notes || defaultNote, "/job-applications/" + id + "/status");
         if (!actRes.ok) {
             return failResponse(actRes.error || "Gagal menyimpan activity status.", 500);
         }
 
-        if (statusId === 1 && (!record.applied_at || String(record.applied_at).trim() === "")) {
-            JobApplication.update(id, { applied_at: new Date().toISOString().slice(0, 10) });
+        if (Object.keys(updatePayload).length > 0) {
+            JobApplication.update(id, updatePayload);
         }
 
         return {
             status: true,
             code: 200,
             message: "Status activity berhasil diubah ke " + statusId + ".",
-            data: { id: id, status: statusId, activity_id: actRes.id || null }
+            data: {
+                id: id,
+                status: statusId,
+                activity_id: actRes.id || null,
+                cv_url: updatePayload.cv_url || record.cv_url || null,
+                cv_origin_filename: updatePayload.cv_origin_filename || record.cv_origin_filename || null
+            }
         };
     }
 }
