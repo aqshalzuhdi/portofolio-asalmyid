@@ -37,9 +37,9 @@ const historyJobAppId = ref(null);
 const gateFilter = ref('');
 const gateFilterOptions = [
     { value: '', label: 'All' },
-    { value: 'PENDING_REVIEW', label: 'Pending Review' },
-    { value: 'APPLIED', label: 'Applied' },
-    { value: 'SKIPPED', label: 'Skipped' },
+    { value: '2', label: 'Under Review' },
+    { value: '1', label: 'Applied' },
+    { value: '10', label: 'Withdrawn / Skipped' },
 ];
 
 const escapeHtml = (value) => String(value ?? '')
@@ -60,24 +60,25 @@ const safeExternalUrl = (raw) => {
     }
 };
 
+const getLatestActivityStatusId = (row) => {
+    const raw = row?.job_application_activities?.[0]?.status;
+    if (raw === undefined || raw === null || raw === '') return null;
+    const parsed = Number(raw);
+    return Number.isNaN(parsed) ? null : parsed;
+};
+
 const renderGateBadge = (row) => {
-    const status = String(row?.gate_status ?? '').trim().toUpperCase();
-    if (!status) return '';
-
-    let label = status;
-    let style = 'background:#F4F4F5;color:#3F3F46;border:1px solid #D4D4D8;';
-    if (status === 'PENDING_REVIEW') {
-        label = 'PENDING REVIEW';
-        style = 'background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;';
-    } else if (status === 'APPLIED') {
-        label = 'APPLIED';
-        style = 'background:#F0FDFA;color:#0F766E;border:1px solid #99F6E4;';
-    } else if (status === 'SKIPPED') {
-        label = 'SKIPPED';
-        style = 'background:#F4F4F5;color:#52525B;border:1px solid #E4E4E7;';
+    const statusId = getLatestActivityStatusId(row);
+    const parts = [];
+    if (statusId === 2) {
+        parts.push('<span class="badge" style="border-radius:4px;font-size:10px;font-weight:600;background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;">UNDER REVIEW</span>');
+    } else if (statusId === 1) {
+        parts.push('<span class="badge" style="border-radius:4px;font-size:10px;font-weight:600;background:#F0FDFA;color:#0F766E;border:1px solid #99F6E4;">APPLIED</span>');
+    } else if (statusId === 10) {
+        parts.push('<span class="badge" style="border-radius:4px;font-size:10px;font-weight:600;background:#F4F4F5;color:#52525B;border:1px solid #E4E4E7;">WITHDRAWN</span>');
+    } else if (statusId === 0) {
+        parts.push('<span class="badge" style="border-radius:4px;font-size:10px;font-weight:600;background:#FFF1F2;color:#9F1239;border:1px solid #FECDD3;">REJECTED</span>');
     }
-
-    const parts = [`<span class="badge" style="border-radius:4px;font-size:10px;font-weight:600;${style}">${escapeHtml(label)}</span>`];
     const score = String(row?.gate_score ?? '').trim();
     if (score) {
         parts.push(`<span class="badge" style="border-radius:4px;font-size:10px;background:#FAFAFA;color:#18181B;border:1px solid #E4E4E7;">Score: ${escapeHtml(score)}</span>`);
@@ -90,7 +91,7 @@ const renderGateBadge = (row) => {
     if (safeUrl) {
         parts.push(`<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="badge text-decoration-none" style="border-radius:4px;font-size:10px;background:#FFFFFF;color:#0F766E;border:1px solid #99F6E4;">Apply Link</a>`);
     }
-
+    if (!parts.length) return '';
     return `<div class="d-flex flex-wrap gap-1 mt-1">${parts.join('')}</div>`;
 };
 
@@ -268,7 +269,7 @@ const initTable = async () => {
                     }))
                 };
                 if (gateFilter.value) {
-                    params.filter = { gate_status: gateFilter.value };
+                    params.filter = { activity_status: gateFilter.value };
                 }
                 return params;
             },
@@ -389,8 +390,8 @@ const initTable = async () => {
                 orderable: false,
                 className: 'text-center align-middle',
                 render: function (data, type, row) {
-                    const gateStatus = String(row.gate_status ?? '').trim().toUpperCase();
-                    const gateButtons = gateStatus === 'PENDING_REVIEW'
+                    const latestActivityStatus = getLatestActivityStatusId(row);
+                    const gateButtons = latestActivityStatus === 2
                         ? `
                         <button type="button" title="Mark as Applied" class="btn btn-sm btn-outline-success btn-mark-applied me-1"
                             data-id="${row.id}">
@@ -1606,15 +1607,16 @@ const activityHandleFormSubmit = async (showMsgBox = true) => {
 }
 
 const handleGateTransition = async (id, nextStatus) => {
-    const isApplied = nextStatus === 'APPLIED';
+    const isApplied = nextStatus === 'APPLIED' || String(nextStatus) === '1';
+    const statusPayload = isApplied ? 1 : 10;
     const confirmResult = await Swal.fire({
-        title: isApplied ? 'Mark as Applied?' : 'Skip this job?',
+        title: isApplied ? 'Mark as Applied?' : 'Skip / Withdraw this job?',
         text: isApplied
-            ? 'Lowongan akan dipindahkan dari PENDING_REVIEW ke APPLIED dan tanggal applied_at akan diisi.'
-            : 'Lowongan akan ditandai SKIPPED dan tidak akan masuk daftar aktif review.',
+            ? 'Activity status akan dicatat sebagai Applied (1) dan tanggal applied_at akan diisi.'
+            : 'Activity status akan dicatat sebagai Withdrawn (10) dan tidak akan masuk daftar review aktif.',
         icon: 'question',
         showCancelButton: true,
-        confirmButtonText: isApplied ? 'Mark as Applied' : 'Skip',
+        confirmButtonText: isApplied ? 'Mark as Applied' : 'Withdraw / Skip',
         cancelButtonText: 'Cancel',
         confirmButtonColor: isApplied ? '#0F766E' : '#52525B',
     });
@@ -1624,14 +1626,14 @@ const handleGateTransition = async (id, nextStatus) => {
     try {
         const response = await apiFetch(`/job-application/${id}/mark-applied`, {
             method: 'POST',
-            body: { gate_status: nextStatus },
+            body: { status: statusPayload },
         });
         if (response?.status === false) {
-            throw new Error(response?.message || 'Gagal memperbarui status gate.');
+            throw new Error(response?.message || 'Gagal memperbarui status activity.');
         }
         Swal.fire({
             icon: 'success',
-            title: isApplied ? 'Marked as Applied' : 'Marked as Skipped',
+            title: isApplied ? 'Marked as Applied' : 'Marked as Withdrawn',
             timer: 1500,
             showConfirmButton: false,
         });
@@ -1640,11 +1642,11 @@ const handleGateTransition = async (id, nextStatus) => {
         }
     } catch (error) {
         if (isUnauthorizedError(error)) return;
-        console.error('Gagal memperbarui gate_status:', error);
+        console.error('Gagal memperbarui activity status:', error);
         Swal.fire({
             icon: 'error',
             title: 'Gagal',
-            text: error?.data?.message || error?.message || 'Terjadi kesalahan saat memperbarui status gate.',
+            text: error?.data?.message || error?.message || 'Terjadi kesalahan saat memperbarui status activity.',
         });
     }
 };
@@ -1872,7 +1874,7 @@ const jobApplicationSectionItemHandleDelete = async (id) => {
             <div class="card">
                 <div class="card-body pb-0 pt-3">
                     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                        <span class="text-muted small fw-semibold me-1">Gate:</span>
+                        <span class="text-muted small fw-semibold me-1">Status:</span>
                         <button
                             v-for="opt in gateFilterOptions"
                             :key="opt.value || 'all'"
