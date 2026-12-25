@@ -2265,7 +2265,89 @@ class JobApplicationTailoredCvController extends Controller {
         return detail ? detail.record : null;
     }
 
-    _resolveOrCreateCompanyId(companyName, portalKey, applyUrl, location) {
+    _extractCompanyInitials(companyName) {
+        var raw = String(companyName || "").trim();
+        if (!raw) return "CO";
+        var cleaned = raw.replace(/[^a-zA-Z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+        if (!cleaned) return "CO";
+        var stopWords = {
+            "pt": true,
+            "cv": true,
+            "ud": true,
+            "pd": true,
+            "tbk": true,
+            "persero": true,
+            "perum": true,
+            "yayasan": true,
+            "koperasi": true,
+            "ltd": true,
+            "inc": true,
+            "corp": true,
+            "co": true,
+            "llc": true,
+            "gmbh": true,
+            "group": true
+        };
+        var parts = cleaned.split(" ").filter(function (w) {
+            return w.length > 0;
+        });
+        var filtered = [];
+        for (var i = 0; i < parts.length; i++) {
+            if (!stopWords[parts[i].toLowerCase()]) {
+                filtered.push(parts[i]);
+            }
+        }
+        var chosen = filtered.length > 0 ? filtered : parts;
+        if (chosen.length === 1) {
+            return chosen[0].slice(0, 2).toUpperCase();
+        }
+        return (chosen[0].charAt(0) + chosen[1].charAt(0)).toUpperCase();
+    }
+
+    _buildCompanyLogoUrl(companyName) {
+        var initials = this._extractCompanyInitials(companyName);
+        return "https://ui-avatars.com/api/?name=" + encodeURIComponent(initials) + "&background=18181b&color=ffffff&bold=true&size=128";
+    }
+
+    _parseJobLinks(rawUrlField) {
+        var candidates = [];
+        if (Array.isArray(rawUrlField)) {
+            for (var i = 0; i < rawUrlField.length; i++) {
+                if (rawUrlField[i] !== undefined && rawUrlField[i] !== null) {
+                    candidates.push(String(rawUrlField[i]).trim());
+                }
+            }
+        } else if (typeof rawUrlField === "string" && rawUrlField.trim() !== "") {
+            var rawStr = rawUrlField.trim();
+            if (rawStr.indexOf("mailto:") !== -1 && rawStr.indexOf(",http") !== -1) {
+                var splitParts = rawStr.split(",");
+                for (var j = 0; j < splitParts.length; j++) {
+                    candidates.push(splitParts[j].trim());
+                }
+            } else {
+                candidates.push(rawStr);
+            }
+        }
+
+        var email = "";
+        var applyUrl = "";
+        for (var k = 0; k < candidates.length; k++) {
+            var c = candidates[k];
+            if (!c) continue;
+            if (!email && /^mailto:/i.test(c)) {
+                email = c.replace(/^mailto:/i, "").split("?")[0].trim();
+            } else if (!applyUrl && /^https?:\/\//i.test(c)) {
+                applyUrl = c;
+            }
+        }
+        if (!applyUrl && candidates.length > 0 && !/^mailto:/i.test(candidates[0])) {
+            applyUrl = candidates[0];
+        }
+        return { email: email, applyUrl: applyUrl };
+    }
+
+    _resolveOrCreateCompanyId(companyName, portalKey, applyUrl, location, extras) {
+        var extra = extras && typeof extras === "object" ? extras : {};
         var targetName = String(companyName || "").trim();
         if (!targetName) {
             targetName = portalKey ? "Career-Ops (" + portalKey + ")" : "Unknown Company";
@@ -2293,13 +2375,16 @@ class JobApplicationTailoredCvController extends Controller {
             var m = String(applyUrl).match(/^https?:\/\/[^/]+/i);
             if (m) website = m[0];
         }
+        var logoUrl = this._buildCompanyLogoUrl(targetName);
+        var industryVal = String(extra.industry || "").trim() || "Unknown";
+        var emailVal = String(extra.email || "").trim();
         var created = Company.create({
-            logo: "",
+            logo: logoUrl,
             name: targetName,
-            email: "",
+            email: emailVal,
             phone: "",
             website: website,
-            industry: "Unknown",
+            industry: industryVal,
             address: String(location || "").trim(),
             description: "Auto-created from Career-Ops job discovery."
         });
@@ -2316,7 +2401,14 @@ class JobApplicationTailoredCvController extends Controller {
         var title = String(this._pickField(data, ["title", "position"]) || "").trim();
         var company = String(this._pickField(data, ["company", "company_name"]) || "").trim();
         var location = String(this._pickField(data, ["location"]) || "").trim();
-        var applyUrl = String(this._pickField(data, ["applyUrl", "apply_url", "url"]) || "").trim();
+        var rawUrlField = this._pickField(data, ["applyUrl", "apply_url", "url"]);
+        var parsedLinks = this._parseJobLinks(rawUrlField);
+        var applyUrl = parsedLinks.applyUrl;
+        var companyEmail = String(this._pickField(data, ["email", "contactEmail", "contact_email"]) || parsedLinks.email || "").trim();
+        var customObj = (data && data._custom && typeof data._custom === "object" && !Array.isArray(data._custom)) ? data._custom : {};
+        var category = String(this._pickField(data, ["category", "industry"]) || customObj.category || customObj.industry || "").trim();
+        var description = String(this._pickField(data, ["description", "summary"]) || "").trim();
+        var postedAt = String(this._pickField(data, ["postedAt", "posted_at"]) || "").trim();
         var portalKey = String(this._pickField(data, ["portalKey", "portal_key"]) || "career-ops").trim();
         var rawScore = this._pickField(data, ["score", "gateScore", "gate_score"]);
         var gateScore = rawScore !== undefined && rawScore !== null ? String(rawScore).trim() : "";
@@ -2389,7 +2481,7 @@ class JobApplicationTailoredCvController extends Controller {
 
             var compRes = null;
             try {
-                compRes = this._resolveOrCreateCompanyId(company, portalKey, applyUrl, location);
+                compRes = this._resolveOrCreateCompanyId(company, portalKey, applyUrl, location, { email: companyEmail, industry: category });
             } catch (compErr) {
                 var compErrMsg = "Gagal menyiapkan relasi company di sheets companies: " + (compErr && compErr.message ? compErr.message : String(compErr));
                 var compErrFcm = !suppressFcm
@@ -2438,7 +2530,11 @@ class JobApplicationTailoredCvController extends Controller {
             if (portalKey) notesParts.push("Portal: " + portalKey);
             if (resolvedCompanyName) notesParts.push("Company: " + resolvedCompanyName + (companyCreated ? " (baru dibuat)" : " (sudah ada)"));
             if (applyUrl) notesParts.push("Apply URL: " + applyUrl);
+            if (companyEmail) notesParts.push("Email: " + companyEmail);
+            if (postedAt) notesParts.push("Posted: " + postedAt);
+            if (category) notesParts.push("Category: " + category);
             if (gateScore) notesParts.push("Score: " + gateScore);
+            if (description) notesParts.push("Desc: " + description.slice(0, 500));
 
             var createRes = JobApplication.create({
                 job_identity: jobHash ? "co_" + jobHash.slice(0, 16) : "",
