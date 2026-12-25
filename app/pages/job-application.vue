@@ -1628,7 +1628,8 @@ const handleGateTransition = async (id, nextStatus) => {
         allowOutsideClick: () => !Swal.isLoading(),
         preConfirm: async () => {
             try {
-                const response = await apiFetch(`/job-application/${id}/mark-applied`, {
+                const endpoint = isApplied ? `/job-application/${id}/mark-applied` : `/job-application/${id}/skip`;
+                const response = await apiFetch(endpoint, {
                     method: 'POST',
                     body: { status: statusPayload },
                 });
