@@ -2495,7 +2495,7 @@ class JobApplicationTailoredCvController extends Controller {
                         title: title,
                         company: company,
                         notes: dupNote,
-                        activity_status: 2, activity_label: "UNDER_REVIEW",
+                        activity_status: 16, activity_label: "JOB_DISCOVERED",
                         ...(dupFcm ? { fcm: dupFcm } : {})
                     }
                 };
@@ -2611,7 +2611,7 @@ class JobApplicationTailoredCvController extends Controller {
 
             var outcomeNotes = [
                 companyCreated ? "Company baru dibuat (" + resolvedCompanyName + ")" : "Company existing dipakai (" + resolvedCompanyName + ")",
-                "Status: UNDER_REVIEW (2)",
+                "Status: JOB_DISCOVERED (16)",
                 portalKey ? "Portal: " + portalKey : ""
             ].filter(Boolean);
             if (gateScore) outcomeNotes.push("Skor: " + gateScore);
@@ -2633,8 +2633,8 @@ class JobApplicationTailoredCvController extends Controller {
                     company_id: String(companyId),
                     job_hash: jobHash,
                     portal_key: portalKey,
-                    activity_status: "2",
-                    activity_label: "UNDER_REVIEW",
+                    activity_status: "16",
+                    activity_label: "JOB_DISCOVERED",
                     apply_url: applyUrl,
                     sections_created: String(sectionStats.sectionsCreated),
                     items_created: String(sectionStats.itemsCreated),
@@ -2645,7 +2645,7 @@ class JobApplicationTailoredCvController extends Controller {
             return {
                 status: true,
                 code: 201,
-                message: "Lowongan dicatat dengan activity status UNDER_REVIEW (2).",
+                message: "Lowongan dicatat dengan activity status JOB_DISCOVERED (16).",
                 data: {
                     ok: true,
                     duplicate: false,
@@ -2655,8 +2655,8 @@ class JobApplicationTailoredCvController extends Controller {
                     company_created: companyCreated,
                     title: title,
                     notes: outcomeNotes.join(" | "),
-                    activity_status: "2",
-                    activity_label: "UNDER_REVIEW",
+                    activity_status: "16",
+                    activity_label: "JOB_DISCOVERED",
                     sections_created: sectionStats.sectionsCreated,
                     items_created: sectionStats.itemsCreated,
                     ...(sectionStats.errors.length > 0 ? { section_errors: sectionStats.errors.slice(0, 5) } : {}),
@@ -2846,7 +2846,7 @@ class JobApplicationTailoredCvController extends Controller {
 
         var totalErrors = errorCompanyCount + errorJobCount;
         var summaryNotes = [
-            createdCount + " lowongan baru masuk PENDING_REVIEW",
+            createdCount + " lowongan baru masuk JOB_DISCOVERED (16)",
             companiesCreatedCount + " company baru dibuat",
             duplicateCount + " duplikat dilewati"
         ];
@@ -3000,7 +3000,7 @@ class JobApplicationTailoredCvController extends Controller {
                     id: existing.id,
                     position: existing.position || "",
                     company_id: existing.company_id || "",
-                    activity_status: 2
+                    activity_status: 16
                 }
             };
         }
@@ -3032,7 +3032,7 @@ class JobApplicationTailoredCvController extends Controller {
 
         var body = (request && request.body) || {};
         var requested = String(body.gateStatus || body.gate_status || body.status || "APPLIED").trim().toUpperCase();
-        var statusId = requested === "SKIPPED" || requested === "WITHDRAWN" ? 10 : requested === "REJECTED" ? 0 : requested === "UNDER_REVIEW" ? 2 : 1;
+        var statusId = requested === "SKIPPED" || requested === "SKIPPED_PRE_APPLY" || requested === "17" ? 17 : requested === "WITHDRAWN" || requested === "10" ? 10 : requested === "REJECTED" || requested === "0" ? 0 : requested === "JOB_DISCOVERED" || requested === "16" ? 16 : requested === "UNDER_REVIEW" || requested === "2" ? 2 : 1;
         var defaultNote = statusId === 1
             ? "Application submitted and logged."
             : statusId === 10
