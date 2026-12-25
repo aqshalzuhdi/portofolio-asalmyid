@@ -241,7 +241,7 @@ class JobApplicationService {
     final isSkipped = upper == 'SKIPPED' || upper == 'SKIPPED_PRE_APPLY' || upper == '17';
     final statusId = isSkipped ? 17 : 1;
     final result = await ApiService().exec(
-      '$action/$id/mark-applied',
+      isSkipped ? '$action/$id/skip' : '$action/$id/mark-applied',
       HttpMethod.POST,
       param: jsonEncode({
         'session': await Session.getSession(),
