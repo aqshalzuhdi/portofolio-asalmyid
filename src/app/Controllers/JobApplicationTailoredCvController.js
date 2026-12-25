@@ -119,22 +119,44 @@ class JobApplicationTailoredCvController extends Controller {
 
         var rawEvent = this._pickField(body, ["event"]);
         var eventName = rawEvent !== undefined && rawEvent !== null ? String(rawEvent).trim().toLowerCase() : "";
-        if (eventName === "job_discovered") {
-            return this._handleJobDiscovered(body);
-        }
-        if (eventName === "scheduled_scan.job_matched") {
-            var singleJob = body && body.job && typeof body.job === "object" ? body.job : body;
-            var singlePayload = {};
-            var sKeys = Object.keys(singleJob || {});
-            for (var si = 0; si < sKeys.length; si++) {
-                singlePayload[sKeys[si]] = singleJob[sKeys[si]];
+        if (eventName === "job_discovered" || eventName === "scheduled_scan.job_matched" || eventName === "scheduled_scan.jobs_matched") {
+            var forceSync = body && (body.sync === true || String(body.sync || "").toLowerCase() === "true");
+            if (!forceSync && typeof QueueDispatcherService !== "undefined" && QueueDispatcherService && typeof QueueDispatcherService.dispatch === "function") {
+                var queued = QueueDispatcherService.dispatch(
+                    "ProcessCareerOpsWebhookJob",
+                    { event: eventName, body: body },
+                    { queue: "webhooks", maxAttempts: 3 }
+                );
+                if (queued && queued.status && queued.job) {
+                    return {
+                        status: true,
+                        code: 202,
+                        message: "Webhook diterima dan masuk antrean queue worker.",
+                        data: {
+                            ok: true,
+                            queued: true,
+                            job_id: queued.job.id,
+                            queue: "webhooks",
+                            event: eventName
+                        }
+                    };
+                }
             }
-            if (!singlePayload.portalKey && !singlePayload.portal_key) {
-                singlePayload.portalKey = String(this._pickField(body, ["portalKey", "portal_key", "jobId"]) || "career-ops").trim();
+            if (eventName === "job_discovered") {
+                return this._handleJobDiscovered(body);
             }
-            return this._handleJobDiscovered(singlePayload);
-        }
-        if (eventName === "scheduled_scan.jobs_matched") {
+            if (eventName === "scheduled_scan.job_matched") {
+                var singleJob = body && body.job && typeof body.job === "object" ? body.job : body;
+                var singlePayload = {};
+                var sKeys = Object.keys(singleJob || {});
+                for (var si = 0; si < sKeys.length; si++) {
+                    singlePayload[sKeys[si]] = singleJob[sKeys[si]];
+                }
+                if (!singlePayload.portalKey && !singlePayload.portal_key) {
+                    singlePayload.portalKey = String(this._pickField(body, ["portalKey", "portal_key", "jobId"]) || "career-ops").trim();
+                }
+                return this._handleJobDiscovered(singlePayload);
+            }
             return this._handleScheduledScanJobsMatched(body);
         }
         if (eventName === "scheduled_scan.completed") {
