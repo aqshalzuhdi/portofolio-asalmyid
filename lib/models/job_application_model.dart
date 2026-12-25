@@ -79,13 +79,20 @@ class JobApplicationModel extends Equatable {
       (coverLetterAiUrl ?? '').trim().isNotEmpty ||
       (coverLetterAiFilename ?? '').trim().isNotEmpty;
 
-  String get normalizedGateStatus => (gateStatus ?? '').trim().toUpperCase();
+  String get normalizedGateStatus {
+    final s = latestStatus;
+    if (s == 2) return 'UNDER_REVIEW';
+    if (s == 1) return 'APPLIED';
+    if (s == 10) return 'WITHDRAWN';
+    if (s == 0) return 'REJECTED';
+    return '';
+  }
 
-  bool get isPendingReview => normalizedGateStatus == 'PENDING_REVIEW';
+  bool get isPendingReview => latestStatus == 2;
 
-  bool get isGateApplied => normalizedGateStatus == 'APPLIED';
+  bool get isGateApplied => latestStatus == 1;
 
-  bool get isGateSkipped => normalizedGateStatus == 'SKIPPED';
+  bool get isGateSkipped => latestStatus == 10 || latestStatus == 0;
 
   bool get hasSafeApplyUrl {
     final raw = (sourceApplyUrl ?? '').trim();

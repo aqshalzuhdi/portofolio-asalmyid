@@ -20,7 +20,7 @@ class JobApplicationService {
         'sort': '-id',
         if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
         if (gateStatus != null && gateStatus.trim().isNotEmpty)
-          'filter[gate_status]': gateStatus.trim().toUpperCase(),
+          'filter[activity_status]': gateStatus.trim(),
         if (onlyTrashed) 'only_trashed': 'true',
       },
     );
@@ -237,15 +237,15 @@ class JobApplicationService {
     int id, {
     String gateStatus = 'APPLIED',
   }) async {
-    final normalized = gateStatus.trim().toUpperCase() == 'SKIPPED'
-        ? 'SKIPPED'
-        : 'APPLIED';
+    final upper = gateStatus.trim().toUpperCase();
+    final isSkipped = upper == 'SKIPPED' || upper == 'WITHDRAWN' || upper == '10';
+    final statusId = isSkipped ? 10 : 1;
     final result = await ApiService().exec(
       '$action/$id/mark-applied',
       HttpMethod.POST,
       param: jsonEncode({
         'session': await Session.getSession(),
-        'gate_status': normalized,
+        'status': statusId,
       }),
     );
 
@@ -254,8 +254,8 @@ class JobApplicationService {
         status: true,
         data: true,
         message: result['message'] ??
-            (normalized == 'SKIPPED'
-                ? 'Job marked as skipped.'
+            (isSkipped
+                ? 'Job marked as withdrawn.'
                 : 'Job marked as applied.'),
       );
     }
