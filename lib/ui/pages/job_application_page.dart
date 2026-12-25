@@ -371,7 +371,7 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
                           _confirmAction(
                             title: 'Skip Job',
                             message:
-                                'Record activity status Withdrawn (10) for "${application.position ?? 'this job'}"?',
+                                'Record activity status Skipped Pre-Apply (17) for "${application.position ?? 'this job'}"?',
                             confirmLabel: 'Skip',
                             confirmColor: kGreyColor,
                             action: () => context
@@ -411,9 +411,10 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
   Widget _buildGateFilterBar() {
     const options = <MapEntry<String, String>>[
       MapEntry('', 'All'),
-      MapEntry('2', 'Under Review'),
+      MapEntry('16', 'Discovered'),
       MapEntry('1', 'Applied'),
-      MapEntry('10', 'Withdrawn'),
+      MapEntry('17', 'Skipped'),
+      MapEntry('2', 'Under Review'),
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,

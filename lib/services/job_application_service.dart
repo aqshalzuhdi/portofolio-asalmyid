@@ -238,8 +238,8 @@ class JobApplicationService {
     String gateStatus = 'APPLIED',
   }) async {
     final upper = gateStatus.trim().toUpperCase();
-    final isSkipped = upper == 'SKIPPED' || upper == 'WITHDRAWN' || upper == '10';
-    final statusId = isSkipped ? 10 : 1;
+    final isSkipped = upper == 'SKIPPED' || upper == 'SKIPPED_PRE_APPLY' || upper == '17';
+    final statusId = isSkipped ? 17 : 1;
     final result = await ApiService().exec(
       '$action/$id/mark-applied',
       HttpMethod.POST,
@@ -255,7 +255,7 @@ class JobApplicationService {
         data: true,
         message: result['message'] ??
             (isSkipped
-                ? 'Job marked as withdrawn.'
+                ? 'Job marked as skipped.'
                 : 'Job marked as applied.'),
       );
     }
