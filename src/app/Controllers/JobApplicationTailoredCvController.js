@@ -2600,8 +2600,8 @@ class JobApplicationTailoredCvController extends Controller {
             var appId = createRes.data.id;
             var activityRes = this._createActivityStatus(
                 appId,
-                2,
-                "Application is currently under review by the recruitment team." + (portalKey ? " (Portal: " + portalKey + ")" : ""),
+                16,
+                "Job discovered via Career-Ops; awaiting candidate review before applying." + (portalKey ? " (Portal: " + portalKey + ")" : ""),
                 "/webhook/career-ops"
             );
             var rawSections = Array.isArray(body && body.sections) ? body.sections : [];
@@ -3035,11 +3035,15 @@ class JobApplicationTailoredCvController extends Controller {
         var statusId = requested === "SKIPPED" || requested === "SKIPPED_PRE_APPLY" || requested === "17" ? 17 : requested === "WITHDRAWN" || requested === "10" ? 10 : requested === "REJECTED" || requested === "0" ? 0 : requested === "JOB_DISCOVERED" || requested === "16" ? 16 : requested === "UNDER_REVIEW" || requested === "2" ? 2 : 1;
         var defaultNote = statusId === 1
             ? "Application submitted and logged."
-            : statusId === 10
-                ? "Application withdrawn by candidate."
-                : statusId === 0
-                    ? "Application was not selected to proceed."
-                    : "Application is currently under review by the recruitment team.";
+            : statusId === 16
+                ? "Job discovered via Career-Ops; awaiting candidate review before applying."
+                : statusId === 17
+                    ? "Skipped during candidate review prior to applying."
+                    : statusId === 10
+                        ? "Application withdrawn by candidate."
+                        : statusId === 0
+                            ? "Application was not selected to proceed."
+                            : "Application is currently under review by the recruitment team.";
         var actRes = this._createActivityStatus(id, statusId, body.notes || defaultNote, "/job-applications/" + id + "/status");
         if (!actRes.ok) {
             return failResponse(actRes.error || "Gagal menyimpan activity status.", 500);
