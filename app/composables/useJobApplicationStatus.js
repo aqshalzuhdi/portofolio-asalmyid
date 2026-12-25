@@ -16,6 +16,8 @@ export const useJobApplicationStatus = () => {
         { id: 13, text: 'Talent Pool (Cadangan Kandidat)', color: 'bg-success', primary: '#15803D', textColor: '#14532D', defaultNote: 'Candidate profile saved in company talent pool for future openings.' },
         { id: 14, text: 'Re-Opened (Dibuka Kembali)', color: 'bg-primary', primary: '#1D4ED8', textColor: '#1E3A8A', defaultNote: 'Previously inactive application re-opened by recruiter.' },
         { id: 15, text: 'Position Closed (Posisi Ditutup)', color: 'bg-secondary', primary: '#64748B', textColor: '#334155', defaultNote: 'Recruitment closed or position frozen by the company.' },
+        { id: 16, text: 'Job Discovered (Career-Ops)', color: 'bg-warning', primary: '#D97706', textColor: '#92400E', defaultNote: 'Job discovered via Career-Ops; awaiting candidate review before applying.' },
+        { id: 17, text: 'Skipped Pre-Apply (Dilewati)', color: 'bg-secondary', primary: '#71717A', textColor: '#3F3F46', defaultNote: 'Skipped during candidate review prior to applying.' },
     ];
 
     const jobApplicationStatusDefaultNote = (id) => {
