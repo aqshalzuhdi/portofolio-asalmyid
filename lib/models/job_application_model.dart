@@ -81,6 +81,8 @@ class JobApplicationModel extends Equatable {
 
   String get normalizedGateStatus {
     final s = latestStatus;
+    if (s == 16) return 'JOB_DISCOVERED';
+    if (s == 17) return 'SKIPPED_PRE_APPLY';
     if (s == 2) return 'UNDER_REVIEW';
     if (s == 1) return 'APPLIED';
     if (s == 10) return 'WITHDRAWN';
@@ -88,11 +90,11 @@ class JobApplicationModel extends Equatable {
     return '';
   }
 
-  bool get isPendingReview => latestStatus == 2;
+  bool get isPendingReview => latestStatus == 16;
 
   bool get isGateApplied => latestStatus == 1;
 
-  bool get isGateSkipped => latestStatus == 10 || latestStatus == 0;
+  bool get isGateSkipped => latestStatus == 17 || latestStatus == 10 || latestStatus == 0;
 
   bool get hasSafeApplyUrl {
     final raw = (sourceApplyUrl ?? '').trim();

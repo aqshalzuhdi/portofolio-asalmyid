@@ -16,7 +16,9 @@ enum JobApplicationStatus {
   ghosted(12),
   talentPool(13),
   reOpened(14),
-  positionClosed(15);
+  positionClosed(15),
+  jobDiscovered(16),
+  skippedPreApply(17);
 
   final int code;
 
@@ -57,6 +59,10 @@ enum JobApplicationStatus {
         'Previously inactive application re-opened by recruiter.',
       JobApplicationStatus.positionClosed =>
         'Recruitment closed or position frozen by the company.',
+      JobApplicationStatus.jobDiscovered =>
+        'Job discovered via Career-Ops; awaiting candidate review before applying.',
+      JobApplicationStatus.skippedPreApply =>
+        'Skipped during candidate review prior to applying.',
     };
   }
 }
@@ -172,6 +178,18 @@ class JobStatusHelper {
       primary: Color(0xFF64748B),
       text: Color(0xFF334155),
       icon: Icons.block_rounded,
+    ),
+    JobApplicationStatus.jobDiscovered: JobStatusConfig(
+      label: 'Job Discovered',
+      primary: Color(0xFFD97706),
+      text: Color(0xFF92400E),
+      icon: Icons.explore_rounded,
+    ),
+    JobApplicationStatus.skippedPreApply: JobStatusConfig(
+      label: 'Skipped',
+      primary: Color(0xFF71717A),
+      text: Color(0xFF3F3F46),
+      icon: Icons.skip_next_rounded,
     ),
   };
 
