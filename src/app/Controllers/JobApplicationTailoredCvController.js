@@ -2431,7 +2431,9 @@ class JobApplicationTailoredCvController extends Controller {
         var category = String(this._pickField(data, ["category", "industry"]) || customObj.category || customObj.industry || "").trim();
         var description = String(this._pickField(data, ["description", "summary"]) || "").trim();
         var postedAt = String(this._pickField(data, ["postedAt", "posted_at"]) || "").trim();
-        var portalKey = String(this._pickField(data, ["portalKey", "portal_key"]) || "career-ops").trim();
+        var rawPortalKey = String(this._pickField(data, ["portalKey", "portal_key", "portal", "source"]) || "").trim();
+        var isGenericPortal = !rawPortalKey || /^(generic([_-]web([_-]api)?)?|scheduled([_-]?\s*scans?)?|unknown|default|career-ops)$/i.test(rawPortalKey);
+        var portalKey = isGenericPortal ? String(company || rawPortalKey || "career-ops").trim() : rawPortalKey;
         var rawScore = this._pickField(data, ["score", "gateScore", "gate_score"]);
         var gateScore = rawScore !== undefined && rawScore !== null ? String(rawScore).trim() : "";
         var jobHash = String(this._pickField(data, ["jobHash", "job_hash"]) || "").trim();
@@ -2563,8 +2565,8 @@ class JobApplicationTailoredCvController extends Controller {
                 position: title,
                 job_type: "",
                 location: location,
-                source: portalKey || "career-ops",
-                apply_in: portalKey || "career-ops",
+                source: portalKey || resolvedCompanyName || "career-ops",
+                apply_in: "",
                 applied_at: "",
                 salary: 0,
                 notes: notesParts.join(" | "),
