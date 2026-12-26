@@ -156,6 +156,7 @@ class DashboardController extends Controller {
 
         var result = JobApplicationActivity
             .where("activity_type", "!=", "JOB_CREATED")
+            .has("job_application")
             .groupBy("job_application.job_identity")
             .with(["job_application", "job_application.company"])
             .orderBy(sortField, sortDir)
@@ -165,50 +166,30 @@ class DashboardController extends Controller {
             return result || { status: false, message: "Failed to retrieve latest activities" };
         }
 
-        var hasJobApp = function (obj) {
-            return Boolean(
-                obj &&
-                typeof obj === "object" &&
-                (obj.id !== undefined && obj.id !== null && String(obj.id).trim() !== "" ||
-                 obj.job_identity !== undefined && obj.job_identity !== null && String(obj.job_identity).trim() !== "")
-            );
-        };
-
-        var rawData = result.data || [];
-        var data = rawData.map(function (activity) {
-            var itemsArray = (Array.isArray(activity.items) ? activity.items : [])
-                .filter(function (item) {
-                    return item && hasJobApp(item.job_application);
-                });
+        var data = (result.data || []).map(function (activity) {
+            var itemsArray = Array.isArray(activity.items) ? activity.items.slice() : [];
             itemsArray.sort(function (a, b) {
                 var dateA = DateHelper.parseTimestamp(a.activity_date) || 0;
                 var dateB = DateHelper.parseTimestamp(b.activity_date) || 0;
                 return dateB - dateA;
             });
 
-            var latestItem = itemsArray.length > 0 ? itemsArray[0] : null;
-            var jobApp = (latestItem && hasJobApp(latestItem.job_application))
-                ? latestItem.job_application
-                : (hasJobApp(activity.job_application) ? activity.job_application : null);
-            if (!jobApp) {
-                return null;
-            }
+            var latestItem = itemsArray.length > 0 ? itemsArray[0] : {};
             return {
-                job_identity: activity.group_key || jobApp.job_identity || null,
-                job_application: jobApp,
-                activity_date: latestItem && latestItem.activity_date !== undefined ? latestItem.activity_date : null,
-                status: latestItem && latestItem.status !== undefined ? latestItem.status : null,
+                job_identity: activity.group_key,
+                job_application: latestItem.job_application || activity.job_application || {},
+                activity_date: latestItem.activity_date !== undefined ? latestItem.activity_date : null,
+                status: latestItem.status !== undefined ? latestItem.status : null,
                 items: itemsArray
             };
-        }).filter(Boolean);
+        });
 
-        var droppedCount = Math.max(0, rawData.length - data.length);
         return {
             status: true,
             draw: Number(params.draw) || result.draw || 0,
             data: data,
-            recordsTotal: Math.max(0, (result.recordsTotal || 0) - droppedCount),
-            recordsFiltered: Math.max(0, (result.recordsFiltered || 0) - droppedCount),
+            recordsTotal: result.recordsTotal || 0,
+            recordsFiltered: result.recordsFiltered || 0,
             meta: result.meta
         };
     }
@@ -234,6 +215,7 @@ class DashboardController extends Controller {
 
         var result = JobApplicationActivity
             .where("activity_type", "PAGE_VIEW")
+            .has("job_application")
             .with(["job_application", "job_application.company"])
             .orderBy(sortField, sortDir)
             .datatable(dtParams);
