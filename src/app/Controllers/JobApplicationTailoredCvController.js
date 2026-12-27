@@ -2397,7 +2397,8 @@ class JobApplicationTailoredCvController extends Controller {
             var m = String(applyUrl).match(/^https?:\/\/[^/]+/i);
             if (m) website = m[0];
         }
-        var logoUrl = this._buildCompanyLogoUrl(targetName);
+        var rawLogo = String(extra.logo || "").trim();
+        var logoUrl = /^https?:\/\/\S+$/i.test(rawLogo) ? rawLogo : this._buildCompanyLogoUrl(targetName);
         var industryVal = String(extra.industry || "").trim() || "Unknown";
         var emailVal = String(extra.email || "").trim();
         var created = Company.create({
@@ -2429,6 +2430,9 @@ class JobApplicationTailoredCvController extends Controller {
         var companyEmail = String(this._pickField(data, ["email", "contactEmail", "contact_email"]) || parsedLinks.email || "").trim();
         var customObj = (data && data._custom && typeof data._custom === "object" && !Array.isArray(data._custom)) ? data._custom : {};
         var category = String(this._pickField(data, ["category", "industry"]) || customObj.category || customObj.industry || "").trim();
+        var rawCompanyLogo = String(this._pickField(data, ["company_logo", "companyLogo", "logo"]) || customObj.company_logo || customObj.logo || "").trim();
+        var companyLogo = /^https?:\/\/\S+$/i.test(rawCompanyLogo) ? rawCompanyLogo : "";
+        var employmentType = String(this._pickField(data, ["employmentType", "employment_type", "job_type", "jobType"]) || customObj.employmentType || customObj.employment_type || "").trim();
         var description = String(this._pickField(data, ["description", "summary"]) || "").trim();
         var postedAt = String(this._pickField(data, ["postedAt", "posted_at"]) || "").trim();
         var rawPortalKey = String(this._pickField(data, ["portalKey", "portal_key", "portal", "source"]) || "").trim();
@@ -2505,7 +2509,7 @@ class JobApplicationTailoredCvController extends Controller {
 
             var compRes = null;
             try {
-                compRes = this._resolveOrCreateCompanyId(company, portalKey, applyUrl, location, { email: companyEmail, industry: category });
+                compRes = this._resolveOrCreateCompanyId(company, portalKey, applyUrl, location, { email: companyEmail, industry: category, logo: companyLogo });
             } catch (compErr) {
                 var compErrMsg = "Gagal menyiapkan relasi company di sheets companies: " + (compErr && compErr.message ? compErr.message : String(compErr));
                 var compErrFcm = !suppressFcm
@@ -2563,7 +2567,7 @@ class JobApplicationTailoredCvController extends Controller {
                 job_identity: jobHash ? "co_" + jobHash.slice(0, 16) : "",
                 company_id: companyId,
                 position: title,
-                job_type: "",
+                job_type: employmentType,
                 location: location,
                 source: portalKey || resolvedCompanyName || "career-ops",
                 apply_in: "",
