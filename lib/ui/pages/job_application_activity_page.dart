@@ -431,6 +431,56 @@ class _JobApplicationActivityPageState
     }
   }
 
+  String _formatPortalLabel(String? raw) {
+    final trimmed = (raw ?? '').trim();
+    if (trimmed.isEmpty) return '';
+    if (trimmed.toLowerCase().startsWith('http://') ||
+        trimmed.toLowerCase().startsWith('https://')) {
+      final uri = Uri.tryParse(trimmed);
+      if (uri != null && uri.host.isNotEmpty) {
+        return uri.host.replaceFirst(RegExp(r'^www\.', caseSensitive: false), '');
+      }
+    }
+    return trimmed;
+  }
+
+  Future<void> _handleGateTransition(
+    JobApplicationModel data,
+    String gateStatus,
+  ) async {
+    final id = data.id;
+    if (id == null) return;
+    final res = await JobApplicationService().markApplied(
+      id,
+      gateStatus: gateStatus,
+    );
+    if (!mounted) return;
+    final isOk = res.status == true;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            res.message ??
+                (isOk ? 'Status updated.' : 'Failed to update status.'),
+            style: textStyle.copyWith(
+              fontSize: 12,
+              fontWeight: medium,
+              color: kWhiteColor,
+            ),
+          ),
+          backgroundColor: isOk ? kDarkColor : kRedColor,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          margin: const EdgeInsets.all(16),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    if (isOk) {
+      await context.read<JobApplicationFindCubit>().reloadCurrent();
+    }
+  }
+
   Future<void> _refreshData() async {
     final cubit = context.read<JobApplicationFindCubit>();
     _initialize();
@@ -1389,31 +1439,150 @@ class _JobApplicationDetail extends StatelessWidget {
                   ],
                 ),
               ),
-              if ((data?.sourcePortalKey ?? '').trim().isNotEmpty ||
-                  (data?.gateScore ?? '').trim().isNotEmpty) ...[
+              if (_formatPortalLabel(data?.sourcePortalKey).isNotEmpty ||
+                  _formatPortalLabel(data?.source).isNotEmpty ||
+                  (data?.location ?? '').trim().isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    if (_formatPortalLabel(data?.sourcePortalKey).isNotEmpty ||
+                        _formatPortalLabel(data?.source).isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0FDFA),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color: const Color(0xFF99F6E4),
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.public_outlined,
+                              size: 12,
+                              color: Color(0xFF0F766E),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              _formatPortalLabel(data?.sourcePortalKey).isNotEmpty
+                                  ? _formatPortalLabel(data?.sourcePortalKey)
+                                  : _formatPortalLabel(data?.source),
+                              style: textStyle.copyWith(
+                                fontSize: 11,
+                                fontWeight: semiBold,
+                                color: const Color(0xFF0F766E),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if ((data?.location ?? '').trim().isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: kSurfaceMutedColor,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: kBorderColor, width: 1),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.location_on_outlined,
+                              size: 12,
+                              color: kTextMutedColor,
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                data!.location!.trim(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textStyle.copyWith(
+                                  fontSize: 11,
+                                  fontWeight: semiBold,
+                                  color: kDarkColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              if ((data?.gateScore ?? '').trim().isNotEmpty) ...[
                 const SizedBox(height: 8),
-                IntrinsicHeight(
-                  child: Row(
-                    spacing: 8,
-                    children: [
-                      Expanded(
-                        child: _BadgeJobApplicationDetailWidget(
-                          title: 'PORTAL',
-                          content: (data?.sourcePortalKey ?? '').trim().isNotEmpty
-                              ? data!.sourcePortalKey!.trim()
-                              : '-',
+                _BadgeJobApplicationDetailWidget(
+                  title: 'GATE SCORE',
+                  content: data!.gateScore!.trim(),
+                ),
+              ],
+              if (data != null && data.isPendingReview && data.id != null) ...[
+                const SizedBox(height: 10),
+                Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () =>
+                            _handleGateTransition(data, 'APPLIED'),
+                        icon: const Icon(Icons.check_outlined, size: 15),
+                        label: Text(
+                          'Mark as Applied',
+                          style: textStyle.copyWith(
+                            fontSize: 12,
+                            fontWeight: semiBold,
+                            color: kWhiteColor,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: kSuccessColor,
+                          foregroundColor: kWhiteColor,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6),
+                          ),
                         ),
                       ),
-                      Expanded(
-                        child: _BadgeJobApplicationDetailWidget(
-                          title: 'GATE SCORE',
-                          content: (data?.gateScore ?? '').trim().isNotEmpty
-                              ? data!.gateScore!.trim()
-                              : '-',
+                    ),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () =>
+                            _handleGateTransition(data, 'SKIPPED'),
+                        icon: const Icon(Icons.close_outlined, size: 15),
+                        label: Text(
+                          'Skip',
+                          style: textStyle.copyWith(
+                            fontSize: 12,
+                            fontWeight: semiBold,
+                            color: kGreyColor,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: kGreyColor,
+                          backgroundColor: kSurfaceMutedColor,
+                          side: BorderSide(color: kBorderColor, width: 1),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6),
+                          ),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ],
               if (data?.hasSafeApplyUrl == true) ...[
