@@ -431,56 +431,6 @@ class _JobApplicationActivityPageState
     }
   }
 
-  String _formatPortalLabel(String? raw) {
-    final trimmed = (raw ?? '').trim();
-    if (trimmed.isEmpty) return '';
-    if (trimmed.toLowerCase().startsWith('http://') ||
-        trimmed.toLowerCase().startsWith('https://')) {
-      final uri = Uri.tryParse(trimmed);
-      if (uri != null && uri.host.isNotEmpty) {
-        return uri.host.replaceFirst(RegExp(r'^www\.', caseSensitive: false), '');
-      }
-    }
-    return trimmed;
-  }
-
-  Future<void> _handleGateTransition(
-    JobApplicationModel data,
-    String gateStatus,
-  ) async {
-    final id = data.id;
-    if (id == null) return;
-    final res = await JobApplicationService().markApplied(
-      id,
-      gateStatus: gateStatus,
-    );
-    if (!mounted) return;
-    final isOk = res.status == true;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            res.message ??
-                (isOk ? 'Status updated.' : 'Failed to update status.'),
-            style: textStyle.copyWith(
-              fontSize: 12,
-              fontWeight: medium,
-              color: kWhiteColor,
-            ),
-          ),
-          backgroundColor: isOk ? kDarkColor : kRedColor,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          margin: const EdgeInsets.all(16),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    if (isOk) {
-      await context.read<JobApplicationFindCubit>().reloadCurrent();
-    }
-  }
-
   Future<void> _refreshData() async {
     final cubit = context.read<JobApplicationFindCubit>();
     _initialize();
@@ -1337,6 +1287,57 @@ class _JobApplicationDetail extends StatelessWidget {
       );
   }
 
+  String _formatPortalLabel(String? raw) {
+    final trimmed = (raw ?? '').trim();
+    if (trimmed.isEmpty) return '';
+    if (trimmed.toLowerCase().startsWith('http://') ||
+        trimmed.toLowerCase().startsWith('https://')) {
+      final uri = Uri.tryParse(trimmed);
+      if (uri != null && uri.host.isNotEmpty) {
+        return uri.host.replaceFirst(RegExp(r'^www\.', caseSensitive: false), '');
+      }
+    }
+    return trimmed;
+  }
+
+  Future<void> _handleGateTransition(
+    BuildContext context,
+    JobApplicationModel job,
+    String gateStatus,
+  ) async {
+    final id = job.id;
+    if (id == null) return;
+    final res = await JobApplicationService().markApplied(
+      id,
+      gateStatus: gateStatus,
+    );
+    if (!context.mounted) return;
+    final isOk = res.status == true;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            res.message ??
+                (isOk ? 'Status updated.' : 'Failed to update status.'),
+            style: textStyle.copyWith(
+              fontSize: 12,
+              fontWeight: medium,
+              color: kWhiteColor,
+            ),
+          ),
+          backgroundColor: isOk ? kDarkColor : kRedColor,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          margin: const EdgeInsets.all(16),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    if (isOk) {
+      await context.read<JobApplicationFindCubit>().reloadCurrent();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final activities = data?.jobApplicationActivities;
@@ -1529,7 +1530,7 @@ class _JobApplicationDetail extends StatelessWidget {
                   content: data!.gateScore!.trim(),
                 ),
               ],
-              if (data != null && data.isPendingReview && data.id != null) ...[
+              if (data?.isPendingReview == true && data?.id != null) ...[
                 const SizedBox(height: 10),
                 Row(
                   spacing: 8,
@@ -1537,7 +1538,7 @@ class _JobApplicationDetail extends StatelessWidget {
                     Expanded(
                       child: ElevatedButton.icon(
                         onPressed: () =>
-                            _handleGateTransition(data, 'APPLIED'),
+                            _handleGateTransition(context, data!, 'APPLIED'),
                         icon: const Icon(Icons.check_outlined, size: 15),
                         label: Text(
                           'Mark as Applied',
@@ -1561,7 +1562,7 @@ class _JobApplicationDetail extends StatelessWidget {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () =>
-                            _handleGateTransition(data, 'SKIPPED'),
+                            _handleGateTransition(context, data!, 'SKIPPED'),
                         icon: const Icon(Icons.close_outlined, size: 15),
                         label: Text(
                           'Skip',
