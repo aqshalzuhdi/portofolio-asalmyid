@@ -42,11 +42,14 @@ class AnalyticsController extends Controller {
                 ? app.job_application_activities
                 : [];
 
+            var cvActivityTypes = (typeof JobApplicationConstants !== "undefined" && Array.isArray(JobApplicationConstants.CV_ACTIVITY_TYPES))
+                ? JobApplicationConstants.CV_ACTIVITY_TYPES
+                : ["PAGE_VISITED", "PAGE_VIEW", "CV_VIEW", "CV_ACCESS"];
             var pipelineActivities = [];
             for (var a = 0; a < allActivities.length; a++) {
                 var act = allActivities[a];
                 if (!act || act.deleted_at) continue;
-                if (String(act.activity_type || "").toUpperCase() === "PAGE_VIEW") continue;
+                if (cvActivityTypes.indexOf(String(act.activity_type || "").toUpperCase()) !== -1) continue;
                 pipelineActivities.push(act);
             }
 
@@ -81,6 +84,17 @@ class AnalyticsController extends Controller {
 
             if (statusHistory.length === 0) {
                 statusHistory.push(1);
+            } else {
+                var hasAppliedOrLater = false;
+                for (var sh = 0; sh < statusHistory.length; sh++) {
+                    if (statusHistory[sh] !== 16 && statusHistory[sh] !== 17) {
+                        hasAppliedOrLater = true;
+                        break;
+                    }
+                }
+                if (!hasAppliedOrLater) {
+                    continue;
+                }
             }
 
             var latestStatus = statusHistory[statusHistory.length - 1];
@@ -1822,6 +1836,8 @@ class AnalyticsController extends Controller {
             0: 0,
             10: 0,
             15: 0,
+            16: 0,
+            17: 0,
             11: 1,
             12: 1,
             13: 1,
@@ -1856,7 +1872,9 @@ class AnalyticsController extends Controller {
             { id: 12, label: "Ghosted / No Response (30D+)", is_active_pipeline: false },
             { id: 13, label: "Talent Pool", is_active_pipeline: false },
             { id: 14, label: "Re-Opened (Diproses Ulang)", is_active_pipeline: true },
-            { id: 15, label: "Position Closed (Posisi Ditutup)", is_active_pipeline: false }
+            { id: 15, label: "Position Closed (Posisi Ditutup)", is_active_pipeline: false },
+            { id: 16, label: "Job Discovered (Ditemukan)", is_active_pipeline: false },
+            { id: 17, label: "Skipped Pre-Apply (Dilewati)", is_active_pipeline: false }
         ];
     }
 
@@ -1886,8 +1904,8 @@ class AnalyticsController extends Controller {
 
         var statusLabels = {
             1: "Applied (Dikirim)",
-            2: "CV Screening / Viewed",
-            3: "Under Review (Ditinjau manual)",
+            2: "Under Review (Ditinjau manual)",
+            3: "Portfolio Review (Ditinjau HR)",
             4: "Shortlisted (Masuk kandidat)",
             5: "Assesment (Psikotest)",
             6: "Interview HR",
@@ -1899,7 +1917,9 @@ class AnalyticsController extends Controller {
             12: "Ghosted (Tidak ada kabar)",
             13: "Talent Pool (Cadangan)",
             14: "Re-Opened (Dibuka kembali)",
-            15: "Position Closed (Posisi Ditutup)"
+            15: "Position Closed (Posisi Ditutup)",
+            16: "Job Discovered (Ditemukan)",
+            17: "Skipped Pre-Apply (Dilewati)"
         };
 
         var reasonConfigs = this._loadActiveRejectionReasons();
