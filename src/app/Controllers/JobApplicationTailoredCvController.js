@@ -2435,7 +2435,13 @@ class JobApplicationTailoredCvController extends Controller {
         var employmentType = String(this._pickField(data, ["employmentType", "employment_type", "job_type", "jobType"]) || customObj.employmentType || customObj.employment_type || "").trim();
         var description = String(this._pickField(data, ["description", "summary"]) || "").trim();
         var postedAt = String(this._pickField(data, ["postedAt", "posted_at"]) || "").trim();
-        var rawPortalKey = String(this._pickField(data, ["portalKey", "portal_key", "portal", "source"]) || "").trim();
+        var rawPortalKey = String(this._pickField(data, ["portalName", "portal_name", "portalKey", "portal_key", "portal", "source"]) || "").trim();
+        if (/^https?:\/\//i.test(rawPortalKey)) {
+            var hostMatch = rawPortalKey.match(/^https?:\/\/(?:www\.)?([^\/:?#]+)/i);
+            if (hostMatch && hostMatch[1]) {
+                rawPortalKey = hostMatch[1].toLowerCase();
+            }
+        }
         var isGenericPortal = !rawPortalKey || /^(generic([_-]web([_-]api)?)?|scheduled([_-]?\s*scans?)?|unknown|default|career-ops)$/i.test(rawPortalKey);
         var portalKey = isGenericPortal ? String(company || rawPortalKey || "career-ops").trim() : rawPortalKey;
         var rawScore = this._pickField(data, ["score", "gateScore", "gate_score"]);
