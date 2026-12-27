@@ -654,13 +654,29 @@ class _JobApplicationCard extends StatelessWidget {
               ? 'Company #${application.companyId}'
               : '');
 
+    String _formatPortalLabel(String? raw) {
+      final trimmed = (raw ?? '').trim();
+      if (trimmed.isEmpty) return '';
+      if (trimmed.toLowerCase().startsWith('http://') ||
+          trimmed.toLowerCase().startsWith('https://')) {
+        final uri = Uri.tryParse(trimmed);
+        if (uri != null && uri.host.isNotEmpty) {
+          return uri.host.replaceFirst(
+            RegExp(r'^www\.', caseSensitive: false),
+            '',
+          );
+        }
+      }
+      return trimmed;
+    }
+
     final metaParts = <String>[
       if (location.isNotEmpty) location,
       if (jobType.isNotEmpty) jobType,
       if (portal.isNotEmpty)
-        portal
+        _formatPortalLabel(portal)
       else if (source.isNotEmpty)
-        source,
+        _formatPortalLabel(source),
       if (score.isNotEmpty) 'Score $score',
     ];
     final metaLine = metaParts.join(' · ');
