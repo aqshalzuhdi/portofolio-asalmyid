@@ -640,10 +640,10 @@ class _JobApplicationCard extends StatelessWidget {
     final companyLogo = (application.company?.logo ?? '').trim();
     final location = (application.location ?? '').trim();
     final jobType = (application.jobType ?? '').trim();
+    final portal = (application.sourcePortalKey ?? '').trim();
     final source = (application.source ?? '').trim();
-    final applyIn = (application.applyIn ?? '').trim();
-    final jobIdentity = (application.jobIdentity ?? '').trim();
-    final salary = application.salary ?? 0;
+    final score = (application.gateScore ?? '').trim();
+    final isNewJob = !isTrashed && application.isPendingReview;
 
     final resolvedCompany = companyName.isNotEmpty
         ? companyName
@@ -651,11 +651,16 @@ class _JobApplicationCard extends StatelessWidget {
               ? 'Company #${application.companyId}'
               : '');
 
-    final channelParts = <String>[
-      if (source.isNotEmpty) source,
-      if (applyIn.isNotEmpty) applyIn,
+    final metaParts = <String>[
+      if (location.isNotEmpty) location,
+      if (jobType.isNotEmpty) jobType,
+      if (portal.isNotEmpty)
+        portal
+      else if (source.isNotEmpty)
+        source,
+      if (score.isNotEmpty) 'Score $score',
     ];
-    final channelLabel = channelParts.join(' • ');
+    final metaLine = metaParts.join(' · ');
 
     final viewerCount =
         application.jobApplicationActivities
@@ -678,7 +683,10 @@ class _JobApplicationCard extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: kBorderColor, width: 1),
+            border: Border.all(
+              color: isNewJob ? const Color(0xFF0F766E) : kBorderColor,
+              width: 1,
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -687,8 +695,8 @@ class _JobApplicationCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       color: kSurfaceMutedColor,
                       borderRadius: BorderRadius.circular(6),
@@ -708,31 +716,23 @@ class _JobApplicationCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                position.isNotEmpty
-                                    ? position
-                                    : 'Untitled Position',
-                                style: textStyle.copyWith(
-                                  fontSize: 15,
-                                  fontWeight: bold,
-                                  color: kBlackColor,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
+                        Text(
+                          position.isNotEmpty ? position : 'Untitled Position',
+                          style: textStyle.copyWith(
+                            fontSize: 14,
+                            fontWeight: bold,
+                            color: kBlackColor,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
                         if (resolvedCompany.isNotEmpty) ...[
-                          const SizedBox(height: 3),
+                          const SizedBox(height: 2),
                           Text(
                             resolvedCompany,
                             style: textStyle.copyWith(
-                              fontSize: 13,
-                              fontWeight: semiBold,
+                              fontSize: 12,
+                              fontWeight: medium,
                               color: kGreyColor,
                             ),
                             maxLines: 1,
@@ -750,204 +750,153 @@ class _JobApplicationCard extends StatelessWidget {
                   ),
                 ],
               ),
-              if (application.normalizedGateStatus.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    _JobApplicationTag(
-                      icon: application.isPendingReview
-                          ? Icons.pending_actions_outlined
-                          : (application.isGateApplied
-                                ? Icons.check_circle_outline
-                                : Icons.block_outlined),
-                      text: application.normalizedGateStatus.replaceAll('_', ' '),
-                    ),
-                    if ((application.gateScore ?? '').trim().isNotEmpty)
-                      _JobApplicationTag(
-                        icon: Icons.analytics_outlined,
-                        text: 'Score: ${application.gateScore!.trim()}',
-                      ),
-                    if ((application.sourcePortalKey ?? '').trim().isNotEmpty)
-                      _JobApplicationTag(
-                        icon: Icons.public_outlined,
-                        text: application.sourcePortalKey!.trim(),
-                      ),
-                    if (application.hasSafeApplyUrl)
-                      InkWell(
-                        onTap: () => UrlLauncherHelper.openUrl(
-                          context,
-                          application.sourceApplyUrl!.trim(),
-                        ),
-                        borderRadius: BorderRadius.circular(4),
-                        child: const _JobApplicationTag(
-                          icon: Icons.open_in_new,
-                          text: 'Apply Link',
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-              if (jobIdentity.isNotEmpty ||
-                  location.isNotEmpty ||
-                  jobType.isNotEmpty ||
-                  salary > 0 ||
-                  channelLabel.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    if (jobIdentity.isNotEmpty)
-                      _JobApplicationTag(icon: Icons.tag, text: jobIdentity),
-                    if (jobType.isNotEmpty)
-                      _JobApplicationTag(
-                        icon: Icons.business_center_outlined,
-                        text: jobType,
-                      ),
-                    if (salary > 0)
-                      _JobApplicationTag(
-                        icon: Icons.payments_outlined,
-                        text: salary.toIdr(isCompact: true),
-                      ),
-                    if (location.isNotEmpty)
-                      _JobApplicationTag(
-                        icon: Icons.location_on_outlined,
-                        text: location,
-                      ),
-                    if (channelLabel.isNotEmpty)
-                      _JobApplicationTag(
-                        icon: Icons.send_outlined,
-                        text: channelLabel,
-                      ),
-                  ],
+              if (metaLine.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  metaLine,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textStyle.copyWith(
+                    fontSize: 11,
+                    fontWeight: medium,
+                    color: kTextMutedColor,
+                  ),
                 ),
               ],
               const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.visibility_outlined,
-                        size: 13,
-                        color: kTextMutedColor,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '$viewerCount views',
-                        style: textStyle.copyWith(
-                          fontSize: 11,
-                          fontWeight: medium,
-                          color: kTextMutedColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.schedule_outlined,
-                        size: 13,
-                        color: kTextMutedColor,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        lastUpdate,
-                        style: textStyle.copyWith(
-                          fontSize: 11,
-                          fontWeight: medium,
-                          color: kTextMutedColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
               Divider(height: 1, thickness: 1, color: kSurfaceMutedColor),
-              const SizedBox(height: 10),
-              if (!isTrashed && application.isPendingReview) ...[
+              const SizedBox(height: 8),
+              if (isTrashed)
                 Row(
                   children: [
                     Expanded(
                       child: _CardActionButton(
-                        label: 'Mark as Applied',
-                        icon: Icons.check_outlined,
+                        label: 'Restore',
+                        icon: Icons.restore_outlined,
                         textColor: kSuccessColor,
-                        borderColor: kSuccessColor.withValues(alpha: 0.35),
+                        borderColor: kSuccessColor.withValues(alpha: 0.3),
                         backgroundColor: kSuccessColor.withValues(alpha: 0.08),
-                        onTap: onMarkApplied,
+                        onTap: onRestore,
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: _CardActionButton(
+                        label: 'Force Delete',
+                        icon: Icons.delete_forever_outlined,
+                        textColor: kRedColor,
+                        borderColor: kRedColor.withValues(alpha: 0.25),
+                        backgroundColor: kRedColor.withValues(alpha: 0.07),
+                        onTap: onForceDelete,
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          if (isNewJob) ...[
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF0F766E),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Flexible(
+                            child: Text(
+                              isNewJob ? lastUpdate : '$viewerCount views · $lastUpdate',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textStyle.copyWith(
+                                fontSize: 11,
+                                fontWeight: medium,
+                                color: kTextMutedColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (isNewJob) ...[
+                      const SizedBox(width: 8),
+                      _CompactGateButton(
+                        label: 'Applied',
+                        textColor: kSuccessColor,
+                        borderColor: kSuccessColor.withValues(alpha: 0.35),
+                        backgroundColor: kSuccessColor.withValues(alpha: 0.08),
+                        onTap: onMarkApplied,
+                      ),
+                      const SizedBox(width: 6),
+                      _CompactGateButton(
                         label: 'Skip',
-                        icon: Icons.close_outlined,
                         textColor: kGreyColor,
                         borderColor: kBorderColor,
                         backgroundColor: kSurfaceMutedColor,
                         onTap: onSkipGate,
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-              ],
-              Row(
-                children: isTrashed
-                    ? [
-                        Expanded(
-                          child: _CardActionButton(
-                            label: 'Restore',
-                            icon: Icons.restore_outlined,
-                            textColor: kSuccessColor,
-                            borderColor: kSuccessColor.withValues(alpha: 0.3),
-                            backgroundColor: kSuccessColor.withValues(
-                              alpha: 0.08,
-                            ),
-                            onTap: onRestore,
+                    ],
+                    const SizedBox(width: 4),
+                    PopupMenuButton<String>(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 120),
+                      color: kWhiteColor,
+                      surfaceTintColor: kTransparentColor,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
+                        side: BorderSide(color: kBorderColor, width: 1),
+                      ),
+                      icon: Icon(
+                        Icons.more_horiz,
+                        size: 18,
+                        color: kTextMutedColor,
+                      ),
+                      onSelected: (value) {
+                        if (value == 'edit') {
+                          onEdit();
+                        } else if (value == 'delete') {
+                          onDelete();
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        PopupMenuItem<String>(
+                          value: 'edit',
+                          height: 36,
+                          child: Row(
+                            children: [
+                              Icon(Icons.edit_outlined, size: 15, color: kBlackColor),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Edit',
+                                style: textStyle.copyWith(fontSize: 12, color: kBlackColor),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _CardActionButton(
-                            label: 'Force Delete',
-                            icon: Icons.delete_forever_outlined,
-                            textColor: kRedColor,
-                            borderColor: kRedColor.withValues(alpha: 0.25),
-                            backgroundColor: kRedColor.withValues(alpha: 0.07),
-                            onTap: onForceDelete,
-                          ),
-                        ),
-                      ]
-                    : [
-                        Expanded(
-                          child: _CardActionButton(
-                            label: 'Edit',
-                            icon: Icons.edit_outlined,
-                            textColor: kBlackColor,
-                            borderColor: kBorderColor,
-                            backgroundColor: kWhiteColor,
-                            onTap: onEdit,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _CardActionButton(
-                            label: 'Delete',
-                            icon: Icons.delete_outline,
-                            textColor: kRedColor,
-                            borderColor: kRedColor.withValues(alpha: 0.25),
-                            backgroundColor: kRedColor.withValues(alpha: 0.07),
-                            onTap: onDelete,
+                        PopupMenuItem<String>(
+                          value: 'delete',
+                          height: 36,
+                          child: Row(
+                            children: [
+                              Icon(Icons.delete_outline, size: 15, color: kRedColor),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Delete',
+                                style: textStyle.copyWith(fontSize: 12, color: kRedColor),
+                              ),
+                            ],
                           ),
                         ),
                       ],
-              ),
+                    ),
+                  ],
+                ),
             ],
           ),
         ),
@@ -957,44 +906,49 @@ class _JobApplicationCard extends StatelessWidget {
 
   Widget _buildFallbackIcon() {
     return Center(
-      child: Icon(Icons.business_outlined, size: 20, color: kDarkColor),
+      child: Icon(Icons.business_outlined, size: 18, color: kDarkColor),
     );
   }
 }
 
-class _JobApplicationTag extends StatelessWidget {
-  final IconData icon;
-  final String text;
+class _CompactGateButton extends StatelessWidget {
+  final String label;
+  final Color textColor;
+  final Color borderColor;
+  final Color backgroundColor;
+  final VoidCallback onTap;
 
-  const _JobApplicationTag({required this.icon, required this.text});
+  const _CompactGateButton({
+    required this.label,
+    required this.textColor,
+    required this.borderColor,
+    required this.backgroundColor,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: kSurfaceMutedColor,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: kBorderColor, width: 1),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: kTextMutedColor),
-          const SizedBox(width: 5),
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: textStyle.copyWith(
-                fontSize: 11,
-                fontWeight: semiBold,
-                color: kDarkColor,
-              ),
+    return Material(
+      color: backgroundColor,
+      borderRadius: BorderRadius.circular(6),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: borderColor, width: 1),
+          ),
+          child: Text(
+            label,
+            style: textStyle.copyWith(
+              fontSize: 11,
+              fontWeight: semiBold,
+              color: textColor,
             ),
           ),
-        ],
+        ),
       ),
     );
   }
