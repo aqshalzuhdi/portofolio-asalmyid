@@ -69,35 +69,9 @@ const getLatestActivityStatusId = (row) => {
 };
 
 const renderGateBadge = (row) => {
-    const statusId = getLatestActivityStatusId(row);
-    const parts = [];
-    if (statusId === 16) {
-        parts.push('<span class="badge" style="border-radius:4px;font-size:10px;font-weight:600;background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;">JOB DISCOVERED</span>');
-    } else if (statusId === 17) {
-        parts.push('<span class="badge" style="border-radius:4px;font-size:10px;font-weight:600;background:#F4F4F5;color:#52525B;border:1px solid #E4E4E7;">SKIPPED</span>');
-    } else if (statusId === 2) {
-        parts.push('<span class="badge" style="border-radius:4px;font-size:10px;font-weight:600;background:#F5F3FF;color:#5B21B6;border:1px solid #DDD6FE;">UNDER REVIEW</span>');
-    } else if (statusId === 1) {
-        parts.push('<span class="badge" style="border-radius:4px;font-size:10px;font-weight:600;background:#F0FDFA;color:#0F766E;border:1px solid #99F6E4;">APPLIED</span>');
-    } else if (statusId === 10) {
-        parts.push('<span class="badge" style="border-radius:4px;font-size:10px;font-weight:600;background:#F4F4F5;color:#52525B;border:1px solid #E4E4E7;">WITHDRAWN</span>');
-    } else if (statusId === 0) {
-        parts.push('<span class="badge" style="border-radius:4px;font-size:10px;font-weight:600;background:#FFF1F2;color:#9F1239;border:1px solid #FECDD3;">REJECTED</span>');
-    }
     const score = String(row?.gate_score ?? '').trim();
-    if (score) {
-        parts.push(`<span class="badge" style="border-radius:4px;font-size:10px;background:#FAFAFA;color:#18181B;border:1px solid #E4E4E7;">Score: ${escapeHtml(score)}</span>`);
-    }
-    const portal = String(row?.source_portal_key ?? '').trim();
-    if (portal) {
-        parts.push(`<span class="badge" style="border-radius:4px;font-size:10px;background:#FAFAFA;color:#52525B;border:1px solid #E4E4E7;">${escapeHtml(portal)}</span>`);
-    }
-    const safeUrl = safeExternalUrl(row?.source_apply_url);
-    if (safeUrl) {
-        parts.push(`<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="badge text-decoration-none" style="border-radius:4px;font-size:10px;background:#FFFFFF;color:#0F766E;border:1px solid #99F6E4;">Apply Link</a>`);
-    }
-    if (!parts.length) return '';
-    return `<div class="d-flex flex-wrap gap-1 mt-1">${parts.join('')}</div>`;
+    if (!score) return '';
+    return `<div class="mt-1"><span class="badge" style="border-radius:4px;font-size:10px;background:#FAFAFA;color:#18181B;border:1px solid #E4E4E7;">Score ${escapeHtml(score)}</span></div>`;
 };
 
 const setGateFilter = (value) => {

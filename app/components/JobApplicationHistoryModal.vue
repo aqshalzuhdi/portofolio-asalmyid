@@ -60,6 +60,30 @@ const jobIdentityLabel = computed<string>(() => {
     return String(val).trim()
 })
 
+const sourcePortalKeyLabel = computed<string>(() => {
+    const val = detail.value?.source_portal_key
+    if (val === undefined || val === null || String(val).trim() === '') return ''
+    return String(val).trim()
+})
+
+const gateScoreLabel = computed<string>(() => {
+    const val = detail.value?.gate_score
+    if (val === undefined || val === null || String(val).trim() === '') return ''
+    return String(val).trim()
+})
+
+const safeSourceApplyUrl = computed<string>(() => {
+    const raw = String(detail.value?.source_apply_url || '').trim()
+    if (!raw) return ''
+    try {
+        const parsed = new URL(raw)
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.toString()
+        return ''
+    } catch {
+        return ''
+    }
+})
+
 const activities = computed<any[]>(() => {
     const raw = detail.value?.job_application_activities || detail.value?.activities || []
     if (!Array.isArray(raw)) return []
@@ -359,6 +383,25 @@ onBeforeUnmount(() => {
                                         <div class="col-md-4">
                                             <div class="jad-field-label">Apply In</div>
                                             <div class="jad-field-val">{{ detail.apply_in || '-' }}</div>
+                                        </div>
+                                        <div v-if="sourcePortalKeyLabel" class="col-md-4">
+                                            <div class="jad-field-label">Portal</div>
+                                            <div class="jad-field-val">{{ sourcePortalKeyLabel }}</div>
+                                        </div>
+                                        <div v-if="gateScoreLabel" class="col-md-4">
+                                            <div class="jad-field-label">Gate Score</div>
+                                            <div class="jad-field-val jad-mono">{{ gateScoreLabel }}</div>
+                                        </div>
+                                        <div v-if="safeSourceApplyUrl" class="col-md-4 d-flex align-items-end">
+                                            <a
+                                                :href="safeSourceApplyUrl"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="btn btn-sm w-100"
+                                                style="border-radius:6px;background:#F0FDFA;color:#0F766E;border:1px solid #99F6E4;font-weight:600;"
+                                            >
+                                                Open Apply Link
+                                            </a>
                                         </div>
                                         <div class="col-12">
                                             <div class="jad-field-label">Notes</div>
