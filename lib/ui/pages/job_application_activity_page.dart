@@ -1389,6 +1389,63 @@ class _JobApplicationDetail extends StatelessWidget {
                   ],
                 ),
               ),
+              if ((data?.sourcePortalKey ?? '').trim().isNotEmpty ||
+                  (data?.gateScore ?? '').trim().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                IntrinsicHeight(
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      Expanded(
+                        child: _BadgeJobApplicationDetailWidget(
+                          title: 'PORTAL',
+                          content: (data?.sourcePortalKey ?? '').trim().isNotEmpty
+                              ? data!.sourcePortalKey!.trim()
+                              : '-',
+                        ),
+                      ),
+                      Expanded(
+                        child: _BadgeJobApplicationDetailWidget(
+                          title: 'GATE SCORE',
+                          content: (data?.gateScore ?? '').trim().isNotEmpty
+                              ? data!.gateScore!.trim()
+                              : '-',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (data?.hasSafeApplyUrl == true) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => UrlLauncherHelper.openUrl(
+                      context,
+                      data!.sourceApplyUrl!.trim(),
+                    ),
+                    icon: const Icon(Icons.open_in_new, size: 15),
+                    label: Text(
+                      'Open Apply Link',
+                      style: textStyle.copyWith(
+                        fontSize: 12,
+                        fontWeight: semiBold,
+                        color: const Color(0xFF0F766E),
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF0F766E),
+                      backgroundColor: const Color(0xFFF0FDFA),
+                      side: const BorderSide(color: Color(0xFF99F6E4), width: 1),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               if ((data?.notes ?? '').isNotEmpty)
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
