@@ -1090,6 +1090,22 @@ class _JobActivityApplicationWidget extends StatelessWidget {
   final JobApplicationModel? data;
   const _JobActivityApplicationWidget({this.data});
 
+  String _formatPortalLabel(String? raw) {
+    final trimmed = (raw ?? '').trim();
+    if (trimmed.isEmpty) return '';
+    if (trimmed.toLowerCase().startsWith('http://') ||
+        trimmed.toLowerCase().startsWith('https://')) {
+      final uri = Uri.tryParse(trimmed);
+      if (uri != null && uri.host.isNotEmpty) {
+        return uri.host.replaceFirst(
+          RegExp(r'^www\.', caseSensitive: false),
+          '',
+        );
+      }
+    }
+    return trimmed;
+  }
+
   @override
   Widget build(BuildContext context) {
     final company = data?.company ?? CompanyModel();
@@ -1245,6 +1261,31 @@ class _JobActivityApplicationWidget extends StatelessWidget {
                     fontWeight: semiBold,
                     borderRadius: 4,
                   ),
+                if (_formatPortalLabel(data?.sourcePortalKey).isNotEmpty ||
+                    _formatPortalLabel(data?.source).isNotEmpty ||
+                    (data?.gateScore ?? '').trim().isNotEmpty) ...[
+                  if (_formatPortalLabel(data?.sourcePortalKey).isNotEmpty ||
+                      _formatPortalLabel(data?.source).isNotEmpty)
+                    _BadgeWidget(
+                      icon: Icons.public_outlined,
+                      text: _formatPortalLabel(data?.sourcePortalKey).isNotEmpty
+                          ? _formatPortalLabel(data?.sourcePortalKey)
+                          : _formatPortalLabel(data?.source),
+                      color: kDarkColor,
+                      fontSize: 11,
+                      fontWeight: semiBold,
+                      borderRadius: 4,
+                    ),
+                  if ((data?.gateScore ?? '').trim().isNotEmpty)
+                    _BadgeWidget(
+                      icon: Icons.analytics_outlined,
+                      text: 'Score ${data!.gateScore!.trim()}',
+                      color: kDarkColor,
+                      fontSize: 11,
+                      fontWeight: semiBold,
+                      borderRadius: 4,
+                    ),
+                ],
               ],
             ),
           ],
@@ -1285,19 +1326,6 @@ class _JobApplicationDetail extends StatelessWidget {
           duration: const Duration(seconds: 2),
         ),
       );
-  }
-
-  String _formatPortalLabel(String? raw) {
-    final trimmed = (raw ?? '').trim();
-    if (trimmed.isEmpty) return '';
-    if (trimmed.toLowerCase().startsWith('http://') ||
-        trimmed.toLowerCase().startsWith('https://')) {
-      final uri = Uri.tryParse(trimmed);
-      if (uri != null && uri.host.isNotEmpty) {
-        return uri.host.replaceFirst(RegExp(r'^www\.', caseSensitive: false), '');
-      }
-    }
-    return trimmed;
   }
 
   Future<void> _handleGateTransition(
@@ -1440,96 +1468,6 @@ class _JobApplicationDetail extends StatelessWidget {
                   ],
                 ),
               ),
-              if (_formatPortalLabel(data?.sourcePortalKey).isNotEmpty ||
-                  _formatPortalLabel(data?.source).isNotEmpty ||
-                  (data?.location ?? '').trim().isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    if (_formatPortalLabel(data?.sourcePortalKey).isNotEmpty ||
-                        _formatPortalLabel(data?.source).isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDFA),
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(
-                            color: const Color(0xFF99F6E4),
-                            width: 1,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.public_outlined,
-                              size: 12,
-                              color: Color(0xFF0F766E),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              _formatPortalLabel(data?.sourcePortalKey).isNotEmpty
-                                  ? _formatPortalLabel(data?.sourcePortalKey)
-                                  : _formatPortalLabel(data?.source),
-                              style: textStyle.copyWith(
-                                fontSize: 11,
-                                fontWeight: semiBold,
-                                color: const Color(0xFF0F766E),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if ((data?.location ?? '').trim().isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: kSurfaceMutedColor,
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: kBorderColor, width: 1),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.location_on_outlined,
-                              size: 12,
-                              color: kTextMutedColor,
-                            ),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                data!.location!.trim(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: textStyle.copyWith(
-                                  fontSize: 11,
-                                  fontWeight: semiBold,
-                                  color: kDarkColor,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-              if ((data?.gateScore ?? '').trim().isNotEmpty) ...[
-                const SizedBox(height: 8),
-                _BadgeJobApplicationDetailWidget(
-                  title: 'GATE SCORE',
-                  content: data!.gateScore!.trim(),
-                ),
-              ],
               if (data?.isPendingReview == true && data?.id != null) ...[
                 const SizedBox(height: 10),
                 Row(
@@ -1607,7 +1545,10 @@ class _JobApplicationDetail extends StatelessWidget {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFF0F766E),
                       backgroundColor: const Color(0xFFF0FDFA),
-                      side: const BorderSide(color: Color(0xFF99F6E4), width: 1),
+                      side: const BorderSide(
+                        color: Color(0xFF99F6E4),
+                        width: 1,
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(6),
@@ -7347,10 +7288,7 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
                 activeThumbColor: kPrimaryColor,
                 title: Text(
                   'Generate PDF',
-                  style: textStyle.copyWith(
-                    fontSize: 12.5,
-                    color: kBlackColor,
-                  ),
+                  style: textStyle.copyWith(fontSize: 12.5, color: kBlackColor),
                 ),
                 value: _generatePdf,
                 onChanged: (v) => setState(() => _generatePdf = v),
@@ -7360,10 +7298,7 @@ class _TailoredCvGenerateSheetState extends State<_TailoredCvGenerateSheet> {
                 activeThumbColor: kPrimaryColor,
                 title: Text(
                   'Async Queue',
-                  style: textStyle.copyWith(
-                    fontSize: 12.5,
-                    color: kBlackColor,
-                  ),
+                  style: textStyle.copyWith(fontSize: 12.5, color: kBlackColor),
                 ),
                 subtitle: asyncLocked
                     ? Text(
