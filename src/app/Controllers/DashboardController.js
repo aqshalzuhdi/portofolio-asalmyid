@@ -40,7 +40,13 @@ class DashboardController extends Controller {
             offering: 0,
             hired: 0,
             withdrawn: 0,
-            on_hold: 0
+            on_hold: 0,
+            no_response: 0,
+            talent_pool: 0,
+            re_opened: 0,
+            position_closed: 0,
+            job_discovered: 0,
+            skipped_pre_apply: 0
         };
 
         var appStatusHistory = {};
@@ -64,16 +70,29 @@ class DashboardController extends Controller {
             appStatusHistory[key][statusNum] = true;
         }
 
+        var appliedApplications = [];
         for (var a = 0; a < validApplications.length; a++) {
-            var statuses = appStatusHistory[String(validApplications[a].id).trim()];
-            if (!statuses) continue;
+            var appRow = validApplications[a];
+            var statuses = appStatusHistory[String(appRow.id).trim()];
+            if (!statuses) {
+                appliedApplications.push(appRow);
+                continue;
+            }
 
             var statusCodes = Object.keys(statuses);
+            var hasNonPreApplyStatus = false;
             for (var s = 0; s < statusCodes.length; s++) {
-                var statusKey = DashboardController.STATUS_KEY_MAP[Number(statusCodes[s])];
+                var sCode = Number(statusCodes[s]);
+                if (sCode !== 16 && sCode !== 17) {
+                    hasNonPreApplyStatus = true;
+                }
+                var statusKey = DashboardController.STATUS_KEY_MAP[sCode];
                 if (statusKey && Object.prototype.hasOwnProperty.call(applicationStatus, statusKey)) {
                     applicationStatus[statusKey]++;
                 }
+            }
+            if (hasNonPreApplyStatus) {
+                appliedApplications.push(appRow);
             }
         }
 
@@ -98,8 +117,8 @@ class DashboardController extends Controller {
         }
 
         var activeCvLinks = 0;
-        for (var c = 0; c < validApplications.length; c++) {
-            if (validApplications[c].cv_url && String(validApplications[c].cv_url).trim() !== "") {
+        for (var c = 0; c < appliedApplications.length; c++) {
+            if (appliedApplications[c].cv_url && String(appliedApplications[c].cv_url).trim() !== "") {
                 activeCvLinks++;
             }
         }
@@ -107,7 +126,7 @@ class DashboardController extends Controller {
         return {
             status: true,
             data: {
-                total_applications: validApplications.length,
+                total_applications: appliedApplications.length,
                 total_companies: validCompaniesCount,
                 application_status: applicationStatus,
                 total_cv_access: totalCvViews,
