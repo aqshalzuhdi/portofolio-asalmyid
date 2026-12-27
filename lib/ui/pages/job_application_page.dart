@@ -48,6 +48,7 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
       if (!mounted) return;
       context.read<JobApplicationCubit>().fetch(
         search: value,
+        gateStatus: _gateFilter,
         onlyTrashed: Config.isDebug ? _onlyTrashed : false,
       );
     });
@@ -246,6 +247,7 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
                 _searchDebounce?.cancel();
                 context.read<JobApplicationCubit>().fetch(
                   search: value,
+                  gateStatus: _gateFilter,
                   onlyTrashed: Config.isDebug ? _onlyTrashed : false,
                 );
               },
@@ -280,6 +282,7 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
               if (hadQuery) {
                 context.read<JobApplicationCubit>().fetch(
                   search: '',
+                  gateStatus: _gateFilter,
                   onlyTrashed: Config.isDebug ? _onlyTrashed : false,
                 );
               }
