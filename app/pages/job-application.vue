@@ -1395,8 +1395,8 @@ const handleFormSubmit = async () => {
 
         Swal.fire({
             icon: 'error',
-            title: 'Gagal',
-            text: error.data?.message || error.message || 'Error while process data.'
+            title: 'Request Failed',
+            text: error.data?.message || error.message || 'Could not process your request. Please try again.'
         })
     } finally {
         isLoading.value = false
@@ -1457,8 +1457,8 @@ const jobApplicationSectionHandleFormSubmit = async () => {
 
         Swal.fire({
             icon: 'error',
-            title: 'Gagal',
-            text: error.data?.message || error.message || 'Error while process data.'
+            title: 'Request Failed',
+            text: error.data?.message || error.message || 'Could not process your request. Please try again.'
         })
     } finally {
         isLoading.value = false
@@ -1520,8 +1520,8 @@ const jobApplicationSectionItemHandleFormSubmit = async () => {
 
         Swal.fire({
             icon: 'error',
-            title: 'Gagal',
-            text: error.data?.message || error.message || 'Error while process data.'
+            title: 'Request Failed',
+            text: error.data?.message || error.message || 'Could not process your request. Please try again.'
         })
     } finally {
         isLoading.value = false
@@ -1577,8 +1577,8 @@ const activityHandleFormSubmit = async (showMsgBox = true) => {
 
         Swal.fire({
             icon: 'error',
-            title: 'Gagal',
-            text: error.data?.message || error.message || 'Error while process data.'
+            title: 'Request Failed',
+            text: error.data?.message || error.message || 'Could not process your request. Please try again.'
         })
     } finally {
         isLoading.value = false
@@ -1591,8 +1591,8 @@ const handleGateTransition = async (id, nextStatus) => {
     const confirmResult = await Swal.fire({
         title: isApplied ? 'Mark as Applied?' : 'Skip this job?',
         text: isApplied
-            ? 'Activity status akan dicatat sebagai Applied (1), tanggal applied_at diisi, dan CV origin PDF akan dibuat jika belum ada.'
-            : 'Activity status akan dicatat sebagai Skipped Pre-Apply (17) dan tidak akan masuk daftar review aktif.',
+            ? 'This job will be marked as Applied, the application date will be recorded, and a base CV PDF will be generated if needed.'
+            : 'This job will be marked as Skipped and removed from your active review queue.',
         icon: 'question',
         showCancelButton: true,
         confirmButtonText: isApplied ? 'Mark as Applied' : 'Skip',
@@ -1608,14 +1608,14 @@ const handleGateTransition = async (id, nextStatus) => {
                     body: { status: statusPayload },
                 });
                 if (response?.status === false) {
-                    throw new Error(response?.message || 'Gagal memperbarui status activity.');
+                    throw new Error(response?.message || 'Could not update job status. Please try again.');
                 }
                 return response;
             } catch (error) {
                 if (isUnauthorizedError(error)) return false;
                 console.error('Gagal memperbarui activity status:', error);
                 Swal.showValidationMessage(
-                    error?.data?.message || error?.message || 'Terjadi kesalahan saat memperbarui status activity.'
+                    error?.data?.message || error?.message || 'Something went wrong while updating the job status.'
                 );
                 return false;
             }
@@ -1627,7 +1627,8 @@ const handleGateTransition = async (id, nextStatus) => {
     Swal.fire({
         icon: 'success',
         title: isApplied ? 'Marked as Applied' : 'Marked as Skipped',
-        timer: 1500,
+        text: confirmResult.value?.message || (isApplied ? 'Job status updated to Applied.' : 'Job status updated to Skipped.'),
+        timer: 1800,
         showConfirmButton: false,
     });
     if (dataTableInstance) {
@@ -1637,14 +1638,14 @@ const handleGateTransition = async (id, nextStatus) => {
 
 const handleDelete = async (id) => {
     const result = await Swal.fire({
-        title: 'Apakah kamu yakin?',
-        text: "Data ini akan dihapus permanen!",
+        title: 'Move to trash?',
+        text: "This job application will be moved to trash.",
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#d33',
         cancelButtonColor: '#6c757d',
-        confirmButtonText: 'Ya, Hapus!',
-        cancelButtonText: 'Batal',
+        confirmButtonText: 'Move to Trash',
+        cancelButtonText: 'Cancel',
         // 1. Aktifkan loader saat tombol konfirmasi ditekan
         showLoaderOnConfirm: true,
         // 2. Jalankan fungsi async di dalam preConfirm
@@ -1704,14 +1705,14 @@ const handleDelete = async (id) => {
 
 const jobApplicationSectionHandleDelete = async (id) => {
     const result = await Swal.fire({
-        title: 'Apakah kamu yakin?',
-        text: "Data ini akan dihapus permanen!",
+        title: 'Move to trash?',
+        text: "This job application will be moved to trash.",
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#d33',
         cancelButtonColor: '#6c757d',
-        confirmButtonText: 'Ya, Hapus!',
-        cancelButtonText: 'Batal',
+        confirmButtonText: 'Move to Trash',
+        cancelButtonText: 'Cancel',
         // 1. Aktifkan loader saat tombol konfirmasi ditekan
         showLoaderOnConfirm: true,
         // 2. Jalankan fungsi async di dalam preConfirm
@@ -1771,14 +1772,14 @@ const jobApplicationSectionHandleDelete = async (id) => {
 
 const jobApplicationSectionItemHandleDelete = async (id) => {
     const result = await Swal.fire({
-        title: 'Apakah kamu yakin?',
-        text: "Data ini akan dihapus permanen!",
+        title: 'Move to trash?',
+        text: "This job application will be moved to trash.",
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#d33',
         cancelButtonColor: '#6c757d',
-        confirmButtonText: 'Ya, Hapus!',
-        cancelButtonText: 'Batal',
+        confirmButtonText: 'Move to Trash',
+        cancelButtonText: 'Cancel',
         // 1. Aktifkan loader saat tombol konfirmasi ditekan
         showLoaderOnConfirm: true,
         // 2. Jalankan fungsi async di dalam preConfirm

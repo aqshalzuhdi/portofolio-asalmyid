@@ -13,7 +13,7 @@ const emit = defineEmits<{
 const apiFetch = useApiFetch()
 const { fullDateTimeFormat } = useDateFormat()
 const { currencyFormat } = useCurrencyFormat()
-const { jobApplicationStatusToHtml } = useJobApplicationStatus()
+const { jobApplicationStatusOptions } = useJobApplicationStatus()
 
 const isLoading = ref(false)
 const errorMessage = ref('')
@@ -121,9 +121,20 @@ const formatDate = (value: any): string => {
     return fullDateTimeFormat(value)
 }
 
-const statusBadgeHtml = (status: any): string => {
-    if (status === undefined || status === null || status === '') return '-'
-    return jobApplicationStatusToHtml(Number(status))
+const statusBadgeMeta = (status: any): { text: string; style: Record<string, string>; isEmpty: boolean; isUnknown: boolean } => {
+    if (status === undefined || status === null || status === '') {
+        return { text: '-', style: {}, isEmpty: true, isUnknown: false }
+    }
+    const found = jobApplicationStatusOptions.find((item: any) => Number(item.id) === Number(status))
+    if (!found) {
+        return { text: 'Status Not Available', style: {}, isEmpty: false, isUnknown: true }
+    }
+    return {
+        text: found.text,
+        style: { backgroundColor: `${found.primary}33`, color: found.textColor },
+        isEmpty: false,
+        isUnknown: false,
+    }
 }
 
 const copyText = async (value: string, key: string) => {
@@ -313,7 +324,11 @@ onBeforeUnmount(() => {
                             <div class="jad-kpi-grid">
                                 <div class="jad-kpi-card">
                                     <div class="jad-kpi-label">Latest Status</div>
-                                    <div class="jad-kpi-value" v-html="statusBadgeHtml(latestActivity?.status ?? detail.status)"></div>
+                                    <div class="jad-kpi-value">
+                                        <span v-if="statusBadgeMeta(latestActivity?.status ?? detail.status).isEmpty">-</span>
+                                        <span v-else-if="statusBadgeMeta(latestActivity?.status ?? detail.status).isUnknown" class="badge bg-danger rounded-pill">{{ statusBadgeMeta(latestActivity?.status ?? detail.status).text }}</span>
+                                        <span v-else class="badge rounded-pill" :style="statusBadgeMeta(latestActivity?.status ?? detail.status).style">{{ statusBadgeMeta(latestActivity?.status ?? detail.status).text }}</span>
+                                    </div>
                                 </div>
                                 <div class="jad-kpi-card">
                                     <div class="jad-kpi-label">Total Aktivitas</div>
@@ -354,7 +369,9 @@ onBeforeUnmount(() => {
                                 <div v-if="latestActivity" class="jad-card-body">
                                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                                         <div class="d-flex align-items-center gap-2">
-                                            <span v-html="statusBadgeHtml(latestActivity.status)"></span>
+                                            <span v-if="statusBadgeMeta(latestActivity.status).isEmpty">-</span>
+                                            <span v-else-if="statusBadgeMeta(latestActivity.status).isUnknown" class="badge bg-danger rounded-pill">{{ statusBadgeMeta(latestActivity.status).text }}</span>
+                                            <span v-else class="badge rounded-pill" :style="statusBadgeMeta(latestActivity.status).style">{{ statusBadgeMeta(latestActivity.status).text }}</span>
                                             <span class="fw-semibold">{{ latestActivity.activity_type || 'ACTIVITY' }}</span>
                                         </div>
                                         <small class="text-muted jad-mono">{{ formatDate(latestActivity.activity_date || latestActivity.created_at) }}</small>
@@ -523,7 +540,9 @@ onBeforeUnmount(() => {
                                         <div class="jad-tl-card" :class="{ 'jad-tl-card-latest': idx === 0 }">
                                             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
                                                 <div class="d-flex align-items-center gap-2">
-                                                    <span v-html="statusBadgeHtml(act.status)"></span>
+                                                    <span v-if="statusBadgeMeta(act.status).isEmpty">-</span>
+                                                    <span v-else-if="statusBadgeMeta(act.status).isUnknown" class="badge bg-danger rounded-pill">{{ statusBadgeMeta(act.status).text }}</span>
+                                                    <span v-else class="badge rounded-pill" :style="statusBadgeMeta(act.status).style">{{ statusBadgeMeta(act.status).text }}</span>
                                                     <span class="fw-semibold small">{{ act.activity_type || 'ACTIVITY' }}</span>
                                                     <span v-if="idx === 0" class="jad-latest-tag">Terbaru</span>
                                                 </div>

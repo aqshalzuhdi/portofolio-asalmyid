@@ -277,7 +277,7 @@ const handleDelete = async (id) => {
                 return await careerOps.deleteRecord(id)
             } catch (error) {
                 if (isUnauthorizedError(error)) return null
-                Swal.showValidationMessage(`Request gagal: ${error.message}`)
+                Swal.showValidationMessage(error?.data?.message || error?.message || 'Could not complete the request. Please try again.')
             }
         },
         allowOutsideClick: () => !Swal.isLoading()
@@ -289,12 +289,12 @@ const handleDelete = async (id) => {
             Swal.fire({
                 icon: 'success',
                 title: 'Terhapus!',
-                text: 'Data berhasil dipindahkan ke trash.',
+                text: result.value?.message || 'Item moved to trash.',
                 timer: 2000,
                 showConfirmButton: false
             })
         } else {
-            Swal.fire('Gagal!', result.value?.message || 'Gagal menghapus data.', 'error')
+            Swal.fire('Failed', result.value?.message || 'Could not delete the item. Please try again.', 'error')
         }
     }
 }
@@ -307,14 +307,14 @@ const handleRestore = async (id) => {
             Swal.fire({
                 icon: 'success',
                 title: 'Dipulihkan!',
-                text: 'Data berhasil dipulihkan.',
+                text: 'Item restored successfully.',
                 timer: 2000,
                 showConfirmButton: false
             })
         }
     } catch (error) {
         if (isUnauthorizedError(error)) return
-        Swal.fire('Gagal!', error.message || 'Gagal memulihkan data.', 'error')
+        Swal.fire('Failed', error.message || 'Could not restore the item. Please try again.', 'error')
     }
 }
 
@@ -334,7 +334,7 @@ const handleForceDelete = async (id) => {
                 return await careerOps.forceDeleteRecord(id)
             } catch (error) {
                 if (isUnauthorizedError(error)) return null
-                Swal.showValidationMessage(`Request gagal: ${error.message}`)
+                Swal.showValidationMessage(error?.data?.message || error?.message || 'Could not complete the request. Please try again.')
             }
         },
         allowOutsideClick: () => !Swal.isLoading()
@@ -346,12 +346,12 @@ const handleForceDelete = async (id) => {
             Swal.fire({
                 icon: 'success',
                 title: 'Terhapus Permanen!',
-                text: 'Data berhasil dihapus permanen.',
+                text: result.value?.message || 'Item permanently deleted.',
                 timer: 2000,
                 showConfirmButton: false
             })
         } else {
-            Swal.fire('Gagal!', result.value?.message || 'Gagal menghapus permanen.', 'error')
+            Swal.fire('Failed', result.value?.message || 'Could not permanently delete the item. Please try again.', 'error')
         }
     }
 }
