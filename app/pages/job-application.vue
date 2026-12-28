@@ -1334,7 +1334,10 @@ const handleFormSubmit = async () => {
         const companyOptionSelected = companyOptions.value.find(item => item.id == companyIdSelected);
         const companyTextSelected = companyOptionSelected ? companyOptionSelected.text : '';
 
-        const response = await apiFetch(`/job-application`, {
+        const endpoint = action === 'update' && form.value.id
+            ? `/job-application/${encodeURIComponent(String(form.value.id))}`
+            : `/job-application`
+        const response = await apiFetch(endpoint, {
             method: 'POST',
             body: {
                 action: action,
@@ -1409,7 +1412,10 @@ const jobApplicationSectionHandleFormSubmit = async () => {
     const action = jobApplicationSectionFormModalAction.value;
 
     try {
-        const response = await apiFetch(`/job-application/section`, {
+        const endpoint = action === 'update' && formSection.value.id
+            ? `/job-application/section/${encodeURIComponent(String(formSection.value.id))}`
+            : `/job-application/section`
+        const response = await apiFetch(endpoint, {
             method: 'POST',
             body: {
                 action: action,
@@ -1474,7 +1480,10 @@ const jobApplicationSectionItemHandleFormSubmit = async () => {
     if (config.public.appEnv != 'production') console.log('jobApplicationSectionId', jobApplicationSectionId);
 
     try {
-        const response = await apiFetch(`/job-application/section/item`, {
+        const endpoint = action === 'update' && formSectionItem.value.id
+            ? `/job-application/section/item/${encodeURIComponent(String(formSectionItem.value.id))}`
+            : `/job-application/section/item`
+        const response = await apiFetch(endpoint, {
             method: 'POST',
             body: {
                 action: action,
@@ -1532,7 +1541,10 @@ const activityHandleFormSubmit = async (showMsgBox = true) => {
     isLoading.value = true
 
     try {
-        const response = await apiFetch(`/job-application/activity`, {
+        const endpoint = jobApplicationActivityModalAction.value === 'update' && formActivity.value.id
+            ? `/job-application/activity/${encodeURIComponent(String(formActivity.value.id))}`
+            : `/job-application/activity`
+        const response = await apiFetch(endpoint, {
             method: 'POST',
             body: {
                 action: jobApplicationActivityModalAction.value,
@@ -1656,7 +1668,7 @@ const handleDelete = async (id) => {
                     id: id
                 }
 
-                const response = await apiFetch(`/job-application`, {
+                const response = await apiFetch(`/job-application/${encodeURIComponent(String(id))}`, {
                     method: 'POST',
                     body: payload
                 })
@@ -1723,7 +1735,7 @@ const jobApplicationSectionHandleDelete = async (id) => {
                     id: id
                 }
 
-                const response = await apiFetch(`/job-application/section`, {
+                const response = await apiFetch(`/job-application/section/${encodeURIComponent(String(id))}`, {
                     method: 'POST',
                     body: payload
                 })
@@ -1790,7 +1802,7 @@ const jobApplicationSectionItemHandleDelete = async (id) => {
                     id: id
                 }
 
-                const response = await apiFetch(`/job-application/section/item`, {
+                const response = await apiFetch(`/job-application/section/item/${encodeURIComponent(String(id))}`, {
                     method: 'POST',
                     body: payload
                 })

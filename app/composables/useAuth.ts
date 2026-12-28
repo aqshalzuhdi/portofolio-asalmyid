@@ -99,7 +99,7 @@ export const useAuth = () => {
                     session?: string
                     refresh_token?: string
                     data?: Record<string, any>
-                }>('/api/refresh', {
+                }>('/api/auth/refresh', {
                     method: 'POST',
                     body: {
                         refresh_token: refreshTokenCookie.value,

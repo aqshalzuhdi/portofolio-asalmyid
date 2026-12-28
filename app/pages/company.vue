@@ -407,7 +407,10 @@ const handleFormSubmit = async () => {
     isLoading.value = true
 
     try {
-        const response = await apiFetch(`/company`, {
+        const endpoint = companyModalAction.value === 'update' && form.value.id
+            ? `/company/${encodeURIComponent(String(form.value.id))}`
+            : `/company`
+        const response = await apiFetch(endpoint, {
             method: 'POST',
             body: {
                 action: companyModalAction.value,
@@ -477,7 +480,7 @@ const handleDelete = async (id) => {
                     id: id
                 }
 
-                const response = await apiFetch(`/company`, {
+                const response = await apiFetch(`/company/${encodeURIComponent(String(id))}`, {
                     method: 'POST',
                     body: payload
                 })
