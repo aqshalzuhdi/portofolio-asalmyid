@@ -2667,8 +2667,9 @@ class JobApplicationTailoredCvController extends Controller {
                 appId,
                 16,
                 defaultDiscoveredNote + (portalKey ? " (Portal: " + portalKey + ")" : ""),
-                "/webhook/career-ops",
-                activityTypeCareerOps
+                "",
+                activityTypeCareerOps,
+                "CareerOpsWebhook/1.0 (compatible; PortfolioAsalMyID/1.0)"
             );
             var rawSections = Array.isArray(body && body.sections) ? body.sections : [];
             var sectionStats = rawSections.length > 0
@@ -2676,11 +2677,11 @@ class JobApplicationTailoredCvController extends Controller {
                 : { sectionsCreated: 0, itemsCreated: 0, errors: [] };
 
             var outcomeNotes = [
-                companyCreated ? "Company baru dibuat (" + resolvedCompanyName + ")" : "Company existing dipakai (" + resolvedCompanyName + ")",
-                "Status: JOB_DISCOVERED (16)",
+                companyCreated ? "New company created (" + resolvedCompanyName + ")" : "Existing company linked (" + resolvedCompanyName + ")",
+                "Status: Discovered",
                 portalKey ? "Portal: " + portalKey : ""
             ].filter(Boolean);
-            if (gateScore) outcomeNotes.push("Skor: " + gateScore);
+            if (gateScore) outcomeNotes.push("Score: " + gateScore);
             if (rawSections.length > 0) {
                 outcomeNotes.push("Sections: " + sectionStats.sectionsCreated + ", Items: " + sectionStats.itemsCreated);
                 if (sectionStats.errors.length > 0) {
@@ -2739,27 +2740,27 @@ class JobApplicationTailoredCvController extends Controller {
         }
     }
 
-    _createActivityStatus(jobAppId, statusId, noteText, pathText, activityType) {
-        if (!jobAppId) return { ok: false, error: "Missing job_application_id" };
+    _createActivityStatus(jobAppId, statusId, noteText, pathText, activityType, userAgent) {
+        if (!jobAppId) return { ok: false, error: "Job application reference is missing." };
         if (typeof JobApplicationActivity === "undefined" || !JobApplicationActivity || typeof JobApplicationActivity.create !== "function") {
-            return { ok: false, error: "Model JobApplicationActivity tidak tersedia." };
+            return { ok: false, error: "Activity service is unavailable." };
         }
         var fallbackType = (typeof JobApplicationConstants !== "undefined" && JobApplicationConstants.ACTIVITY_TYPES)
-            ? JobApplicationConstants.ACTIVITY_TYPES.JOB_CAREER_OPS
-            : "JOB_CAREER-OPS";
+            ? JobApplicationConstants.ACTIVITY_TYPES.JOB_UPDATED
+            : "JOB_UPDATED";
         try {
             var res = JobApplicationActivity.create({
                 job_application_id: jobAppId,
                 ip_address: "",
                 activity_type: String(activityType || fallbackType).trim() || fallbackType,
-                path: pathText || "/webhook/career-ops",
-                user_agent: "career-ops-webhook",
+                path: pathText !== undefined && pathText !== null ? String(pathText).trim() : "",
+                user_agent: userAgent !== undefined && userAgent !== null ? String(userAgent).trim() : "",
                 notes: String(noteText || "").trim().slice(0, 500),
                 activity_date: new Date().toISOString(),
                 status: Number(statusId)
             });
             if (res && res.status) return { ok: true, id: res.data && res.data.id };
-            return { ok: false, error: String((res && res.message) || "Gagal membuat activity status") };
+            return { ok: false, error: String((res && res.message) || "Could not record activity status.") };
         } catch (err) {
             return { ok: false, error: String((err && err.message) || err).slice(0, 200) };
         }
@@ -3160,7 +3161,10 @@ class JobApplicationTailoredCvController extends Controller {
             }
         }
 
-        var actRes = this._createActivityStatus(id, statusId, body.notes || defaultNote, "/job-applications/" + id + "/status");
+        var manualActivityType = (typeof JobApplicationConstants !== "undefined" && JobApplicationConstants.ACTIVITY_TYPES)
+            ? JobApplicationConstants.ACTIVITY_TYPES.JOB_UPDATED
+            : "JOB_UPDATED";
+        var actRes = this._createActivityStatus(id, statusId, body.notes || defaultNote, "", manualActivityType, "");
         if (!actRes.ok) {
             return failResponse(actRes.error || "Could not update job status. Please try again.", 500);
         }
