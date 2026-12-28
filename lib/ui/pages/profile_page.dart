@@ -401,8 +401,8 @@ class _ProfilePageState extends State<ProfilePage> {
         children: [
           _ProfileMenuTile(
             icon: Icons.devices_outlined,
-            title: 'Active Sessions',
-            subtitle: 'View and revoke signed-in devices',
+            title: 'Manage Session',
+            subtitle: 'Pantau device aktif dan putuskan session lain',
             onTap: () => _openPage(const ActiveSessionsPage()),
           ),
           Divider(height: 1, thickness: 1, color: kBorderColor),

@@ -21,6 +21,26 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
     _loadSessions();
   }
 
+  DateTime? _parseDate(String raw) {
+    if (raw.trim().isEmpty) return null;
+    return DateTime.tryParse(raw);
+  }
+
+  List<SessionModel> _sortSessions(List<SessionModel> items) {
+    final sorted = List<SessionModel>.from(items);
+    sorted.sort((a, b) {
+      if (a.isCurrent && !b.isCurrent) return -1;
+      if (!a.isCurrent && b.isCurrent) return 1;
+      final aDate = _parseDate(a.lastUsedAt) ?? _parseDate(a.createdAt);
+      final bDate = _parseDate(b.lastUsedAt) ?? _parseDate(b.createdAt);
+      if (aDate == null && bDate == null) return 0;
+      if (aDate == null) return 1;
+      if (bDate == null) return -1;
+      return bDate.compareTo(aDate);
+    });
+    return sorted;
+  }
+
   Future<void> _loadSessions() async {
     setState(() {
       _isLoading = true;
@@ -33,15 +53,53 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
     setState(() {
       _isLoading = false;
       if (result.data != null) {
-        _sessions = result.data!;
+        _sessions = _sortSessions(result.data!);
       } else {
-        _errorMessage = result.message ?? 'Unable to load active sessions.';
+        _errorMessage = result.message ?? 'Gagal memuat daftar session aktif.';
       }
     });
   }
 
+  Future<bool> _confirmDialog({
+    required String title,
+    required String content,
+    required String confirmLabel,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title, style: textStyle.copyWith(fontWeight: bold, fontSize: 15)),
+        content: Text(content, style: textStyle.copyWith(fontSize: 13)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('Batal', style: textStyle.copyWith(color: kGreyColor)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(
+              confirmLabel,
+              style: textStyle.copyWith(
+                fontWeight: bold,
+                color: Colors.red.shade700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
   Future<void> _revokeSingle(SessionModel item) async {
-    if (item.id == null || _revokingId != null) return;
+    if (item.id == null || item.isCurrent || _revokingId != null) return;
+    final ok = await _confirmDialog(
+      title: 'Putuskan Session',
+      content: 'Putuskan session aktif untuk "${item.deviceName}"?',
+      confirmLabel: 'Putuskan',
+    );
+    if (!ok || !mounted) return;
+
     setState(() {
       _revokingId = item.id;
     });
@@ -55,19 +113,28 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
 
     if (result.exception != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.message ?? 'Unable to revoke session.')),
+        SnackBar(content: Text(result.message ?? 'Gagal memutuskan session.')),
       );
       return;
     }
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Device session revoked.')),
+      SnackBar(content: Text('Session "${item.deviceName}" berhasil diputuskan.')),
     );
     await _loadSessions();
   }
 
   Future<void> _revokeOthers() async {
-    if (_isRevokingOthers) return;
+    final otherCount = _sessions.where((s) => !s.isCurrent).length;
+    if (_isRevokingOthers || otherCount == 0) return;
+
+    final ok = await _confirmDialog(
+      title: 'Putuskan Device Lain',
+      content: 'Putuskan $otherCount session device lain? Device saat ini tetap login.',
+      confirmLabel: 'Putuskan Semua',
+    );
+    if (!ok || !mounted) return;
+
     setState(() {
       _isRevokingOthers = true;
     });
@@ -81,13 +148,13 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
 
     if (result.exception != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.message ?? 'Unable to revoke other sessions.')),
+        SnackBar(content: Text(result.message ?? 'Gagal memutuskan session device lain.')),
       );
       return;
     }
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(result.message ?? 'All other sessions revoked.')),
+      SnackBar(content: Text(result.message ?? 'Semua session device lain berhasil diputuskan.')),
     );
     await _loadSessions();
   }
@@ -106,7 +173,7 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final hasOtherSessions = _sessions.any((s) => !s.isCurrent);
+    final otherCount = _sessions.where((s) => !s.isCurrent).length;
 
     return Scaffold(
       backgroundColor: kWhiteColor,
@@ -115,7 +182,7 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
         surfaceTintColor: kTransparentColor,
         elevation: 0,
         title: Text(
-          'Active Sessions',
+          'Manage Session',
           style: textStyle.copyWith(
             fontSize: 16,
             fontWeight: extraBold,
@@ -123,11 +190,11 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
           ),
         ),
         actions: [
-          if (hasOtherSessions)
+          if (otherCount > 0)
             TextButton(
               onPressed: _isRevokingOthers ? null : _revokeOthers,
               child: Text(
-                _isRevokingOthers ? 'Revoking...' : 'Revoke Others',
+                _isRevokingOthers ? 'Memutuskan...' : 'Putuskan Lain ($otherCount)',
                 style: textStyle.copyWith(
                   fontSize: 12,
                   fontWeight: bold,
@@ -156,25 +223,42 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
                         padding: const EdgeInsets.all(20),
                         children: [
                           Text(
-                            'No active sessions found.',
+                            'Belum ada session aktif ditemukan.',
                             style: textStyle.copyWith(color: kGreyColor),
                           ),
                         ],
                       )
                     : ListView.separated(
                         padding: const EdgeInsets.all(16),
-                        itemCount: _sessions.length,
+                        itemCount: _sessions.length + 1,
                         separatorBuilder: (_, __) => const SizedBox(height: 10),
                         itemBuilder: (context, index) {
-                          final item = _sessions[index];
+                          if (index == 0) {
+                            return Text(
+                              '${_sessions.length} device aktif saat ini. Tarik ke bawah untuk memuat ulang.',
+                              style: textStyle.copyWith(
+                                fontSize: 12,
+                                color: kGreyColor,
+                              ),
+                            );
+                          }
+
+                          final item = _sessions[index - 1];
                           final isRevoking = _revokingId == item.id;
 
                           return Container(
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: kWhiteColor,
+                              color: item.isCurrent
+                                  ? Colors.green.shade50.withOpacity(0.45)
+                                  : kWhiteColor,
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: kBorderColor, width: 1),
+                              border: Border.all(
+                                color: item.isCurrent
+                                    ? Colors.green.shade200
+                                    : kBorderColor,
+                                width: 1,
+                              ),
                             ),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -183,20 +267,19 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Row(
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 4,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
                                         children: [
-                                          Flexible(
-                                            child: Text(
-                                              item.deviceName,
-                                              style: textStyle.copyWith(
-                                                fontSize: 14,
-                                                fontWeight: bold,
-                                                color: kBlackColor,
-                                              ),
-                                              overflow: TextOverflow.ellipsis,
+                                          Text(
+                                            item.deviceName,
+                                            style: textStyle.copyWith(
+                                              fontSize: 14,
+                                              fontWeight: bold,
+                                              color: kBlackColor,
                                             ),
                                           ),
-                                          const SizedBox(width: 8),
                                           Container(
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 6,
@@ -209,12 +292,12 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
                                               borderRadius: BorderRadius.circular(4),
                                               border: Border.all(
                                                 color: item.isCurrent
-                                                    ? Colors.green.shade200
+                                                    ? Colors.green.shade300
                                                     : kBorderColor,
                                               ),
                                             ),
                                             child: Text(
-                                              item.isCurrent ? 'Current' : 'Active',
+                                              item.isCurrent ? 'Device saat ini' : 'Aktif',
                                               style: textStyle.copyWith(
                                                 fontSize: 10,
                                                 fontWeight: bold,
@@ -227,6 +310,22 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
                                         ],
                                       ),
                                       const SizedBox(height: 6),
+                                      Text(
+                                        'Terakhir aktif: ${_formatDate(item.lastUsedAt)}',
+                                        style: textStyle.copyWith(
+                                          fontSize: 11,
+                                          color: kBlackColor,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Mulai login: ${_formatDate(item.createdAt)}',
+                                        style: textStyle.copyWith(
+                                          fontSize: 11,
+                                          color: kGreyColor,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
                                       Text(
                                         'Access expires: ${_formatDate(item.accessExpiresAt)}',
                                         style: textStyle.copyWith(
@@ -251,7 +350,7 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
                                         ? null
                                         : () => _revokeSingle(item),
                                     child: Text(
-                                      isRevoking ? 'Revoking...' : 'Revoke',
+                                      isRevoking ? 'Memutuskan...' : 'Putuskan',
                                       style: textStyle.copyWith(
                                         fontSize: 12,
                                         fontWeight: bold,
