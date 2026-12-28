@@ -1,6 +1,6 @@
 {
   "info": {
-    "_postman_id": "a4609b01-5413-4edd-a556-8f8f04c67d25",
+    "_postman_id": "ebe13b2b-c8ec-4286-b5ce-84f1dc625904",
     "name": "Portofolio API Google Apps Script",
     "description": "Dokumentasi API backend Google Apps Script (`portofolio-backend-asalmyid-gas`) serta integrasi engine Tailored CV (`career.asal.my.id`).\n\n### Variabel Environment / Collection\n- `base_url`: Base URL endpoint Google Apps Script / Cloudflare Worker (contoh: `https://api.asal.my.id`)\n- `session`: Token sesi hasil login dari `POST /login`\n- `refresh_token`: Token refresh multi-device hasil login dari `POST /login` atau rotasi dari `POST /refresh`\n- `queue_secret`: Secret header `x-queue-secret` untuk worker antrean internal\n- `career_ops_token`: API token dengan prefix `cops_tok_` yang memiliki izin akses Tailored CV\n- `career_ops_callback_token`: Token validasi webhook (`CAREER_OPS_CALLBACK_TOKEN`) untuk callback asinkron",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
@@ -432,13 +432,13 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/user/1/tokens?session={{session}}",
+              "raw": "{{base_url}}/user/12/tokens?session={{session}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "user",
-                "1",
+                "12",
                 "tokens"
               ],
               "query": [
@@ -4407,6 +4407,7 @@
           "    \"auth/login\": \"login\",",
           "    \"auth/verify-session\": \"verify_session\",",
           "    \"auth/logout\": \"logout\",",
+          "    \"sessions\": \"sessions\",",
           "    \"user\": \"user\",",
           "    \"company\": \"company\",",
           "    \"skill\": \"skill\",",
@@ -4483,8 +4484,7 @@
     },
     {
       "key": "refresh_token",
-      "value": "",
-      "type": "string"
+      "value": ""
     },
     {
       "key": "queue_secret",
