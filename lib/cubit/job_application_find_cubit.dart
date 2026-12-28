@@ -59,6 +59,73 @@ class JobApplicationFindCubit extends Cubit<JobApplicationFindState> {
     }
   }
 
+  Future<ApiReturnValueModel<bool>> markGateStatus(
+    int id, {
+    required String gateStatus,
+  }) async {
+    final previousState = state;
+    final nextStatus = gateStatus == 'APPLIED' ? 1 : 17;
+    final normalizedGate = gateStatus == 'APPLIED'
+        ? 'APPLIED'
+        : 'SKIPPED_PRE_APPLY';
+    final nowIso = DateTime.now().toIso8601String();
+
+    if (previousState is JobApplicationFindSuccess && !isClosed) {
+      final current = previousState.data;
+      final existingActivities =
+          current.jobApplicationActivities ??
+          const <JobApplicationActivityModel>[];
+      final optimisticActivity = JobApplicationActivityModel(
+        jobApplicationId: id,
+        status: nextStatus,
+        activityDate: nowIso,
+        createdAt: nowIso,
+        notes: gateStatus == 'APPLIED'
+            ? 'Updating status to Applied...'
+            : 'Updating status to Skipped...',
+      );
+      emit(
+        JobApplicationFindSuccess(
+          current.copyWith(
+            status: nextStatus,
+            gateStatus: normalizedGate,
+            appliedAt: (nextStatus == 1 && (current.appliedAt ?? '').isEmpty)
+                ? nowIso
+                : current.appliedAt,
+            jobApplicationActivities: [
+              optimisticActivity,
+              ...existingActivities,
+            ],
+          ),
+        ),
+      );
+    }
+
+    try {
+      final result = await JobApplicationService().markApplied(
+        id,
+        gateStatus: gateStatus,
+      );
+      if (result.status == true) {
+        if (!isClosed) {
+          await reloadCurrent();
+        }
+      } else if (!isClosed && previousState is JobApplicationFindSuccess) {
+        emit(previousState);
+      }
+      return result;
+    } catch (e) {
+      if (!isClosed && previousState is JobApplicationFindSuccess) {
+        emit(previousState);
+      }
+      Utils.log('JobApplicationFindCubit markGateStatus catch: $e');
+      return ApiReturnValueModel<bool>(
+        status: false,
+        message: 'Failed to update status: $e',
+      );
+    }
+  }
+
   Future<ApiReturnValueModel<JobApplicationActivityModel>> createActivity(
     JobApplicationActivityModel payload,
   ) async {
