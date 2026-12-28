@@ -1,206 +1,352 @@
-<script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import type { ActiveSessionItem } from '~/composables/useSessions'
-
+<script setup>
 definePageMeta({
     middleware: ['auth']
 })
 
-const { fetchActiveSessions, revokeSession, revokeOtherSessions } = useSessions()
+import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import Swal from 'sweetalert2'
 
-const sessions = ref<ActiveSessionItem[]>([])
+const { revokeSession, revokeOtherSessions } = useSessions()
+const { touchSession, clearSessionAndRedirect } = useAuth()
+
+const tableRef = ref(null)
+let dataTableInstance = null
+
 const isLoading = ref(false)
 const isRevokingAll = ref(false)
-const revokingId = ref<string | number | null>(null)
-const errorMessage = ref('')
-const successMessage = ref('')
+const otherSessionsCount = ref(0)
 
-const toTimestamp = (value?: string) => {
+const escapeHtml = (value) => String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+
+const toTimestamp = (value) => {
     if (!value) return 0
     const ms = new Date(value).getTime()
     return Number.isNaN(ms) ? 0 : ms
 }
 
-const sortedSessions = computed(() => {
-    return [...sessions.value].sort((a, b) => {
+const formatDateTime = (value) => {
+    if (!value) return '-'
+    const parsed = new Date(value)
+    if (Number.isNaN(parsed.getTime())) return String(value)
+    return parsed.toLocaleString('id-ID')
+}
+
+const sortSessions = (items) => {
+    return [...items].sort((a, b) => {
         if (a.is_current && !b.is_current) return -1
         if (!a.is_current && b.is_current) return 1
         const aTime = toTimestamp(a.last_used_at) || toTimestamp(a.created_at)
         const bTime = toTimestamp(b.last_used_at) || toTimestamp(b.created_at)
         return bTime - aTime
     })
-})
-
-const otherSessionsCount = computed(() => {
-    return sessions.value.filter(s => !s.is_current).length
-})
-
-const formatDateTime = (value?: string) => {
-    if (!value) return '-'
-    const parsed = new Date(value)
-    if (Number.isNaN(parsed.getTime())) return value
-    return parsed.toLocaleString('id-ID')
 }
 
-const loadSessions = async () => {
+const initTable = async () => {
+    await nextTick()
+
+    if ($.fn.DataTable.isDataTable(tableRef.value)) {
+        $(tableRef.value).off('click', '.btn-revoke')
+        $(tableRef.value).off('.dt-custom')
+        $(tableRef.value).DataTable().destroy()
+    }
+
+    dataTableInstance = $(tableRef.value).DataTable({
+        responsive: true,
+        pageLength: 10,
+        serverSide: false,
+        processing: true,
+        ordering: false,
+        ajax: {
+            url: '/api/sessions',
+            type: 'GET',
+            cache: false,
+            dataSrc: function (json) {
+                touchSession()
+                const raw = Array.isArray(json?.data) ? json.data : []
+                const sorted = sortSessions(raw)
+                otherSessionsCount.value = sorted.filter(s => !s.is_current).length
+                return sorted
+            },
+            error: function (xhr, error, code) {
+                if (xhr.status === 401) {
+                    clearSessionAndRedirect()
+                    return
+                }
+                console.error('Gagal memuat daftar session aktif:', error, code, xhr.responseText)
+            }
+        },
+        columns: [
+            {
+                data: null,
+                searchable: false,
+                orderable: false,
+                className: 'text-center',
+                render: function (data, type, row, meta) {
+                    return meta.row + meta.settings._iDisplayStart + 1
+                }
+            },
+            {
+                data: 'device_name',
+                name: 'device_name',
+                searchable: true,
+                orderable: false,
+                defaultContent: '-',
+                render: function (data) {
+                    return `<span class="fw-medium">${escapeHtml(data || 'Unknown device')}</span>`
+                }
+            },
+            {
+                data: 'is_current',
+                name: 'is_current',
+                searchable: false,
+                orderable: false,
+                className: 'text-center align-middle',
+                render: function (data) {
+                    if (data) {
+                        return '<span class="badge bg-success-subtle text-success">Device saat ini</span>'
+                    }
+                    return '<span class="badge bg-secondary-subtle text-secondary">Aktif</span>'
+                }
+            },
+            {
+                data: 'last_used_at',
+                name: 'last_used_at',
+                searchable: false,
+                orderable: false,
+                defaultContent: '-',
+                render: (data) => escapeHtml(formatDateTime(data))
+            },
+            {
+                data: 'created_at',
+                name: 'created_at',
+                searchable: false,
+                orderable: false,
+                defaultContent: '-',
+                render: (data) => escapeHtml(formatDateTime(data))
+            },
+            {
+                data: 'access_expires_at',
+                name: 'access_expires_at',
+                searchable: false,
+                orderable: false,
+                defaultContent: '-',
+                render: (data) => escapeHtml(formatDateTime(data))
+            },
+            {
+                data: 'expires_at',
+                name: 'expires_at',
+                searchable: false,
+                orderable: false,
+                defaultContent: '-',
+                render: (data) => escapeHtml(formatDateTime(data))
+            },
+            {
+                data: null,
+                searchable: false,
+                orderable: false,
+                className: 'text-center align-middle',
+                render: function (data, type, row) {
+                    if (row.is_current) {
+                        return '<span class="text-muted small">Sedang dipakai</span>'
+                    }
+                    const safeId = escapeHtml(row.id)
+                    const safeName = escapeHtml(row.device_name || 'device ini')
+                    return `<button type="button" class="btn btn-sm btn-danger btn-revoke" data-id="${safeId}" data-device="${safeName}" title="Putuskan session">
+                                <i class="mdi mdi-logout-variant"></i>
+                            </button>`
+                }
+            }
+        ],
+        createdRow: function (row, data) {
+            if (data && data.is_current) {
+                $(row).addClass('table-success bg-opacity-10')
+            }
+        },
+        dom:
+            "<'row pt-3'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6'f>>" +
+            "<'row'<'col-sm-12 table-responsive'tr>>" +
+            "<'row pb-3'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
+        language: {
+            paginate: {
+                previous: "<i class='mdi mdi-chevron-left'>",
+                next: "<i class='mdi mdi-chevron-right'>"
+            },
+            emptyTable: 'Belum ada session aktif ditemukan.'
+        },
+        drawCallback: function () {
+            $('.dataTables_paginate > .pagination').addClass('pagination-rounded')
+        }
+    })
+
+    $(tableRef.value).on('click', '.btn-revoke', function () {
+        const id = $(this).data('id')
+        const device = $(this).data('device') || 'device ini'
+        handleRevoke(id, device)
+    })
+}
+
+onMounted(() => {
+    initTable()
+})
+
+onBeforeUnmount(() => {
+    if (dataTableInstance) {
+        $(tableRef.value).off('click', '.btn-revoke')
+        dataTableInstance.destroy(true)
+    }
+})
+
+const reloadTable = () => {
+    if (!dataTableInstance) return
     isLoading.value = true
-    errorMessage.value = ''
-    try {
-        const res = await fetchActiveSessions()
-        if (res?.status) {
-            sessions.value = Array.isArray(res.data) ? res.data : []
-        } else {
-            errorMessage.value = res?.message || 'Gagal memuat daftar session aktif.'
-        }
-    } catch (error: any) {
-        errorMessage.value = error?.data?.message || 'Gagal memuat daftar session aktif.'
-    } finally {
+    dataTableInstance.ajax.reload(() => {
         isLoading.value = false
-    }
+    }, false)
 }
 
-const handleRevoke = async (item: ActiveSessionItem) => {
-    if (revokingId.value !== null || item.is_current) return
-    const deviceLabel = item.device_name || 'device ini'
-    if (typeof window !== 'undefined' && !window.confirm(`Putuskan session untuk "${deviceLabel}"?`)) {
-        return
-    }
-    revokingId.value = item.id
-    errorMessage.value = ''
-    successMessage.value = ''
-    try {
-        const res = await revokeSession(item.id)
-        if (res?.status) {
-            successMessage.value = `Session untuk "${deviceLabel}" berhasil diputuskan.`
-            await loadSessions()
-        } else {
-            errorMessage.value = res?.message || 'Gagal memutuskan session device.'
+const handleRevoke = async (id, deviceLabel) => {
+    const result = await Swal.fire({
+        title: 'Apakah kamu yakin?',
+        text: `Session untuk "${deviceLabel}" akan diputuskan!`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Ya, Putuskan!',
+        cancelButtonText: 'Batal',
+        showLoaderOnConfirm: true,
+        preConfirm: async () => {
+            try {
+                const response = await revokeSession(id)
+                return response
+            } catch (error) {
+                if (isUnauthorizedError(error)) return null
+                Swal.showValidationMessage(error?.data?.message || error?.message || 'Gagal memutuskan session device.')
+            }
+        },
+        allowOutsideClick: () => !Swal.isLoading()
+    })
+
+    if (result.isConfirmed && result.value) {
+        if (dataTableInstance) {
+            dataTableInstance.ajax.reload(null, false)
         }
-    } catch (error: any) {
-        errorMessage.value = error?.data?.message || 'Gagal memutuskan session device.'
-    } finally {
-        revokingId.value = null
+
+        if (result.value.status) {
+            Swal.fire({
+                icon: 'success',
+                title: 'Berhasil!',
+                text: `Session untuk "${deviceLabel}" berhasil diputuskan.`,
+                timer: 2000,
+                showConfirmButton: false
+            })
+        } else {
+            Swal.fire('Failed', result.value?.message || 'Gagal memutuskan session device.', 'error')
+        }
     }
 }
 
 const handleRevokeOthers = async () => {
     if (isRevokingAll.value || otherSessionsCount.value === 0) return
-    if (typeof window !== 'undefined' && !window.confirm(`Putuskan ${otherSessionsCount.value} session device lain? Device saat ini tetap login.`)) {
-        return
-    }
-    isRevokingAll.value = true
-    errorMessage.value = ''
-    successMessage.value = ''
-    try {
-        const res = await revokeOtherSessions()
-        if (res?.status) {
-            successMessage.value = `${res.revoked ?? 0} session device lain berhasil diputuskan.`
-            await loadSessions()
-        } else {
-            errorMessage.value = res?.message || 'Gagal memutuskan session device lain.'
+
+    const result = await Swal.fire({
+        title: 'Apakah kamu yakin?',
+        text: `${otherSessionsCount.value} session device lain akan diputuskan. Device saat ini tetap login!`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Ya, Putuskan Semua!',
+        cancelButtonText: 'Batal',
+        showLoaderOnConfirm: true,
+        preConfirm: async () => {
+            isRevokingAll.value = true
+            try {
+                const response = await revokeOtherSessions()
+                return response
+            } catch (error) {
+                if (isUnauthorizedError(error)) return null
+                Swal.showValidationMessage(error?.data?.message || error?.message || 'Gagal memutuskan session device lain.')
+            } finally {
+                isRevokingAll.value = false
+            }
+        },
+        allowOutsideClick: () => !Swal.isLoading()
+    })
+
+    if (result.isConfirmed && result.value) {
+        if (dataTableInstance) {
+            dataTableInstance.ajax.reload(null, false)
         }
-    } catch (error: any) {
-        errorMessage.value = error?.data?.message || 'Gagal memutuskan session device lain.'
-    } finally {
-        isRevokingAll.value = false
+
+        if (result.value.status) {
+            Swal.fire({
+                icon: 'success',
+                title: 'Berhasil!',
+                text: `${result.value?.revoked ?? 0} session device lain berhasil diputuskan.`,
+                timer: 2000,
+                showConfirmButton: false
+            })
+        } else {
+            Swal.fire('Failed', result.value?.message || 'Gagal memutuskan session device lain.', 'error')
+        }
     }
 }
-
-onMounted(() => {
-    loadSessions()
-})
 </script>
 
 <template>
-    <div class="container-fluid">
-        <div class="row">
-            <div class="col-12">
-                <div class="page-title-box d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <div>
-                        <h4 class="page-title mb-0">Manage Session & Device Aktif</h4>
-                        <small class="text-muted">
-                            Pantau dan putuskan session akun ini di berbagai device ({{ sessions.length }} device aktif).
-                        </small>
-                    </div>
-                    <div class="d-flex gap-2">
-                        <button
-                            type="button"
-                            class="btn btn-light btn-sm"
-                            :disabled="isLoading"
-                            @click="loadSessions"
-                        >
-                            Refresh
-                        </button>
-                        <button
-                            type="button"
-                            class="btn btn-danger btn-sm"
-                            :disabled="isRevokingAll || isLoading || otherSessionsCount === 0"
-                            @click="handleRevokeOthers"
-                        >
-                            {{ isRevokingAll ? 'Memutuskan...' : `Putuskan Device Lain (${otherSessionsCount})` }}
-                        </button>
+    <div>
+        <!-- Start Content-->
+        <div class="container-fluid">
+            <!-- start page title -->
+            <div class="row">
+                <div class="col-12">
+                    <div class="page-title-box">
+                        <div class="page-title-right">
+                            <button
+                                type="button"
+                                @click="reloadTable"
+                                class="btn btn-sm btn-light me-1"
+                                :disabled="isLoading"
+                                title="Refresh"
+                            >
+                                <i class="mdi mdi-refresh"></i>
+                            </button>
+                            <button
+                                type="button"
+                                @click="handleRevokeOthers"
+                                class="btn btn-sm btn-danger"
+                                :disabled="isRevokingAll || isLoading || otherSessionsCount === 0"
+                            >
+                                <i class="mdi mdi-logout-variant me-1"></i> Putuskan Device Lain ({{ otherSessionsCount }})
+                            </button>
+                        </div>
+                        <h4 class="page-title">Manage Session</h4>
                     </div>
                 </div>
             </div>
-        </div>
-
-        <div v-if="successMessage" class="alert alert-success py-2">{{ successMessage }}</div>
-        <div v-if="errorMessage" class="alert alert-danger py-2">{{ errorMessage }}</div>
-
-        <div class="card">
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-hover table-centered mb-0">
+            <!-- end page title -->
+            <div class="card">
+                <div class="card-body py-0">
+                    <table ref="tableRef" class="table table-centered dt-responsive nowrap w-100">
                         <thead class="table-light">
                             <tr>
+                                <th>#</th>
                                 <th>Device</th>
                                 <th>Status</th>
                                 <th>Terakhir Aktif</th>
                                 <th>Mulai Login</th>
                                 <th>Access Expires</th>
                                 <th>Refresh Expires</th>
-                                <th class="text-end">Aksi</th>
+                                <th>Action</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            <tr v-if="isLoading">
-                                <td colspan="7" class="text-center text-muted py-4">Memuat daftar session aktif...</td>
-                            </tr>
-                            <tr v-else-if="sortedSessions.length === 0">
-                                <td colspan="7" class="text-center text-muted py-4">Belum ada session aktif ditemukan.</td>
-                            </tr>
-                            <tr
-                                v-for="item in sortedSessions"
-                                :key="item.id"
-                                :class="{ 'table-success bg-opacity-10': item.is_current }"
-                            >
-                                <td class="fw-medium">{{ item.device_name || 'Unknown device' }}</td>
-                                <td>
-                                    <span
-                                        class="badge"
-                                        :class="item.is_current ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'"
-                                    >
-                                        {{ item.is_current ? 'Device saat ini' : 'Aktif' }}
-                                    </span>
-                                </td>
-                                <td>{{ formatDateTime(item.last_used_at) }}</td>
-                                <td>{{ formatDateTime(item.created_at) }}</td>
-                                <td>{{ formatDateTime(item.access_expires_at) }}</td>
-                                <td>{{ formatDateTime(item.expires_at) }}</td>
-                                <td class="text-end">
-                                    <button
-                                        v-if="!item.is_current"
-                                        type="button"
-                                        class="btn btn-outline-danger btn-sm"
-                                        :disabled="revokingId === item.id"
-                                        @click="handleRevoke(item)"
-                                    >
-                                        {{ revokingId === item.id ? 'Memutuskan...' : 'Putuskan' }}
-                                    </button>
-                                    <span v-else class="text-muted small">Sedang dipakai</span>
-                                </td>
-                            </tr>
-                        </tbody>
+                        <tbody></tbody>
                     </table>
                 </div>
             </div>
