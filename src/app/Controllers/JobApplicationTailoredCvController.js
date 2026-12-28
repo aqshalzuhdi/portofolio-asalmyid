@@ -2249,18 +2249,30 @@ class JobApplicationTailoredCvController extends Controller {
         return ("00000000" + h1.toString(16)).slice(-8) + ("00000000" + h2.toString(16)).slice(-8);
     }
 
-    _buildCompanyNameMap() {
+    _extractUrlSearchToken(normUrl) {
+        var raw = String(normUrl || "").trim();
+        if (!raw) return "";
+        var stripped = raw.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+        var qIdx = stripped.indexOf("?");
+        if (qIdx !== -1) stripped = stripped.slice(0, qIdx);
+        var hIdx = stripped.indexOf("#");
+        if (hIdx !== -1) stripped = stripped.slice(0, hIdx);
+        return stripped;
+    }
+
+    _buildCompanyNameMap(companyName) {
         var map = {};
+        var targetCanonical = this._normalizeCompanyCanonical(companyName || "");
+        var searchToken = this._extractCompanySearchToken(targetCanonical);
+        if (!searchToken) {
+            return map;
+        }
         var rows = [];
-        try {
-            var res = Company.all();
-            if (Array.isArray(res)) {
-                rows = res;
-            } else if (res && Array.isArray(res.data)) {
-                rows = res.data;
-            }
-        } catch (err) {
-            rows = [];
+        var res = Company.where("name", "LIKE", "%" + searchToken + "%").get();
+        if (Array.isArray(res)) {
+            rows = res;
+        } else if (res && Array.isArray(res.data)) {
+            rows = res.data;
         }
         for (var i = 0; i < rows.length; i++) {
             var c = rows[i];
@@ -2281,32 +2293,47 @@ class JobApplicationTailoredCvController extends Controller {
         }
 
         var normUrl = this._normalizeJobUrl(applyUrl);
+        if (normUrl) {
+            var urlToken = this._extractUrlSearchToken(normUrl);
+            var urlRows = urlToken
+                ? JobApplication.where("source_apply_url", "LIKE", "%" + urlToken + "%").get()
+                : JobApplication.where("source_apply_url", normUrl).get();
+            if (Array.isArray(urlRows)) {
+                for (var u = 0; u < urlRows.length; u++) {
+                    var urlRow = urlRows[u];
+                    if (urlRow && urlRow.source_apply_url && this._normalizeJobUrl(urlRow.source_apply_url) === normUrl) {
+                        return { record: urlRow, matchedBy: "url" };
+                    }
+                }
+            }
+        }
+
         var normCompany = this._normalizeComparableText(companyName);
         var normTitle = this._normalizeComparableText(title);
-
-        if (normUrl || (normCompany && normTitle)) {
-            var allRows = JobApplication.get();
-            if (Array.isArray(allRows)) {
-                var companyMap = (normCompany && normTitle) ? this._buildCompanyNameMap() : {};
-                for (var i = 0; i < allRows.length; i++) {
-                    var row = allRows[i];
-                    if (!row) continue;
-                    if (normUrl && row.source_apply_url && this._normalizeJobUrl(row.source_apply_url) === normUrl) {
-                        return { record: row, matchedBy: "url" };
-                    }
-                    if (normCompany && normTitle) {
-                        var rowTitle = this._normalizeComparableText(row.position || row.title || "");
-                        var rowCompany = "";
-                        if (row.company && typeof row.company === "object" && row.company.name) {
-                            rowCompany = this._normalizeComparableText(row.company.name);
-                        } else if (row.company_id !== undefined && row.company_id !== null && companyMap[String(row.company_id)]) {
-                            rowCompany = companyMap[String(row.company_id)];
-                        } else if (row.company_name) {
-                            rowCompany = this._normalizeComparableText(row.company_name);
-                        }
-                        if (rowCompany && rowTitle && rowCompany === normCompany && rowTitle === normTitle) {
-                            return { record: row, matchedBy: "company_position" };
-                        }
+        if (normCompany && normTitle) {
+            var targetCanonical = this._normalizeCompanyCanonical(companyName);
+            var companyMap = this._buildCompanyNameMap(companyName);
+            var matchingCompanyIds = [];
+            for (var cid in companyMap) {
+                if (!Object.prototype.hasOwnProperty.call(companyMap, cid)) continue;
+                var candidateNorm = companyMap[cid];
+                if (
+                    candidateNorm === normCompany ||
+                    (targetCanonical && this._normalizeCompanyCanonical(candidateNorm) === targetCanonical)
+                ) {
+                    matchingCompanyIds.push(cid);
+                }
+            }
+            for (var ci = 0; ci < matchingCompanyIds.length; ci++) {
+                var targetCompanyId = matchingCompanyIds[ci];
+                var appRows = JobApplication.where("company_id", targetCompanyId).get();
+                if (!Array.isArray(appRows)) continue;
+                for (var ai = 0; ai < appRows.length; ai++) {
+                    var appRow = appRows[ai];
+                    if (!appRow) continue;
+                    var rowTitle = this._normalizeComparableText(appRow.position || appRow.title || "");
+                    if (rowTitle && rowTitle === normTitle) {
+                        return { record: appRow, matchedBy: "company_position" };
                     }
                 }
             }
@@ -2462,7 +2489,7 @@ class JobApplicationTailoredCvController extends Controller {
             if (cache && targetCanonical) cache[targetCanonical] = createdEntry;
             return createdEntry;
         }
-        return { companyId: "", companyName: targetName, created: false, error: created && created.message ? created.message : "Gagal membuat company." };
+        return { companyId: "", companyName: targetName, created: false, error: created && created.message ? created.message : "Could not create company." };
     }
 
     _handleJobDiscovered(body, options) {
