@@ -203,7 +203,7 @@ class JobApplicationController extends Controller {
             JobApplicationActivity.create({
                 job_application_id: insertedId,
                 activity_type: "JOB_CREATED",
-                notes: "First activity",
+                notes: "Application created.",
                 activity_date: new Date().toISOString(),
                 status: 1,
             });
@@ -433,7 +433,7 @@ class JobApplicationController extends Controller {
                 var activityRes = JobApplicationActivity.create({
                     job_application_id: app.id,
                     activity_type: "JOB_AUTO",
-                    notes: "Automatically marked as Ghosted / No Response after 30 days of inactivity.",
+                    notes: "Automatically marked as No Response after 30 days of inactivity.",
                     activity_date: now.toISOString(),
                     status: 12,
                 });
