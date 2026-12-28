@@ -32,6 +32,10 @@ function registerRoutes() {
         Route.post("logout", "AuthController@logout");
         Route.post("verify_session", "AuthController@verifySession");
 
+        Route.get("sessions", "AuthController@sessions");
+        Route.post("sessions/revoke-others", "AuthController@revokeOtherSessions");
+        Route.match(["POST", "DELETE"], "sessions/{id}", "AuthController@revokeSession");
+
         Route.get("dashboard_overview", "DashboardController@overview");
         Route.get("dashboard_latest_activity", "DashboardController@latestActivity");
         Route.get("dashboard_recent_cv_access", "DashboardController@recentCvAccess");
@@ -61,6 +65,7 @@ function registerRoutes() {
         Route.match(["POST", "DELETE"], "user/{id}/force-delete", "UserController@forceDelete");
         Route.get("user/{id}/tokens", "UserController@tokens");
         Route.post("user/{id}/revoke-tokens", "UserController@revokeTokens");
+        Route.match(["POST", "DELETE"], "user/{id}/tokens/{tokenId}", "UserController@revokeToken");
 
         Route.apiResource("job_application", "JobApplicationController");
         Route.match(["POST", "PUT", "PATCH"], "job_application/{id}/restore", "JobApplicationController@restore");
