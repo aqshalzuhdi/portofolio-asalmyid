@@ -135,6 +135,86 @@ class AuthService {
     }
   }
 
+  Future<ApiReturnValueModel<List<SessionModel>>> getActiveSessions() async {
+    final session = await Session.getSession();
+    if (session == null || session.trim().isEmpty) {
+      return ApiReturnValueModel(
+        unauthorized: true,
+        message: 'Please login again to verify your credentials.',
+        exception: {"status": false},
+      );
+    }
+
+    final result = await ApiService().exec(
+      '/sessions',
+      HttpMethod.GET,
+      queryParameter: {'session': session.trim()},
+      customHeaders: {'X-SESSION-KEY': session.trim()},
+    );
+
+    if (result['status'] == true && result['data'] is List) {
+      final list = (result['data'] as List)
+          .whereType<Map<String, dynamic>>()
+          .map((e) => SessionModel.fromJson(e))
+          .toList();
+      return ApiReturnValueModel(data: list);
+    }
+
+    return ApiReturnValueModel(
+      message: result['message']?.toString() ?? 'Unable to load active sessions.',
+      exception: result['exception'] ?? {"status": false},
+    );
+  }
+
+  Future<ApiReturnValueModel<bool>> revokeSession(int id) async {
+    final session = await Session.getSession();
+    final result = await ApiService().exec(
+      '/sessions/$id',
+      HttpMethod.POST,
+      customHeaders: session != null && session.trim().isNotEmpty
+          ? {'X-SESSION-KEY': session.trim()}
+          : null,
+      param: jsonEncode(<String, String?>{'session': session}),
+    );
+
+    if (result['status'] == true) {
+      return ApiReturnValueModel(
+        data: true,
+        message: result['message']?.toString() ?? 'Device session revoked.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      message: result['message']?.toString() ?? 'Unable to revoke session.',
+      exception: result['exception'] ?? {"status": false},
+    );
+  }
+
+  Future<ApiReturnValueModel<int>> revokeOtherSessions() async {
+    final session = await Session.getSession();
+    final result = await ApiService().exec(
+      '/sessions/revoke-others',
+      HttpMethod.POST,
+      customHeaders: session != null && session.trim().isNotEmpty
+          ? {'X-SESSION-KEY': session.trim()}
+          : null,
+      param: jsonEncode(<String, String?>{'session': session}),
+    );
+
+    if (result['status'] == true) {
+      final revoked = int.tryParse(result['revoked']?.toString() ?? '') ?? 0;
+      return ApiReturnValueModel(
+        data: revoked,
+        message: result['message']?.toString() ?? 'All other sessions revoked.',
+      );
+    }
+
+    return ApiReturnValueModel(
+      message: result['message']?.toString() ?? 'Unable to revoke other sessions.',
+      exception: result['exception'] ?? {"status": false},
+    );
+  }
+
   Future<ApiReturnValueModel<UserModel>> logout() async {
     var session = await Session.getSession();
     var refreshToken = await Session.getRefreshToken();

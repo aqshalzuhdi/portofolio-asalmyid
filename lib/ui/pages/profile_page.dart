@@ -400,6 +400,13 @@ class _ProfilePageState extends State<ProfilePage> {
       child: Column(
         children: [
           _ProfileMenuTile(
+            icon: Icons.devices_outlined,
+            title: 'Active Sessions',
+            subtitle: 'View and revoke signed-in devices',
+            onTap: () => _openPage(const ActiveSessionsPage()),
+          ),
+          Divider(height: 1, thickness: 1, color: kBorderColor),
+          _ProfileMenuTile(
             icon: Icons.work_outline_rounded,
             title: 'Experience',
             subtitle: 'Manage career history, roles, and employment periods',
