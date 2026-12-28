@@ -63,7 +63,7 @@ class AuthController extends Controller {
         const userId = authUser && authUser.id !== undefined ? authUser.id : null;
 
         if (!userId) {
-            return { status: false, code: 401, message: "User ID not found in session." };
+            return { status: false, code: 401, message: "Your session is invalid. Please sign in again." };
         }
 
         const logoutProcess = User.forceUpdate(userId, {

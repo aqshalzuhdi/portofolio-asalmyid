@@ -41,7 +41,7 @@ class RejectionReasonController extends Controller {
 
         var normalizedCode = this._normalizeCode(data.code);
         if (!normalizedCode) {
-            return failResponse("Invalid reason code format.", 422);
+            return failResponse("Please use a valid reason code format.", 422);
         }
 
         var existing = RejectionReason.where("code", normalizedCode).first();
@@ -54,7 +54,7 @@ class RejectionReasonController extends Controller {
         var normalizedKeywords = this._normalizeKeywords(data.keywords);
         var patternError = this._validateKeywordsRegex(normalizedKeywords);
         if (patternError) {
-            return failResponse("Invalid regex keyword pattern.", 422, {
+            return failResponse("Invalid keyword matching pattern.", 422, {
                 errors: { keywords: [patternError] }
             });
         }
@@ -112,7 +112,7 @@ class RejectionReasonController extends Controller {
         if (data.code !== undefined && String(data.code).trim() !== "") {
             var normalizedCode = this._normalizeCode(data.code);
             if (!normalizedCode) {
-                return failResponse("Invalid reason code format.", 422);
+                return failResponse("Please use a valid reason code format.", 422);
             }
             var duplicate = RejectionReason.where("code", normalizedCode).first();
             if (duplicate && String(duplicate.id) !== String(item.id)) {
@@ -131,7 +131,7 @@ class RejectionReasonController extends Controller {
             var normalizedKeywords = this._normalizeKeywords(data.keywords);
             var patternError = this._validateKeywordsRegex(normalizedKeywords);
             if (patternError) {
-                return failResponse("Invalid regex keyword pattern.", 422, {
+                return failResponse("Invalid keyword matching pattern.", 422, {
                     errors: { keywords: [patternError] }
                 });
             }
@@ -190,7 +190,7 @@ class RejectionReasonController extends Controller {
         var mergedStr = merged.join("|");
         var patternError = this._validateKeywordsRegex(mergedStr);
         if (patternError) {
-            return failResponse("Invalid regex keyword pattern.", 422, {
+            return failResponse("Invalid keyword matching pattern.", 422, {
                 errors: { keywords: [patternError] }
             });
         }
@@ -246,7 +246,7 @@ class RejectionReasonController extends Controller {
         if (updatedKeywords !== "") {
             var patternError = this._validateKeywordsRegex(updatedKeywords);
             if (patternError) {
-                return failResponse("Invalid regex keyword pattern.", 422, {
+                return failResponse("Invalid keyword matching pattern.", 422, {
                     errors: { keywords: [patternError] }
                 });
             }

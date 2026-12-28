@@ -184,7 +184,7 @@ class JobApplicationController extends Controller {
             }
 
             if (!generateCVPdf.output) {
-                return failResponse("Generate CV PDF Error: output pdf URL does not exist!", 500);
+                return failResponse("Could not generate the CV PDF right now. Please try again.", 500);
             }
 
             data.cv_url = generateCVPdf.output;
@@ -461,7 +461,7 @@ class JobApplicationController extends Controller {
         return {
             status: true,
             code: 200,
-            message: updatedIds.length + " job application(s) marked as Ghosted / No Response.",
+            message: updatedIds.length + " application(s) updated to No Response.",
             data: {
                 checked: checkedCount,
                 updated_count: updatedIds.length,

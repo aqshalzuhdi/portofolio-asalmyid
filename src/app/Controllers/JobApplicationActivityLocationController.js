@@ -4,7 +4,7 @@ class JobApplicationActivityLocationController extends Controller {
     }
 
     store(request) {
-        return failResponse("JobApplicationActivityLocation does not support the store method.", 405);
+        return failResponse("This action is not supported for activity locations.", 405);
     }
 
     show(request, id) {
@@ -42,10 +42,10 @@ class JobApplicationActivityLocationController extends Controller {
     }
 
     update(request, id) {
-        return failResponse("JobApplicationActivityLocation does not support the update method.", 405);
+        return failResponse("This action is not supported for activity locations.", 405);
     }
 
     destroy(request, id) {
-        return failResponse("JobApplicationActivityLocation does not support the destroy method.", 405);
+        return failResponse("This action is not supported for activity locations.", 405);
     }
 }

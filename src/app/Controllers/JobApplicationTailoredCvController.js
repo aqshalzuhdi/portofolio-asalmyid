@@ -110,11 +110,11 @@ class JobApplicationTailoredCvController extends Controller {
         var incomingToken = extracted.callbackToken;
 
         if (!expectedToken) {
-            return failResponse("Webhook callback token is not configured.", 500);
+            return failResponse("Callback service is not configured yet.", 500);
         }
 
         if (!this._constantTimeEquals(incomingToken, expectedToken)) {
-            return failResponse("Invalid callback token.", 401);
+            return failResponse("Unauthorized callback request.", 401);
         }
 
         var rawEvent = this._pickField(body, ["event"]);
@@ -131,7 +131,7 @@ class JobApplicationTailoredCvController extends Controller {
                     return {
                         status: true,
                         code: 202,
-                        message: "Webhook diterima dan masuk antrean queue worker.",
+                        message: "Update received and queued for processing.",
                         data: {
                             ok: true,
                             queued: true,
@@ -169,7 +169,7 @@ class JobApplicationTailoredCvController extends Controller {
         var rawRequestId = this._pickField(body, ["requestId", "request_id"]);
         var requestId = rawRequestId !== undefined && rawRequestId !== null ? String(rawRequestId).trim() : "";
         if (!requestId) {
-            return failResponse("requestId wajib ada pada payload webhook.", 400);
+            return failResponse("Missing request reference in callback.", 400);
         }
 
         var lock = null;
@@ -185,7 +185,7 @@ class JobApplicationTailoredCvController extends Controller {
         try {
             var record = JobApplicationTailoredCv.where("request_id", requestId).first();
             if (!record) {
-                return failResponse("Record dengan requestId " + requestId + " tidak ditemukan.", 404);
+                return failResponse("No matching document request was found.", 404);
             }
 
             var currentStatus = record.status ? String(record.status).trim().toLowerCase() : "";
@@ -193,7 +193,7 @@ class JobApplicationTailoredCvController extends Controller {
                 return {
                     status: true,
                     code: 200,
-                    message: "Webhook Career-Ops sudah pernah diproses sebelumnya.",
+                    message: "This update has already been processed.",
                     data: {
                         ok: true,
                         duplicate: true,
@@ -293,7 +293,7 @@ class JobApplicationTailoredCvController extends Controller {
             return {
                 status: true,
                 code: 200,
-                message: "Webhook Career-Ops berhasil diproses.",
+                message: "Update processed successfully.",
                 data: {
                     ok: true,
                     requestId: requestId,
@@ -323,22 +323,22 @@ class JobApplicationTailoredCvController extends Controller {
 
         var jobApplicationId = Number(routeId);
         if (!routeId || isNaN(jobApplicationId)) {
-            return failResponse("ID job application tidak valid.", 422);
+            return failResponse("Invalid job application selection.", 422);
         }
 
         var rawLanguage = this._pickField(data, ["language"]);
         if (rawLanguage === undefined || rawLanguage === null || String(rawLanguage).trim() === "") {
-            return failResponse("Field language wajib diisi.", 422);
+            return failResponse("Please select a language.", 422);
         }
         var language = String(rawLanguage).trim();
 
         var rawGeneratePdf = this._pickField(data, ["generatePdf", "generate_pdf"]);
         if (rawGeneratePdf === undefined || rawGeneratePdf === null || String(rawGeneratePdf).trim() === "") {
-            return failResponse("Field generate_pdf wajib diisi (boolean).", 422);
+            return failResponse("Please choose whether to generate a PDF.", 422);
         }
         var generatePdf = this._parseBooleanStrict(rawGeneratePdf);
         if (generatePdf === null) {
-            return failResponse("Field generate_pdf harus berupa boolean (true/false).", 422);
+            return failResponse("Invalid PDF generation option.", 422);
         }
 
         var isAsync = true;
@@ -347,7 +347,7 @@ class JobApplicationTailoredCvController extends Controller {
             if (rawAsync !== undefined && rawAsync !== null && String(rawAsync).trim() !== "") {
                 var parsedAsync = this._parseBooleanStrict(rawAsync);
                 if (parsedAsync === null) {
-                    return failResponse("Field async/is_async harus berupa boolean (true/false).", 422);
+                    return failResponse("Invalid processing mode option.", 422);
                 }
                 isAsync = parsedAsync;
             }
@@ -359,14 +359,14 @@ class JobApplicationTailoredCvController extends Controller {
             if (rawModules !== undefined && rawModules !== null) {
                 var parsedModules = this._parseJsonSafe(rawModules, rawModules);
                 if (!Array.isArray(parsedModules) || parsedModules.length === 0) {
-                    return failResponse("Field modules harus berupa array non-kosong yang hanya berisi tailoredCv dan/atau coverLetter.", 422);
+                    return failResponse("Please select at least one document to generate (Tailored CV or Cover Letter).", 422);
                 }
                 var allowedModules = ["tailoredCv", "coverLetter"];
                 var cleanedModules = [];
                 for (var m = 0; m < parsedModules.length; m++) {
                     var modName = String(parsedModules[m] || "").trim();
                     if (allowedModules.indexOf(modName) === -1) {
-                        return failResponse("Modul tidak diizinkan pada application-kit: " + modName + ". Hanya tailoredCv dan coverLetter yang diperbolehkan.", 422);
+                        return failResponse("Unsupported document type selected. Choose Tailored CV or Cover Letter.", 422);
                     }
                     if (cleanedModules.indexOf(modName) === -1) {
                         cleanedModules.push(modName);
@@ -432,7 +432,7 @@ class JobApplicationTailoredCvController extends Controller {
                 if (!isNaN(parsedMaxPages) && Math.floor(parsedMaxPages) === parsedMaxPages && parsedMaxPages >= 1 && parsedMaxPages <= 20) {
                     maxPages = parsedMaxPages;
                 } else {
-                    return failResponse("Field maxPages harus berupa bilangan bulat antara 1 sampai 20.", 422);
+                    return failResponse("Maximum pages must be a number between 1 and 20.", 422);
                 }
             }
         }
@@ -598,7 +598,7 @@ class JobApplicationTailoredCvController extends Controller {
             }
 
             if (!includeTailoredCv && !includeCoverLetter) {
-                return failResponse("Minimal satu modul (tailoredCv atau coverLetter) harus diaktifkan pada application-kit.", 422);
+                return failResponse("Please enable at least one document (Tailored CV or Cover Letter).", 422);
             }
 
             payload.include = {
@@ -761,7 +761,7 @@ class JobApplicationTailoredCvController extends Controller {
                 return {
                     status: true,
                     code: 200,
-                    message: this._getModuleLabel(moduleName) + " berhasil dibuat.",
+                    message: this._getModuleLabel(moduleName) + " created successfully.",
                     data: {
                         tailored_cv: this._formatRecord(activeRecord || insertedData),
                         worker_response: parsedResponse
@@ -772,7 +772,7 @@ class JobApplicationTailoredCvController extends Controller {
             return {
                 status: true,
                 code: 202,
-                message: "Permintaan " + this._getModuleLabel(moduleName) + " berhasil dikirim ke antrean.",
+                message: this._getModuleLabel(moduleName) + " request has been queued.",
                 data: {
                     tailored_cv: this._formatRecord(activeRecord || insertedData),
                     worker_response: parsedResponse
@@ -789,7 +789,7 @@ class JobApplicationTailoredCvController extends Controller {
                     });
                 }
             }
-            return failResponse("Koneksi ke career-ops gagal: " + errMessage, 502);
+            return failResponse("Could not connect to the AI service. Please try again shortly.", 502);
         }
     }
 
@@ -828,7 +828,7 @@ class JobApplicationTailoredCvController extends Controller {
             driveFileId = this._extractDriveFileId(CONFIG.getOptional("REFERENCE_CV_FILE_ID", ""));
         }
         if (!driveFileId) {
-            return { ok: false, code: 422, message: "CV referensi tidak tersedia." };
+            return { ok: false, code: 422, message: "Please upload or attach a base CV first." };
         }
 
         var hasNodeProcess = typeof process !== "undefined" &&
@@ -845,17 +845,17 @@ class JobApplicationTailoredCvController extends Controller {
                 var blob = file.getBlob();
                 var bytes = blob.getBytes();
                 if (!bytes || bytes.length === 0) {
-                    return { ok: false, code: 422, message: "File CV referensi kosong." };
+                    return { ok: false, code: 422, message: "The attached base CV file appears to be empty." };
                 }
                 referenceCvBase64 = Utilities.base64Encode(bytes);
             } catch (err) {
-                return { ok: false, code: 422, message: "Gagal membaca CV referensi dari Google Drive." };
+                return { ok: false, code: 422, message: "Could not read the base CV from Google Drive. Please check file access." };
             }
         }
 
         var prompts = this._buildApplicationPrompts(jobApplication);
         if (!prompts.jobDescription) {
-            return { ok: false, code: 422, message: "Deskripsi pekerjaan tidak tersedia untuk diproses." };
+            return { ok: false, code: 422, message: "Job description is empty. Please add one before generating." };
         }
 
         return {
@@ -2546,7 +2546,7 @@ class JobApplicationTailoredCvController extends Controller {
                 return {
                     status: true,
                     code: 200,
-                    message: "Lowongan sudah tercatat sebelumnya (strict idempotent skip).",
+                    message: "This job opportunity has already been saved.",
                     data: {
                         ok: true,
                         duplicate: true,
@@ -2565,7 +2565,7 @@ class JobApplicationTailoredCvController extends Controller {
             try {
                 compRes = this._resolveOrCreateCompanyId(company, portalKey, applyUrl, location, { email: companyEmail, industry: category, logo: companyLogo }, opts.companyCache);
             } catch (compErr) {
-                var compErrMsg = "Gagal menyiapkan relasi company di sheets companies: " + (compErr && compErr.message ? compErr.message : String(compErr));
+                var compErrMsg = "Could not prepare company details. Please try again.";
                 var compErrFcm = !suppressFcm
                     ? this._dispatchGateFcm("", "career_ops_company_error", "Error Buat Company: " + (company || portalKey), title + " · " + compErrMsg, {
                         event: "job_discovered",
@@ -2636,7 +2636,7 @@ class JobApplicationTailoredCvController extends Controller {
             });
 
             if (!createRes || !createRes.status || !createRes.data) {
-                var jobErrMsg = createRes && createRes.message ? createRes.message : "Gagal menyimpan job_application.";
+                var jobErrMsg = createRes && createRes.message ? createRes.message : "Could not save the job application. Please try again.";
                 var jobErrFcm = !suppressFcm
                     ? this._dispatchGateFcm("", "career_ops_job_create_error", "Error Simpan Lowongan: " + title, (resolvedCompanyName ? resolvedCompanyName + " · " : "") + jobErrMsg, {
                         event: "job_discovered",
@@ -2711,7 +2711,7 @@ class JobApplicationTailoredCvController extends Controller {
             return {
                 status: true,
                 code: 201,
-                message: "Lowongan dicatat dengan activity status JOB_DISCOVERED (16).",
+                message: "New job opportunity saved for review.",
                 data: {
                     ok: true,
                     duplicate: false,
@@ -3020,7 +3020,7 @@ class JobApplicationTailoredCvController extends Controller {
         return {
             status: true,
             code: 200,
-            message: "Error otomasi diterima dan diteruskan ke notifikasi FCM.",
+            message: "Automation alert received and notification sent.",
             data: {
                 ok: true,
                 event: eventName,
@@ -3043,15 +3043,15 @@ class JobApplicationTailoredCvController extends Controller {
         var incomingToken = extracted.callbackToken;
 
         if (!expectedToken) {
-            return failResponse("Webhook callback token is not configured.", 500);
+            return failResponse("Callback service is not configured yet.", 500);
         }
 
         if (!this._constantTimeEquals(incomingToken, expectedToken)) {
-            return failResponse("Invalid callback token.", 401);
+            return failResponse("Unauthorized callback request.", 401);
         }
 
         if (!jobHash && !applyUrl && !(companyName && title)) {
-            return failResponse("Parameter jobHash, applyUrl, atau kombinasi company + title wajib diisi.", 400);
+            return failResponse("Please provide a job link, hash, or both company and job title.", 400);
         }
 
         var existingDetail = this._findExistingJobApplicationDetail(jobHash, applyUrl, companyName, title);
@@ -3093,11 +3093,11 @@ class JobApplicationTailoredCvController extends Controller {
     markApplied(request) {
         var id = request && request.params ? request.params.id : null;
         if (!id) {
-            return failResponse("ID job application wajib ada.", 400);
+            return failResponse("Please specify which job application to update.", 400);
         }
         var record = JobApplication.find(id);
         if (!record) {
-            return failResponse("Job application tidak ditemukan.", 404);
+            return failResponse("Job application not found.", 404);
         }
 
         var body = (request && request.body) || {};
@@ -3147,7 +3147,7 @@ class JobApplicationTailoredCvController extends Controller {
                         return failResponse(genMessage, 500);
                     }
                     if (!generateCVPdf.output) {
-                        return failResponse("Generate CV PDF Error: output pdf URL does not exist!", 500);
+                        return failResponse("Could not generate the CV PDF right now. Please try again.", 500);
                     }
 
                     updatePayload.cv_url = generateCVPdf.output;
@@ -3162,7 +3162,7 @@ class JobApplicationTailoredCvController extends Controller {
 
         var actRes = this._createActivityStatus(id, statusId, body.notes || defaultNote, "/job-applications/" + id + "/status");
         if (!actRes.ok) {
-            return failResponse(actRes.error || "Gagal menyimpan activity status.", 500);
+            return failResponse(actRes.error || "Could not update job status. Please try again.", 500);
         }
 
         if (Object.keys(updatePayload).length > 0) {
@@ -3172,7 +3172,7 @@ class JobApplicationTailoredCvController extends Controller {
         return {
             status: true,
             code: 200,
-            message: "Status activity berhasil diubah ke " + statusId + ".",
+            message: "Job status updated to " + ((typeof JobApplicationConstants !== "undefined" && typeof JobApplicationConstants.getStatusLabel === "function") ? JobApplicationConstants.getStatusLabel(statusId) : (statusId === 1 ? "Applied" : statusId === 17 ? "Skipped" : "Updated")) + ".",
             data: {
                 id: id,
                 status: statusId,

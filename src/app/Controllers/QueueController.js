@@ -13,12 +13,12 @@ class QueueController extends Controller {
     work(request) {
         var expectedSecret = CONFIG.getOptional("QUEUE_SECRET", "");
         if (!expectedSecret) {
-            return failResponse("QUEUE_SECRET is not configured on server.", 500);
+            return failResponse("Background task service is not configured yet.", 500);
         }
 
         var providedSecret = request.header("x-queue-secret") || request.input("queue_secret", "");
         if (!providedSecret || !this._constantTimeEqual(providedSecret, expectedSecret)) {
-            return failResponse("Unauthorized queue worker invocation.", 401);
+            return failResponse("Unauthorized background task request.", 401);
         }
 
         var batchSize = parseInt(request.input("batch_size", 5), 10) || 5;
@@ -28,12 +28,12 @@ class QueueController extends Controller {
     prune(request) {
         var expectedSecret = CONFIG.getOptional("QUEUE_SECRET", "");
         if (!expectedSecret) {
-            return failResponse("QUEUE_SECRET is not configured on server.", 500);
+            return failResponse("Background task service is not configured yet.", 500);
         }
 
         var providedSecret = request.header("x-queue-secret") || request.input("queue_secret", "");
         if (!providedSecret || !this._constantTimeEqual(providedSecret, expectedSecret)) {
-            return failResponse("Unauthorized queue prune invocation.", 401);
+            return failResponse("Unauthorized cleanup request.", 401);
         }
 
         var rawJobDays = request.input("job_retention_days", null);

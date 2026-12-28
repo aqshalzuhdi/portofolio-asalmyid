@@ -31,7 +31,7 @@ class JobApplicationActivityController extends Controller {
             "job_application_activity_locations"
         ]).find(id);
         if (!item) {
-            return failResponse("JobApplicationActivity not found.", 404);
+            return failResponse("Activity not found.", 404);
         }
 
         return { status: true, code: 200, data: item };
@@ -40,7 +40,7 @@ class JobApplicationActivityController extends Controller {
     update(request, id) {
         var item = JobApplicationActivity.find(id);
         if (!item) {
-            return failResponse("JobApplicationActivity not found.", 404);
+            return failResponse("Activity not found.", 404);
         }
 
         var data = request.all();
@@ -64,7 +64,7 @@ class JobApplicationActivityController extends Controller {
     destroy(request, id) {
         var item = JobApplicationActivity.find(id);
         if (!item) {
-            return failResponse("JobApplicationActivity not found.", 404);
+            return failResponse("Activity not found.", 404);
         }
 
         return item.delete();
@@ -352,7 +352,7 @@ class JobApplicationActivityController extends Controller {
         }
 
         if (!data || typeof data !== "object" || Object.keys(data).length === 0) {
-            return { status: false, message: "Payload must be filled!" };
+            return { status: false, message: "Please provide activity details." };
         }
 
         var userAgent = data.user_agent || "";
@@ -376,7 +376,7 @@ class JobApplicationActivityController extends Controller {
         }
 
         if (!jobApplication || !jobApplication.id) {
-            return { status: false, message: "Job Application #" + jobIdentity + " not available!" };
+            return { status: false, message: "Job application not found." };
         }
 
         var jobApplicationId = jobApplication.id;

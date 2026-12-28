@@ -24,6 +24,27 @@ var JobApplicationConstants = {
         SKIPPED_PRE_APPLY: 17
     },
 
+    STATUS_LABEL_MAP: {
+        0: "Rejected",
+        1: "Applied",
+        2: "Under Review",
+        3: "Portfolio Review",
+        4: "Shortlisted",
+        5: "Assessment",
+        6: "HR Interview",
+        7: "User Interview",
+        8: "Offering",
+        9: "Hired",
+        10: "Withdrawn",
+        11: "On Hold",
+        12: "No Response",
+        13: "Talent Pool",
+        14: "Re-opened",
+        15: "Position Closed",
+        16: "Discovered",
+        17: "Skipped"
+    },
+
     STATUS_KEY_MAP: {
         0: "rejected",
         1: "applied",
@@ -104,6 +125,14 @@ var JobApplicationConstants = {
 
         var parsed = parseInt(str, 10);
         return isNaN(parsed) ? null : parsed;
+    },
+
+    getStatusLabel: function (statusId) {
+        var key = Number(statusId);
+        if (Object.prototype.hasOwnProperty.call(this.STATUS_LABEL_MAP, key)) {
+            return this.STATUS_LABEL_MAP[key];
+        }
+        return "Updated";
     },
 
     getDefaultNote: function (statusId) {
