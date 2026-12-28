@@ -919,6 +919,7 @@ class _JobApplicationActivityPageState
     return BlocConsumer<JobApplicationFindCubit, JobApplicationFindState>(
       listener: (context, state) {
         if (state is JobApplicationFindSuccess) {
+          context.read<JobApplicationCubit>().syncUpdatedItem(state.data);
           _scheduleBackgroundPreparation(state.data);
         } else if (state is JobApplicationFindInitial) {
           _prepareGeneration++;

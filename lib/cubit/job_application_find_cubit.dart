@@ -63,12 +63,16 @@ class JobApplicationFindCubit extends Cubit<JobApplicationFindState> {
     int id, {
     required String gateStatus,
   }) async {
+    final requestId = ++_requestId;
     final previousState = state;
-    final nextStatus = gateStatus == 'APPLIED' ? 1 : 17;
-    final normalizedGate = gateStatus == 'APPLIED'
-        ? 'APPLIED'
-        : 'SKIPPED_PRE_APPLY';
+    final isApplied = gateStatus == 'APPLIED';
+    final nextStatus = isApplied ? 1 : 17;
+    final normalizedGate = isApplied ? 'APPLIED' : 'SKIPPED_PRE_APPLY';
+    final defaultNote = isApplied
+        ? 'Application submitted and logged.'
+        : 'Skipped during candidate review prior to applying.';
     final nowIso = DateTime.now().toIso8601String();
+    final todayDate = nowIso.split('T').first;
 
     if (previousState is JobApplicationFindSuccess && !isClosed) {
       final current = previousState.data;
@@ -80,17 +84,15 @@ class JobApplicationFindCubit extends Cubit<JobApplicationFindState> {
         status: nextStatus,
         activityDate: nowIso,
         createdAt: nowIso,
-        notes: gateStatus == 'APPLIED'
-            ? 'Updating status to Applied...'
-            : 'Updating status to Skipped...',
+        notes: defaultNote,
       );
       emit(
         JobApplicationFindSuccess(
           current.copyWith(
             status: nextStatus,
             gateStatus: normalizedGate,
-            appliedAt: (nextStatus == 1 && (current.appliedAt ?? '').isEmpty)
-                ? nowIso
+            appliedAt: (isApplied && (current.appliedAt ?? '').isEmpty)
+                ? todayDate
                 : current.appliedAt,
             jobApplicationActivities: [
               optimisticActivity,
@@ -106,16 +108,17 @@ class JobApplicationFindCubit extends Cubit<JobApplicationFindState> {
         id,
         gateStatus: gateStatus,
       );
+      if (isClosed || requestId != _requestId) return result;
       if (result.status == true) {
-        if (!isClosed) {
-          await reloadCurrent();
-        }
-      } else if (!isClosed && previousState is JobApplicationFindSuccess) {
+        await reloadCurrent();
+      } else if (previousState is JobApplicationFindSuccess) {
         emit(previousState);
       }
       return result;
     } catch (e) {
-      if (!isClosed && previousState is JobApplicationFindSuccess) {
+      if (!isClosed &&
+          requestId == _requestId &&
+          previousState is JobApplicationFindSuccess) {
         emit(previousState);
       }
       Utils.log('JobApplicationFindCubit markGateStatus catch: $e');
