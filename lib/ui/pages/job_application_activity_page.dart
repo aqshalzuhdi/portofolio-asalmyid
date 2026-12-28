@@ -5249,7 +5249,11 @@ class _TrashedActivitiesSheetState extends State<_TrashedActivitiesSheet> {
       res.message ?? 'Activity restored.',
       isError: res.status != true,
     );
-    await _load();
+    if (res.status == true) {
+      await _load();
+    } else {
+      setState(() => _isLoading = false);
+    }
   }
 
   Future<void> _forceDelete(int id) async {
@@ -5263,7 +5267,11 @@ class _TrashedActivitiesSheetState extends State<_TrashedActivitiesSheet> {
       res.message ?? 'Activity permanently deleted.',
       isError: res.status != true,
     );
-    await _load();
+    if (res.status == true) {
+      await _load();
+    } else {
+      setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -5501,7 +5509,11 @@ class _TrashedSectionsSheetState extends State<_TrashedSectionsSheet> {
       res.message ?? 'Section restored.',
       isError: res.status != true,
     );
-    await _load();
+    if (res.status == true) {
+      await _load();
+    } else {
+      setState(() => _isLoading = false);
+    }
   }
 
   Future<void> _forceDeleteSection(int id) async {
@@ -5515,7 +5527,11 @@ class _TrashedSectionsSheetState extends State<_TrashedSectionsSheet> {
       res.message ?? 'Section permanently deleted.',
       isError: res.status != true,
     );
-    await _load();
+    if (res.status == true) {
+      await _load();
+    } else {
+      setState(() => _isLoading = false);
+    }
   }
 
   Future<void> _restoreItem(int id) async {
@@ -5529,7 +5545,11 @@ class _TrashedSectionsSheetState extends State<_TrashedSectionsSheet> {
       res.message ?? 'Item restored.',
       isError: res.status != true,
     );
-    await _load();
+    if (res.status == true) {
+      await _load();
+    } else {
+      setState(() => _isLoading = false);
+    }
   }
 
   Future<void> _forceDeleteItem(int id) async {
@@ -5543,7 +5563,11 @@ class _TrashedSectionsSheetState extends State<_TrashedSectionsSheet> {
       res.message ?? 'Item permanently deleted.',
       isError: res.status != true,
     );
-    await _load();
+    if (res.status == true) {
+      await _load();
+    } else {
+      setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -6011,8 +6035,97 @@ class _JobApplicationTailoredCvCardWidget extends StatelessWidget {
   ) async {
     final id = item.id;
     if (id == null) return;
-    final res = await context.read<JobApplicationTailoredCvCubit>().restore(id);
-    if (!context.mounted) return;
+
+    bool isSubmitting = false;
+    final res = await showDialog<ApiReturnValueModel<bool>>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (_, setDialogState) => PopScope(
+          canPop: !isSubmitting,
+          child: AlertDialog(
+            backgroundColor: kWhiteColor,
+            surfaceTintColor: kTransparentColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: BorderSide(color: kBorderColor, width: 1),
+            ),
+            title: Text(
+              'Restore Tailored CV',
+              style: textStyle.copyWith(
+                fontSize: 16,
+                fontWeight: bold,
+                color: kBlackColor,
+              ),
+            ),
+            content: Text(
+              'Restore this ${item.moduleLabel} record back to active list?',
+              style: textStyle.copyWith(
+                fontSize: 13,
+                color: kGreyColor,
+                height: 1.5,
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: isSubmitting
+                    ? null
+                    : () => Navigator.pop(dialogContext, null),
+                child: Text(
+                  'Cancel',
+                  style: textStyle.copyWith(
+                    fontSize: 13,
+                    fontWeight: semiBold,
+                    color: kGreyColor,
+                  ),
+                ),
+              ),
+              ElevatedButton(
+                onPressed: isSubmitting
+                    ? null
+                    : () async {
+                        setDialogState(() => isSubmitting = true);
+                        final result = await context
+                            .read<JobApplicationTailoredCvCubit>()
+                            .restore(id);
+                        if (dialogContext.mounted) {
+                          Navigator.pop(dialogContext, result);
+                        }
+                      },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: kSuccessColor,
+                  disabledBackgroundColor: kSuccessColor.withValues(alpha: 0.7),
+                  foregroundColor: kWhiteColor,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
+                child: isSubmitting
+                    ? SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: kWhiteColor,
+                        ),
+                      )
+                    : Text(
+                        'Restore',
+                        style: textStyle.copyWith(
+                          fontSize: 13,
+                          fontWeight: semiBold,
+                          color: kWhiteColor,
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (res == null || !context.mounted) return;
     onFeedback(
       res.message ??
           (res.status == true
