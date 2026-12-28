@@ -375,7 +375,7 @@ const handleLogout = async () => {
 
                         <NuxtLink to="/sessions" class="dropdown-item">
                             <i class="mdi mdi-devices me-1"></i>
-                            <span>Active Sessions</span>
+                            <span>Manage Session</span>
                         </NuxtLink>
 
                         <a href="javascript:;" v-on:click="handleLogout" class="dropdown-item">
