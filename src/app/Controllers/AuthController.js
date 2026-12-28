@@ -52,7 +52,7 @@ class AuthController extends Controller {
             };
         }
 
-        return { status: false, code: 401, message: "Unauthorized" };
+        return failResponse("Unauthorized", 401);
     }
 
     logout(request) {
@@ -63,7 +63,7 @@ class AuthController extends Controller {
         const userId = authUser && authUser.id !== undefined ? authUser.id : null;
 
         if (!userId) {
-            return { status: false, code: 401, message: "Your session is invalid. Please sign in again." };
+            return failResponse("Your session is invalid. Please sign in again.", 401);
         }
 
         const logoutProcess = User.forceUpdate(userId, {
@@ -79,7 +79,7 @@ class AuthController extends Controller {
 
     verifySession(request) {
         if (!request.auth) {
-            return { status: false, code: 401, message: "Unauthorized" };
+            return failResponse("Unauthorized", 401);
         }
         return request.auth;
     }
