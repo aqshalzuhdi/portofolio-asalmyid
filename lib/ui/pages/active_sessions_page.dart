@@ -32,9 +32,9 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
     final user = await Session.getUser();
     if (!mounted || user == null) return;
 
-    final name = (user['name'] ?? '').toString().trim();
-    final username = (user['username'] ?? '').toString().trim();
-    final email = (user['email'] ?? '').toString().trim();
+    final name = (user.name ?? '').trim();
+    final username = (user.username ?? '').trim();
+    final email = (user.email ?? '').trim();
 
     String primary = name.isNotEmpty
         ? name
