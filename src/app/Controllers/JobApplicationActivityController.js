@@ -352,7 +352,7 @@ class JobApplicationActivityController extends Controller {
         }
 
         if (!data || typeof data !== "object" || Object.keys(data).length === 0) {
-            return { status: false, message: "Please provide activity details." };
+            return failResponse("Please provide activity details.", 400);
         }
 
         var userAgent = data.user_agent || "";
@@ -376,7 +376,7 @@ class JobApplicationActivityController extends Controller {
         }
 
         if (!jobApplication || !jobApplication.id) {
-            return { status: false, message: "Job application not found." };
+            return failResponse("Job application not found.", 404);
         }
 
         var jobApplicationId = jobApplication.id;
