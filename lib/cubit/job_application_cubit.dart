@@ -206,21 +206,76 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
     int id, {
     required String gateStatus,
   }) async {
-    final result = await JobApplicationService().markApplied(
-      id,
-      gateStatus: gateStatus,
-    );
-    if (result.status == true && !isClosed) {
-      await fetch(
-        page: '1',
-        perPage: _perPage,
-        search: _search,
-        gateStatus: _gateStatus,
-        onlyTrashed: _onlyTrashed,
-        silent: true,
+    final previousState = state;
+    final nextStatus = gateStatus == 'APPLIED' ? 1 : 17;
+    final normalizedGate = gateStatus == 'APPLIED'
+        ? 'APPLIED'
+        : 'SKIPPED_PRE_APPLY';
+    final nowIso = DateTime.now().toIso8601String();
+
+    if (previousState is JobApplicationSuccess && !isClosed) {
+      final updated = previousState.data.map((item) {
+        if (item.id != id) return item;
+        final existingActivities =
+            item.jobApplicationActivities ??
+            const <JobApplicationActivityModel>[];
+        final optimisticActivity = JobApplicationActivityModel(
+          jobApplicationId: id,
+          status: nextStatus,
+          activityDate: nowIso,
+          createdAt: nowIso,
+        );
+        return item.copyWith(
+          status: nextStatus,
+          gateStatus: normalizedGate,
+          appliedAt: (nextStatus == 1 && (item.appliedAt ?? '').isEmpty)
+              ? nowIso
+              : item.appliedAt,
+          jobApplicationActivities: [
+            optimisticActivity,
+            ...existingActivities,
+          ],
+        );
+      }).toList();
+      emit(
+        JobApplicationSuccess(
+          updated,
+          isNextPage: previousState.isNextPage,
+          onlyTrashed: previousState.onlyTrashed,
+        ),
       );
     }
-    return result;
+
+    try {
+      final result = await JobApplicationService().markApplied(
+        id,
+        gateStatus: gateStatus,
+      );
+      if (result.status == true) {
+        if (!isClosed) {
+          await fetch(
+            page: '1',
+            perPage: _perPage,
+            search: _search,
+            gateStatus: _gateStatus,
+            onlyTrashed: _onlyTrashed,
+            silent: true,
+          );
+        }
+      } else if (!isClosed && previousState is JobApplicationSuccess) {
+        emit(previousState);
+      }
+      return result;
+    } catch (e) {
+      if (!isClosed && previousState is JobApplicationSuccess) {
+        emit(previousState);
+      }
+      Utils.log('JobApplicationCubit markGateStatus catch: $e');
+      return ApiReturnValueModel<bool>(
+        status: false,
+        message: 'Failed to update status: $e',
+      );
+    }
   }
 
   void _removeFromCurrentList(int id) {

@@ -1295,16 +1295,23 @@ class _JobActivityApplicationWidget extends StatelessWidget {
   }
 }
 
-class _JobApplicationDetail extends StatelessWidget {
+class _JobApplicationDetail extends StatefulWidget {
   final JobApplicationModel? data;
   final void Function(String message, {bool isError})? onFeedback;
 
   const _JobApplicationDetail({this.data, this.onFeedback});
 
+  @override
+  State<_JobApplicationDetail> createState() => _JobApplicationDetailState();
+}
+
+class _JobApplicationDetailState extends State<_JobApplicationDetail> {
+  String? _pendingGateStatus;
+
   void _copyToClipboard(BuildContext context, String text, String message) {
     Clipboard.setData(ClipboardData(text: text));
-    if (onFeedback != null) {
-      onFeedback!(message);
+    if (widget.onFeedback != null) {
+      widget.onFeedback!(message);
       return;
     }
     ScaffoldMessenger.of(context)
@@ -1334,40 +1341,61 @@ class _JobApplicationDetail extends StatelessWidget {
     String gateStatus,
   ) async {
     final id = job.id;
-    if (id == null) return;
-    final res = await JobApplicationService().markApplied(
-      id,
-      gateStatus: gateStatus,
-    );
-    if (!context.mounted) return;
-    final isOk = res.status == true;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            res.message ??
-                (isOk ? 'Status updated.' : 'Failed to update status.'),
-            style: textStyle.copyWith(
-              fontSize: 12,
-              fontWeight: medium,
-              color: kWhiteColor,
-            ),
-          ),
-          backgroundColor: isOk ? kDarkColor : kRedColor,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          margin: const EdgeInsets.all(16),
-          duration: const Duration(seconds: 2),
-        ),
+    if (id == null || _pendingGateStatus != null) return;
+    setState(() {
+      _pendingGateStatus = gateStatus;
+    });
+    try {
+      final res = await context.read<JobApplicationFindCubit>().markGateStatus(
+        id,
+        gateStatus: gateStatus,
       );
-    if (isOk) {
-      await context.read<JobApplicationFindCubit>().reloadCurrent();
+      if (!mounted) return;
+      final isOk = res.status == true;
+      final message =
+          res.message ??
+          (isOk ? 'Status updated.' : 'Failed to update status.');
+      if (widget.onFeedback != null) {
+        widget.onFeedback!(message, isError: !isOk);
+      } else {
+        ScaffoldMessenger.of(this.context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                message,
+                style: textStyle.copyWith(
+                  fontSize: 12,
+                  fontWeight: medium,
+                  color: kWhiteColor,
+                ),
+              ),
+              backgroundColor: isOk ? kDarkColor : kRedColor,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              margin: const EdgeInsets.all(16),
+              duration: const Duration(seconds: 2),
+            ),
+          );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _pendingGateStatus = null;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final data = widget.data;
+    final onFeedback = widget.onFeedback;
+    final isSubmittingGate = _pendingGateStatus != null;
+    final isApplyingGate = _pendingGateStatus == 'APPLIED';
+    final isSkippingGate = _pendingGateStatus == 'SKIPPED';
     final activities = data?.jobApplicationActivities;
     final latestActivity = (activities != null && activities.isNotEmpty)
         ? activities.first
@@ -1468,18 +1496,33 @@ class _JobApplicationDetail extends StatelessWidget {
                   ],
                 ),
               ),
-              if (data?.isPendingReview == true && data?.id != null) ...[
+              if ((data?.isPendingReview == true || isSubmittingGate) &&
+                  data?.id != null) ...[
                 const SizedBox(height: 10),
                 Row(
                   spacing: 8,
                   children: [
                     Expanded(
                       child: ElevatedButton.icon(
-                        onPressed: () =>
-                            _handleGateTransition(context, data!, 'APPLIED'),
-                        icon: const Icon(Icons.check_outlined, size: 15),
+                        onPressed: isSubmittingGate
+                            ? null
+                            : () => _handleGateTransition(
+                                context,
+                                data!,
+                                'APPLIED',
+                              ),
+                        icon: isApplyingGate
+                            ? SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: kWhiteColor,
+                                ),
+                              )
+                            : const Icon(Icons.check_outlined, size: 15),
                         label: Text(
-                          'Mark as Applied',
+                          isApplyingGate ? 'Applying...' : 'Mark as Applied',
                           style: textStyle.copyWith(
                             fontSize: 12,
                             fontWeight: semiBold,
@@ -1488,7 +1531,11 @@ class _JobApplicationDetail extends StatelessWidget {
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: kSuccessColor,
+                          disabledBackgroundColor: kSuccessColor.withValues(
+                            alpha: 0.65,
+                          ),
                           foregroundColor: kWhiteColor,
+                          disabledForegroundColor: kWhiteColor,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           shape: RoundedRectangleBorder(
@@ -1499,11 +1546,25 @@ class _JobApplicationDetail extends StatelessWidget {
                     ),
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: () =>
-                            _handleGateTransition(context, data!, 'SKIPPED'),
-                        icon: const Icon(Icons.close_outlined, size: 15),
+                        onPressed: isSubmittingGate
+                            ? null
+                            : () => _handleGateTransition(
+                                context,
+                                data!,
+                                'SKIPPED',
+                              ),
+                        icon: isSkippingGate
+                            ? SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: kGreyColor,
+                                ),
+                              )
+                            : const Icon(Icons.close_outlined, size: 15),
                         label: Text(
-                          'Skip',
+                          isSkippingGate ? 'Skipping...' : 'Skip',
                           style: textStyle.copyWith(
                             fontSize: 12,
                             fontWeight: semiBold,
@@ -1512,6 +1573,9 @@ class _JobApplicationDetail extends StatelessWidget {
                         ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: kGreyColor,
+                          disabledForegroundColor: kGreyColor.withValues(
+                            alpha: 0.7,
+                          ),
                           backgroundColor: kSurfaceMutedColor,
                           side: BorderSide(color: kBorderColor, width: 1),
                           padding: const EdgeInsets.symmetric(vertical: 10),
