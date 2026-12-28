@@ -65,7 +65,7 @@ class AuthService {
     }
 
     final result = await ApiService().exec(
-      '/refresh',
+      action + '/refresh',
       HttpMethod.POST,
       skipAuthRefresh: true,
       param: jsonEncode(<String, String>{

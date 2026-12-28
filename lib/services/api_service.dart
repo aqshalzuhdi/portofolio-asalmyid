@@ -83,6 +83,7 @@ class ApiService {
       if (statusCode == 401 &&
           !skipAuthRefresh &&
           !pagename.endsWith('/login') &&
+          pagename != '/auth/refresh' &&
           pagename != '/refresh' &&
           pagename != '/auth/logout') {
         final refreshed = await AuthService().refreshSession();
