@@ -20,3 +20,4 @@ part 'education_model.dart';
 part 'skill_model.dart';
 part 'experience_model.dart';
 part 'job_application_tailored_cv_model.dart';
+part 'session_model.dart';

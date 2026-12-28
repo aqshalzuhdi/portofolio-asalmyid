@@ -46,3 +46,4 @@ part 'skill_form_page.dart';
 part 'experience_form_page.dart';
 part 'user_form_page.dart';
 part 'job_application_form_page.dart';
+part 'active_sessions_page.dart';
