@@ -2189,6 +2189,38 @@ class JobApplicationTailoredCvController extends Controller {
             .trim();
     }
 
+    _normalizeCompanyCanonical(value) {
+        var base = this._normalizeComparableText(value);
+        if (!base) return "";
+        var legalSuffixes = {
+            pt: true, cv: true, ud: true, tbk: true, persero: true,
+            inc: true, incorporated: true, ltd: true, limited: true,
+            llc: true, llp: true, corp: true, corporation: true,
+            co: true, company: true, gmbh: true, pte: true
+        };
+        var tokens = base.split(" ");
+        while (tokens.length > 0 && legalSuffixes[tokens[0]]) {
+            tokens.shift();
+        }
+        while (tokens.length > 0 && legalSuffixes[tokens[tokens.length - 1]]) {
+            tokens.pop();
+        }
+        var cleaned = tokens.join(" ").trim();
+        return cleaned || base;
+    }
+
+    _extractCompanySearchToken(canonicalName) {
+        var norm = String(canonicalName || "").trim();
+        if (!norm) return "";
+        var parts = norm.split(" ").filter(function (w) { return w.length > 0; });
+        if (parts.length <= 1) return norm;
+        var best = parts[0];
+        for (var i = 1; i < parts.length; i++) {
+            if (parts[i].length > best.length) best = parts[i];
+        }
+        return best.length >= 3 ? best : norm;
+    }
+
     _computeDeterministicJobHash(companyName, title, applyUrl) {
         var normCompany = this._normalizeComparableText(companyName);
         var normTitle = this._normalizeComparableText(title);
@@ -2368,28 +2400,42 @@ class JobApplicationTailoredCvController extends Controller {
         return { email: email, applyUrl: applyUrl };
     }
 
-    _resolveOrCreateCompanyId(companyName, portalKey, applyUrl, location, extras) {
+    _resolveOrCreateCompanyId(companyName, portalKey, applyUrl, location, extras, companyCache) {
         var extra = extras && typeof extras === "object" ? extras : {};
+        var cache = companyCache && typeof companyCache === "object" ? companyCache : null;
         var targetName = String(companyName || "").trim();
         if (!targetName) {
             targetName = portalKey ? "Career-Ops (" + portalKey + ")" : "Unknown Company";
         }
-        var targetNorm = this._normalizeComparableText(targetName);
+        var targetCanonical = this._normalizeCompanyCanonical(targetName);
+        if (cache && targetCanonical && cache[targetCanonical]) {
+            var cached = cache[targetCanonical];
+            return { companyId: cached.companyId, companyName: cached.companyName, created: false };
+        }
+
+        var searchToken = this._extractCompanySearchToken(targetCanonical);
         var existingRows = [];
-        try {
-            var res = Company.all();
+        if (searchToken) {
+            var res = Company.where("name", "LIKE", "%" + searchToken + "%").get();
             if (Array.isArray(res)) {
                 existingRows = res;
             } else if (res && Array.isArray(res.data)) {
                 existingRows = res.data;
             }
-        } catch (listErr) {
-            existingRows = [];
         }
         for (var i = 0; i < existingRows.length; i++) {
             var row = existingRows[i];
-            if (row && row.name && this._normalizeComparableText(row.name) === targetNorm && row.id !== undefined && row.id !== null && String(row.id) !== "") {
-                return { companyId: row.id, companyName: String(row.name).trim(), created: false };
+            if (
+                row &&
+                row.name &&
+                row.id !== undefined &&
+                row.id !== null &&
+                String(row.id) !== "" &&
+                this._normalizeCompanyCanonical(row.name) === targetCanonical
+            ) {
+                var found = { companyId: row.id, companyName: String(row.name).trim(), created: false };
+                if (cache && targetCanonical) cache[targetCanonical] = found;
+                return found;
             }
         }
         var website = "";
@@ -2412,7 +2458,9 @@ class JobApplicationTailoredCvController extends Controller {
             description: "Auto-created from Career-Ops job discovery."
         });
         if (created && created.status && created.data && created.data.id !== undefined && created.data.id !== null) {
-            return { companyId: created.data.id, companyName: targetName, created: true };
+            var createdEntry = { companyId: created.data.id, companyName: targetName, created: true };
+            if (cache && targetCanonical) cache[targetCanonical] = createdEntry;
+            return createdEntry;
         }
         return { companyId: "", companyName: targetName, created: false, error: created && created.message ? created.message : "Gagal membuat company." };
     }
@@ -2515,7 +2563,7 @@ class JobApplicationTailoredCvController extends Controller {
 
             var compRes = null;
             try {
-                compRes = this._resolveOrCreateCompanyId(company, portalKey, applyUrl, location, { email: companyEmail, industry: category, logo: companyLogo });
+                compRes = this._resolveOrCreateCompanyId(company, portalKey, applyUrl, location, { email: companyEmail, industry: category, logo: companyLogo }, opts.companyCache);
             } catch (compErr) {
                 var compErrMsg = "Gagal menyiapkan relasi company di sheets companies: " + (compErr && compErr.message ? compErr.message : String(compErr));
                 var compErrFcm = !suppressFcm
@@ -2816,6 +2864,7 @@ class JobApplicationTailoredCvController extends Controller {
         }
 
         try {
+            var companyCache = {};
             for (var i = 0; i < jobs.length; i++) {
                 var item = jobs[i];
                 if (!item || typeof item !== "object") continue;
@@ -2827,7 +2876,7 @@ class JobApplicationTailoredCvController extends Controller {
                 if (!itemPayload.portalKey && !itemPayload.portal_key) {
                     itemPayload.portalKey = portalKeyFallback;
                 }
-                var res = this._handleJobDiscovered(itemPayload, { suppressFcm: true, skipLock: true });
+                var res = this._handleJobDiscovered(itemPayload, { suppressFcm: true, skipLock: true, companyCache: companyCache });
                 var resData = (res && res.data) || {};
                 itemResults.push({
                     title: String(itemPayload.title || ""),
