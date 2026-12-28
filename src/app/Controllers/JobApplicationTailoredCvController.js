@@ -2133,11 +2133,47 @@ class JobApplicationTailoredCvController extends Controller {
         if (!s) return "";
         var hashIdx = s.indexOf("#");
         if (hashIdx >= 0) s = s.slice(0, hashIdx);
-        var lower = s.toLowerCase();
-        while (lower.length > 8 && lower.charAt(lower.length - 1) === "/") {
-            lower = lower.slice(0, -1);
+        var qIdx = s.indexOf("?");
+        var base = qIdx >= 0 ? s.slice(0, qIdx) : s;
+        var query = qIdx >= 0 ? s.slice(qIdx + 1) : "";
+        base = base.toLowerCase();
+        while (base.length > 8 && base.charAt(base.length - 1) === "/") {
+            base = base.slice(0, -1);
         }
-        return lower;
+        if (!query) return base;
+        var trackingKeys = {
+            ref: true,
+            ref_src: true,
+            referrer: true,
+            source: true,
+            src: true,
+            trk: true,
+            trkinfo: true,
+            fbclid: true,
+            gclid: true,
+            mc_cid: true,
+            mc_eid: true,
+            li_fat_id: true,
+            gh_src: true,
+            "lever-source": true,
+            token: true,
+            sid: true,
+            _ga: true,
+            _gl: true
+        };
+        var parts = query.split("&");
+        var kept = [];
+        for (var i = 0; i < parts.length; i++) {
+            var seg = parts[i];
+            if (!seg) continue;
+            var eqIdx = seg.indexOf("=");
+            var k = (eqIdx >= 0 ? seg.slice(0, eqIdx) : seg).toLowerCase().trim();
+            if (!k || k.indexOf("utm_") === 0 || trackingKeys[k]) continue;
+            kept.push(eqIdx >= 0 ? (k + "=" + seg.slice(eqIdx + 1)) : k);
+        }
+        if (kept.length === 0) return base;
+        kept.sort();
+        return base + "?" + kept.join("&");
     }
 
     _dispatchGateFcm(jobAppId, type, title, bodyText, dataPayload) {
@@ -2221,11 +2257,46 @@ class JobApplicationTailoredCvController extends Controller {
         return best.length >= 3 ? best : norm;
     }
 
+    _normalizePositionKey(value) {
+        var base = this._normalizeComparableText(value);
+        if (!base) return "";
+        var noiseWords = {
+            full: true,
+            time: true,
+            fulltime: true,
+            part: true,
+            parttime: true,
+            contract: true,
+            kontrak: true,
+            freelance: true,
+            internship: true,
+            intern: true,
+            magang: true,
+            remote: true,
+            hybrid: true,
+            onsite: true,
+            wfh: true,
+            wfo: true
+        };
+        var parts = base.split(" ");
+        var filtered = [];
+        var seen = {};
+        for (var i = 0; i < parts.length; i++) {
+            var w = parts[i];
+            if (!w || noiseWords[w] || seen[w]) continue;
+            seen[w] = true;
+            filtered.push(w);
+        }
+        var chosen = filtered.length > 0 ? filtered : parts;
+        chosen.sort();
+        return chosen.join(" ");
+    }
+
     _computeDeterministicJobHash(companyName, title, applyUrl) {
-        var normCompany = this._normalizeComparableText(companyName);
-        var normTitle = this._normalizeComparableText(title);
+        var normCompany = String(companyName || "").trim().toLowerCase().replace(/\s+/g, " ");
+        var normTitle = String(title || "").trim().toLowerCase().replace(/\s+/g, " ");
         var normUrl = this._normalizeJobUrl(applyUrl);
-        var raw = normCompany + "|" + normTitle + "|" + normUrl;
+        var raw = normUrl ? ("url:" + normUrl) : ("meta:" + normCompany + "|" + normTitle);
         if (typeof Utilities !== "undefined" && Utilities && typeof Utilities.computeDigest === "function") {
             var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw);
             var hex = "";
@@ -2331,8 +2402,14 @@ class JobApplicationTailoredCvController extends Controller {
                 for (var ai = 0; ai < appRows.length; ai++) {
                     var appRow = appRows[ai];
                     if (!appRow) continue;
-                    var rowTitle = this._normalizeComparableText(appRow.position || appRow.title || "");
-                    if (rowTitle && rowTitle === normTitle) {
+                    var rawRowTitle = appRow.position || appRow.title || "";
+                    var rowTitle = this._normalizeComparableText(rawRowTitle);
+                    var rowTitleKey = this._normalizePositionKey(rawRowTitle);
+                    var targetTitleKey = this._normalizePositionKey(title);
+                    if (
+                        (rowTitle && rowTitle === normTitle) ||
+                        (rowTitleKey && targetTitleKey && rowTitleKey === targetTitleKey)
+                    ) {
                         return { record: appRow, matchedBy: "company_position" };
                     }
                 }
