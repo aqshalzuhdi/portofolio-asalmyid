@@ -34,12 +34,13 @@ const handleLogin = async () => {
             method: 'POST',
             body: {
                 username: username.value,
-                password: password.value
+                password: password.value,
+                device_name: 'backoffice-web'
             }
         })
 
         if (response && response.status) {
-            setSession(response.session || '', response.data || {});
+            setSession(response.session || '', response.data || {}, response.refresh_token || null);
             window.location.assign('/');
         } else {
             errorMessage.value = response.message || 'Email atau password salah.'
