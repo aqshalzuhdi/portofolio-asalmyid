@@ -2,11 +2,21 @@
 const account = useCookie('account');
 const name = computed(() => account.value?.name ?? 'User');
 
-const handleLogout = () => {
-    const sessionCookie = useCookie('session')
-    sessionCookie.value = null // Hapus cookie sesi
+const apiFetch = useApiFetch();
+const { refreshTokenCookie, clearSessionAndRedirect } = useAuth();
 
-    navigateTo('/auth/login') // Lempar kembali ke halaman login
+const handleLogout = async () => {
+    try {
+        await apiFetch('/auth/logout', {
+            method: 'POST',
+            body: {
+                refresh_token: refreshTokenCookie.value || ''
+            }
+        });
+    } catch (_) {
+        // Proceed with local session cleanup even if network call fails
+    }
+    await clearSessionAndRedirect();
 }
 </script>
 
