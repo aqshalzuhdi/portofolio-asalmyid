@@ -154,6 +154,7 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
         page: '1',
         perPage: _perPage,
         search: _search,
+        gateStatus: _gateStatus,
         onlyTrashed: _onlyTrashed,
         silent: true,
       );
@@ -171,6 +172,7 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
         page: '1',
         perPage: _perPage,
         search: _search,
+        gateStatus: _gateStatus,
         onlyTrashed: _onlyTrashed,
         silent: true,
       );
@@ -202,20 +204,37 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
     return result;
   }
 
+  bool _matchesGateFilter(JobApplicationModel item) {
+    final filter = _gateStatus.trim();
+    if (filter.isEmpty) return true;
+    final filterCode = int.tryParse(filter);
+    if (filterCode != null) {
+      return item.latestStatus == filterCode;
+    }
+    return item.normalizedGateStatus.toUpperCase() == filter.toUpperCase();
+  }
+
   Future<ApiReturnValueModel<bool>> markGateStatus(
     int id, {
     required String gateStatus,
   }) async {
     final previousState = state;
-    final nextStatus = gateStatus == 'APPLIED' ? 1 : 17;
-    final normalizedGate = gateStatus == 'APPLIED'
-        ? 'APPLIED'
-        : 'SKIPPED_PRE_APPLY';
+    final isApplied = gateStatus == 'APPLIED';
+    final nextStatus = isApplied ? 1 : 17;
+    final normalizedGate = isApplied ? 'APPLIED' : 'SKIPPED_PRE_APPLY';
+    final defaultNote = isApplied
+        ? 'Application submitted and logged.'
+        : 'Skipped during candidate review prior to applying.';
     final nowIso = DateTime.now().toIso8601String();
+    final todayDate = nowIso.split('T').first;
 
     if (previousState is JobApplicationSuccess && !isClosed) {
-      final updated = previousState.data.map((item) {
-        if (item.id != id) return item;
+      final updatedList = <JobApplicationModel>[];
+      for (final item in previousState.data) {
+        if (item.id != id) {
+          updatedList.add(item);
+          continue;
+        }
         final existingActivities =
             item.jobApplicationActivities ??
             const <JobApplicationActivityModel>[];
@@ -224,22 +243,26 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
           status: nextStatus,
           activityDate: nowIso,
           createdAt: nowIso,
+          notes: defaultNote,
         );
-        return item.copyWith(
+        final updatedItem = item.copyWith(
           status: nextStatus,
           gateStatus: normalizedGate,
-          appliedAt: (nextStatus == 1 && (item.appliedAt ?? '').isEmpty)
-              ? nowIso
+          appliedAt: (isApplied && (item.appliedAt ?? '').isEmpty)
+              ? todayDate
               : item.appliedAt,
           jobApplicationActivities: [
             optimisticActivity,
             ...existingActivities,
           ],
         );
-      }).toList();
+        if (_matchesGateFilter(updatedItem)) {
+          updatedList.add(updatedItem);
+        }
+      }
       emit(
         JobApplicationSuccess(
-          updated,
+          updatedList,
           isNextPage: previousState.isNextPage,
           onlyTrashed: previousState.onlyTrashed,
         ),
@@ -251,18 +274,9 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
         id,
         gateStatus: gateStatus,
       );
-      if (result.status == true) {
-        if (!isClosed) {
-          await fetch(
-            page: '1',
-            perPage: _perPage,
-            search: _search,
-            gateStatus: _gateStatus,
-            onlyTrashed: _onlyTrashed,
-            silent: true,
-          );
-        }
-      } else if (!isClosed && previousState is JobApplicationSuccess) {
+      if (result.status != true &&
+          !isClosed &&
+          previousState is JobApplicationSuccess) {
         emit(previousState);
       }
       return result;
@@ -276,6 +290,43 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
         message: 'Failed to update status: $e',
       );
     }
+  }
+
+  void syncUpdatedItem(JobApplicationModel updated) {
+    final targetId = updated.id;
+    final currentState = state;
+    if (targetId == null || isClosed || currentState is! JobApplicationSuccess) {
+      return;
+    }
+
+    bool changed = false;
+    final nextList = <JobApplicationModel>[];
+    for (final item in currentState.data) {
+      if (item.id != targetId) {
+        nextList.add(item);
+        continue;
+      }
+      if (!_matchesGateFilter(updated)) {
+        changed = true;
+        continue;
+      }
+      if (item != updated) {
+        changed = true;
+        nextList.add(updated);
+      } else {
+        nextList.add(item);
+      }
+    }
+
+    if (!changed) return;
+
+    emit(
+      JobApplicationSuccess(
+        nextList,
+        isNextPage: currentState.isNextPage,
+        onlyTrashed: currentState.onlyTrashed,
+      ),
+    );
   }
 
   void _removeFromCurrentList(int id) {

@@ -225,9 +225,6 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
     await Get.to(
       () => JobApplicationActivityPage(jobApplicationId: application.id),
     );
-    if (mounted) {
-      _onRefresh();
-    }
   }
 
   @override
