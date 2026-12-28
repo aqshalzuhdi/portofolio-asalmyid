@@ -4,6 +4,7 @@ class Session {
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
 
   static const String _sessionKey = 'session';
+  static const String _refreshTokenKey = 'refresh_token';
   static const String _userKey = 'user';
   static const String _deviceIdKey = 'notification_device_id';
 
@@ -13,6 +14,14 @@ class Session {
 
   static Future<String?> getSession() async {
     return await _storage.read(key: _sessionKey);
+  }
+
+  static Future<void> setRefreshToken({required String refreshToken}) async {
+    await _storage.write(key: _refreshTokenKey, value: refreshToken);
+  }
+
+  static Future<String?> getRefreshToken() async {
+    return await _storage.read(key: _refreshTokenKey);
   }
 
   static Future<void> setUser({required UserModel user}) async {
@@ -44,6 +53,7 @@ class Session {
 
   static Future<void> clearSession() async {
     await _storage.delete(key: _sessionKey);
+    await _storage.delete(key: _refreshTokenKey);
     await _storage.delete(key: _userKey);
   }
 
@@ -51,6 +61,14 @@ class Session {
     var verifySession = await AuthService().verifySession();
 
     if (verifySession.unauthorized == true) {
+      final refreshToken = await getRefreshToken();
+      if (refreshToken != null && refreshToken.trim().isNotEmpty) {
+        final refreshed = await AuthService().refreshSession();
+        if (refreshed.unauthorized != true && refreshed.data != null) {
+          await setUser(user: refreshed.data!);
+          return true;
+        }
+      }
       await clearSession();
       return false;
     }

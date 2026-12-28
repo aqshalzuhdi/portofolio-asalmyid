@@ -8,6 +8,7 @@ class ApiService {
     Map<String, dynamic>? queryParameter,
     Map<String, String>? customHeaders,
     http.Client? client,
+    bool skipAuthRefresh = false,
   }) async {
     await dotenv.load();
 
@@ -79,6 +80,53 @@ class ApiService {
           checkpoint: number,
         );
       }
+      if (statusCode == 401 &&
+          !skipAuthRefresh &&
+          !pagename.endsWith('/login') &&
+          pagename != '/refresh' &&
+          pagename != '/auth/logout') {
+        final refreshed = await AuthService().refreshSession();
+        if (refreshed.unauthorized != true && refreshed.data != null) {
+          final newSession = await Session.getSession();
+          if (newSession != null && newSession.isNotEmpty) {
+            Map<String, dynamic>? retryQuery = queryParameter != null
+                ? Map<String, dynamic>.from(queryParameter)
+                : null;
+            if (retryQuery != null && retryQuery.containsKey('session')) {
+              retryQuery['session'] = newSession;
+            }
+
+            Map<String, String>? retryHeaders = customHeaders != null
+                ? Map<String, String>.from(customHeaders)
+                : null;
+            if (retryHeaders != null && retryHeaders.containsKey('X-SESSION-KEY')) {
+              retryHeaders['X-SESSION-KEY'] = newSession;
+            }
+
+            dynamic retryParam = param;
+            if (param is String && param.trim().startsWith('{')) {
+              try {
+                final decoded = jsonDecode(param);
+                if (decoded is Map<String, dynamic> && decoded.containsKey('session')) {
+                  decoded['session'] = newSession;
+                  retryParam = jsonEncode(decoded);
+                }
+              } catch (_) {}
+            }
+
+            return await exec(
+              pagename,
+              method,
+              param: retryParam,
+              queryParameter: retryQuery,
+              customHeaders: retryHeaders,
+              client: client,
+              skipAuthRefresh: true,
+            );
+          }
+        }
+      }
+
       if (statusCode == 401 || statusCode == 405) {
         number = 11;
         return buildErrorResponse(
