@@ -76,7 +76,7 @@ class CompanyCubit extends Cubit<CompanyState> {
       emit(
         CompanyFailed(e.toString(), <String, dynamic>{
           'status': true,
-          'title': 'Cubit Exception',
+          'title': Config.isDebug ? 'Cubit Exception' : 'Something went wrong',
           'subTitle': e.runtimeType.toString(),
           'message': e.toString(),
           'stackOffset': stackTrace.toString().split('\n').first,

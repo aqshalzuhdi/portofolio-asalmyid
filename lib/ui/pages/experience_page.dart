@@ -510,7 +510,7 @@ class _ExperienceCard extends StatelessWidget {
     final resolvedCompany = companyName.isNotEmpty
         ? companyName
         : (experience.companyId != null
-              ? 'Company #${experience.companyId}'
+              ? (Config.isDebug ? 'Company #${experience.companyId}' : 'Unknown Company')
               : '');
 
     final resolvedEnd = experience.isCurrent

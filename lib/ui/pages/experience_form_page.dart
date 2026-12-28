@@ -487,7 +487,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
     final selectedType = _employmentTypeController.text.trim();
     final companyDisplayName = _selectedCompany?.name ??
         (_selectedCompanyId != null
-            ? 'Company #$_selectedCompanyId'
+            ? (Config.isDebug ? 'Company #$_selectedCompanyId' : 'Selected Company')
             : 'Select company (optional)');
 
     return Scaffold(

@@ -639,7 +639,7 @@ class _JobApplicationFormPageState extends State<JobApplicationFormPage> {
     final companyDisplayName =
         _selectedCompany?.name ??
         (_selectedCompanyId != null
-            ? 'Company #$_selectedCompanyId'
+            ? (Config.isDebug ? 'Company #$_selectedCompanyId' : 'Selected Company')
             : 'Select company');
 
     return Scaffold(
