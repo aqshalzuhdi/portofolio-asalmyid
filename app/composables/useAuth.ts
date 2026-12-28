@@ -54,14 +54,44 @@ export const useAuth = () => {
         localStorage.setItem(EXPIRY_KEY, String(Date.now() + VERIFY_INTERVAL_MS))
     }
 
+    const readBrowserCookie = (name: string): string | null => {
+        if (!import.meta.client || typeof document === 'undefined') return null
+        const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${escaped}=([^;]*)`))
+        if (!match) return null
+        try {
+            return decodeURIComponent(match[1])
+        } catch {
+            return match[1]
+        }
+    }
+
     const setSession = (session: string, account: Record<string, any> = {}, refreshToken?: string | null) => {
-        sessionCookie.value = session
+        const cleanSession = String(session || '').trim()
+        const cleanRefresh = (typeof refreshToken === 'string' && refreshToken.trim() !== '')
+            ? refreshToken.trim()
+            : null
+
+        sessionCookie.value = cleanSession
         accountCookie.value = account
-        if (typeof refreshToken === 'string' && refreshToken.trim() !== '') {
-            refreshTokenCookie.value = refreshToken.trim()
+        if (cleanRefresh) {
+            refreshTokenCookie.value = cleanRefresh
         }
         isVerified.value = true
+
+        // Tulis cookie secara sinkron agar tidak hilang saat hard navigation (window.location.assign)
         if (import.meta.client) {
+            if (cleanSession) {
+                refreshCookieTTL('session', cleanSession, SESSION_MAX_AGE)
+            }
+            if (cleanRefresh) {
+                refreshCookieTTL('refresh_token', cleanRefresh, REFRESH_MAX_AGE)
+            } else if (refreshTokenCookie.value) {
+                refreshCookieTTL('refresh_token', refreshTokenCookie.value, REFRESH_MAX_AGE)
+            }
+            if (account && Object.keys(account).length > 0) {
+                refreshCookieTTL('account', account, SESSION_MAX_AGE)
+            }
             localStorage.setItem(EXPIRY_KEY, String(Date.now() + VERIFY_INTERVAL_MS))
         }
     }
@@ -82,8 +112,59 @@ export const useAuth = () => {
         }
     }
 
+    const executeRefreshRequest = async (initialRefreshToken: string): Promise<boolean> => {
+        const latestRefresh = readBrowserCookie('refresh_token') || refreshTokenCookie.value || initialRefreshToken
+        const latestSession = readBrowserCookie('session') || sessionCookie.value
+
+        // Jika tab lain baru saja memperbarui session & refresh_token, pakai yang terbaru
+        if (latestRefresh && latestRefresh !== initialRefreshToken && latestSession) {
+            refreshTokenCookie.value = latestRefresh
+            sessionCookie.value = latestSession
+            isVerified.value = true
+            return true
+        }
+
+        try {
+            const response = await $csrfFetch<{
+                status?: boolean
+                session?: string
+                refresh_token?: string
+                data?: Record<string, any>
+            }>('/api/auth/refresh', {
+                method: 'POST',
+                body: {
+                    refresh_token: latestRefresh,
+                    device_name: 'backoffice-web'
+                }
+            })
+
+            if (!response?.status || !response?.session) {
+                await clearSessionAndRedirect()
+                return false
+            }
+
+            setSession(
+                response.session,
+                response.data || accountCookie.value || {},
+                response.refresh_token || null
+            )
+            return true
+        } catch (error: any) {
+            if (config.public.appEnv !== 'production') {
+                console.error('[AUTH] Refresh token error:', error)
+            }
+            // Hanya logout jika server secara eksplisit menolak refresh token (401).
+            // Jangan hapus session pada error jaringan, cold start, timeout, 429, atau 5xx.
+            if (isUnauthorizedError(error)) {
+                await clearSessionAndRedirect()
+            }
+            return false
+        }
+    }
+
     const refreshSession = async (): Promise<boolean> => {
-        if (!refreshTokenCookie.value) {
+        const activeRefresh = readBrowserCookie('refresh_token') || refreshTokenCookie.value
+        if (!activeRefresh) {
             await clearSessionAndRedirect()
             return false
         }
@@ -92,42 +173,18 @@ export const useAuth = () => {
             return inFlightRefresh
         }
 
-        inFlightRefresh = (async () => {
-            try {
-                const response = await $csrfFetch<{
-                    status?: boolean
-                    session?: string
-                    refresh_token?: string
-                    data?: Record<string, any>
-                }>('/api/auth/refresh', {
-                    method: 'POST',
-                    body: {
-                        refresh_token: refreshTokenCookie.value,
-                        device_name: 'backoffice-web'
-                    }
+        const run = async () => {
+            if (import.meta.client && typeof navigator !== 'undefined' && (navigator as any).locks?.request) {
+                return await (navigator as any).locks.request('asal-bo-auth-refresh', async () => {
+                    return await executeRefreshRequest(activeRefresh)
                 })
-
-                if (!response?.status || !response?.session) {
-                    await clearSessionAndRedirect()
-                    return false
-                }
-
-                setSession(
-                    response.session,
-                    response.data || accountCookie.value || {},
-                    response.refresh_token || null
-                )
-                return true
-            } catch (error: any) {
-                if (config.public.appEnv !== 'production') {
-                    console.error('[AUTH] Refresh token error:', error)
-                }
-                await clearSessionAndRedirect()
-                return false
-            } finally {
-                inFlightRefresh = null
             }
-        })()
+            return await executeRefreshRequest(activeRefresh)
+        }
+
+        inFlightRefresh = run().finally(() => {
+            inFlightRefresh = null
+        })
 
         return inFlightRefresh
     }
