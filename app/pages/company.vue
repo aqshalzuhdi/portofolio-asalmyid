@@ -449,8 +449,8 @@ const handleFormSubmit = async () => {
 
         Swal.fire({
             icon: 'error',
-            title: 'Gagal',
-            text: error.message || 'Error while process data.'
+            title: 'Request Failed',
+            text: error.message || 'Could not process your request. Please try again.'
         })
     } finally {
         isLoading.value = false
@@ -492,7 +492,7 @@ const handleDelete = async (id) => {
             } catch (error) {
                 if (isUnauthorizedError(error)) return null;
 
-                Swal.showValidationMessage(`Request gagal: ${error.message}`)
+                Swal.showValidationMessage(error?.data?.message || error?.message || 'Could not complete the request. Please try again.')
             }
         },
         // Mencegah modal tertutup otomatis jika klik di luar
@@ -510,12 +510,12 @@ const handleDelete = async (id) => {
             Swal.fire({
                 icon: 'success',
                 title: 'Terhapus!',
-                text: 'Data company berhasil dihapus.',
+                text: result.value?.message || 'Company deleted successfully.',
                 timer: 2000,
                 showConfirmButton: false
             })
         } else {
-            Swal.fire('Gagal!', result.value.message || 'Gagal menghapus data.', 'error')
+            Swal.fire('Failed', result.value?.message || 'Could not delete the company. Please try again.', 'error')
         }
 
     }
