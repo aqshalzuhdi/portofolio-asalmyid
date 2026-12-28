@@ -38,7 +38,7 @@ class JobApplicationFindCubit extends Cubit<JobApplicationFindState> {
       emit(
         JobApplicationFindFailed(e.toString(), <String, dynamic>{
           'status': true,
-          'title': 'Cubit Exception',
+          'title': Config.isDebug ? 'Cubit Exception' : 'Something went wrong',
           'subTitle': e.runtimeType.toString(),
           'message': e.toString(),
           'stackOffset': stackTrace.toString().split('\n').first,
@@ -124,7 +124,7 @@ class JobApplicationFindCubit extends Cubit<JobApplicationFindState> {
       Utils.log('JobApplicationFindCubit markGateStatus catch: $e');
       return ApiReturnValueModel<bool>(
         status: false,
-        message: 'Failed to update status: $e',
+        message: Config.isDebug ? 'Failed to update status: $e' : 'Could not update status. Please try again.',
       );
     }
   }

@@ -380,7 +380,7 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
                           _confirmAction(
                             title: 'Mark as Applied',
                             message:
-                                'Record activity status Applied (1) for "${application.position ?? 'this job'}"?',
+                                'Mark "${application.position ?? 'this job'}" as Applied?',
                             confirmLabel: 'Mark as Applied',
                             confirmColor: kSuccessColor,
                             action: () => context
@@ -396,7 +396,7 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
                           _confirmAction(
                             title: 'Skip Job',
                             message:
-                                'Record activity status Skipped Pre-Apply (17) for "${application.position ?? 'this job'}"?',
+                                'Skip "${application.position ?? 'this job'}" from your active review queue?',
                             confirmLabel: 'Skip',
                             confirmColor: kGreyColor,
                             action: () => context
@@ -645,7 +645,7 @@ class _JobApplicationCard extends StatelessWidget {
     final resolvedCompany = companyName.isNotEmpty
         ? companyName
         : (application.companyId != null
-              ? 'Company #${application.companyId}'
+              ? (Config.isDebug ? 'Company #${application.companyId}' : 'Unknown Company')
               : '');
 
     String _formatPortalLabel(String? raw) {
