@@ -685,7 +685,10 @@ const handleFormSubmit = async () => {
     isLoading.value = true
 
     try {
-        const response = await apiFetch(`/work-experience`, {
+        const endpoint = workExperienceModalAction.value === 'update' && form.value.id
+            ? `/work-experience/${encodeURIComponent(String(form.value.id))}`
+            : `/work-experience`
+        const response = await apiFetch(endpoint, {
             method: 'POST',
             body: {
                 action: workExperienceModalAction.value,
@@ -741,7 +744,10 @@ const workExperienceDetailHandleFormSubmit = async () => {
     const workExperienceId = formDetail.value.work_experience_id;
 
     try {
-        const response = await apiFetch(`/work-experience/detail`, {
+        const endpoint = workExperienceDetailFormModalAction.value === 'update' && formDetail.value.id
+            ? `/work-experience/detail/${encodeURIComponent(String(formDetail.value.id))}`
+            : `/work-experience/detail`
+        const response = await apiFetch(endpoint, {
             method: 'POST',
             body: {
                 action: workExperienceDetailFormModalAction.value,
@@ -815,7 +821,7 @@ const handleDelete = async (id) => {
                     id: id
                 }
 
-                const response = await apiFetch(`/work-experience`, {
+                const response = await apiFetch(`/work-experience/${encodeURIComponent(String(id))}`, {
                     method: 'POST',
                     body: payload
                 })
@@ -879,7 +885,7 @@ const workExperienceDetailHandleDelete = async (id) => {
                     id: id
                 }
 
-                const response = await apiFetch(`/work-experience/detail`, {
+                const response = await apiFetch(`/work-experience/detail/${encodeURIComponent(String(id))}`, {
                     method: 'POST',
                     body: payload
                 })

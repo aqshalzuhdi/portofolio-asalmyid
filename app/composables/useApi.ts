@@ -3,7 +3,7 @@ import { unref } from 'vue'
 type CsrfFetchOptions = NonNullable<Parameters<typeof $fetch>[1]>
 type AllowedResponseType = NonNullable<CsrfFetchOptions['responseType']>
 
-const NO_REFRESH_PATHS = ['/auth/login', '/login', '/refresh', '/auth/logout', '/logout']
+const NO_REFRESH_PATHS = ['/auth/login', '/login', '/auth/refresh', '/refresh', '/auth/logout', '/logout']
 
 export const useApiFetch = () => {
     const { $csrfFetch } = useNuxtApp()
