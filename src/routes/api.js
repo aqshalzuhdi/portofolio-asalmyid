@@ -9,6 +9,7 @@ function registerRoutes() {
 
     Route.middleware("throttle:5,10", function () {
         Route.post("login", "AuthController@login");
+        Route.post("refresh", "AuthController@refresh");
     });
 
     Route.get("company", "CompanyController@index");
@@ -58,6 +59,8 @@ function registerRoutes() {
         Route.apiResource("user", "UserController");
         Route.match(["POST", "PUT", "PATCH"], "user/{id}/restore", "UserController@restore");
         Route.match(["POST", "DELETE"], "user/{id}/force-delete", "UserController@forceDelete");
+        Route.get("user/{id}/tokens", "UserController@tokens");
+        Route.post("user/{id}/revoke-tokens", "UserController@revokeTokens");
 
         Route.apiResource("job_application", "JobApplicationController");
         Route.match(["POST", "PUT", "PATCH"], "job_application/{id}/restore", "JobApplicationController@restore");

@@ -17,7 +17,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"username\": \"admin\",\r\n  \"password\": \"password123\"\r\n}",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"password123\",\n  \"device_name\": \"postman\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -25,13 +25,38 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/auth/login",
+              "raw": "{{base_url}}/login",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "auth",
                 "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"{{refresh_token}}\",\n  \"device_name\": \"postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/refresh",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "refresh"
               ]
             }
           },
@@ -52,13 +77,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/auth/verify-session",
+              "raw": "{{base_url}}/verify_session",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "auth",
-                "verify-session"
+                "verify_session"
               ]
             }
           },
@@ -71,7 +95,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"session\": \"{{session}}\"\r\n}",
+              "raw": "{\n  \"session\": \"{{session}}\",\n  \"refresh_token\": \"{{refresh_token}}\",\n  \"all_devices\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -79,12 +103,11 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/auth/logout",
+              "raw": "{{base_url}}/logout",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "auth",
                 "logout"
               ]
             }
@@ -315,6 +338,59 @@
                 "user",
                 "4",
                 "force-delete"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Active Tokens",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/user/1/tokens?session={{session}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "user",
+                "1",
+                "tokens"
+              ],
+              "query": [
+                {
+                  "key": "session",
+                  "value": "{{session}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Revoke Tokens",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"session\": \"{{session}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/user/1/revoke-tokens",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "user",
+                "1",
+                "revoke-tokens"
               ]
             }
           },
@@ -1020,12 +1096,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/work-experience",
+              "raw": "{{base_url}}/work_experience",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "work-experience"
+                "work_experience"
               ]
             }
           },
@@ -1037,12 +1113,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/work-experience?session={{session}}&draw=1&page=1&per_page=10&sort=-id",
+              "raw": "{{base_url}}/work_experience?session={{session}}&draw=1&page=1&per_page=10&sort=-id",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "work-experience"
+                "work_experience"
               ],
               "query": [
                 {
@@ -1062,28 +1138,8 @@
                   "value": "10"
                 },
                 {
-                  "key": "id",
-                  "value": "5",
-                  "disabled": true
-                },
-                {
-                  "key": "search",
-                  "value": "",
-                  "disabled": true
-                },
-                {
                   "key": "sort",
                   "value": "-id"
-                },
-                {
-                  "key": "filter[employment_type]",
-                  "value": "Full-time",
-                  "disabled": true
-                },
-                {
-                  "key": "filter[is_active]",
-                  "value": "1",
-                  "disabled": true
                 }
               ]
             }
@@ -1096,12 +1152,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/work-experience/5?session={{session}}",
+              "raw": "{{base_url}}/work_experience/5?session={{session}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "work-experience",
+                "work_experience",
                 "5"
               ],
               "query": [
@@ -1129,12 +1185,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/work-experience/1",
+              "raw": "{{base_url}}/work_experience/1",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "work-experience",
+                "work_experience",
                 "1"
               ]
             }
@@ -1156,12 +1212,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/work-experience/2",
+              "raw": "{{base_url}}/work_experience/2",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "work-experience",
+                "work_experience",
                 "2"
               ]
             }
@@ -1183,12 +1239,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/work-experience/2/restore",
+              "raw": "{{base_url}}/work_experience/2/restore",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "work-experience",
+                "work_experience",
                 "2",
                 "restore"
               ]
@@ -1211,12 +1267,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/work-experience/2/force-delete",
+              "raw": "{{base_url}}/work_experience/2/force-delete",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "work-experience",
+                "work_experience",
                 "2",
                 "force-delete"
               ]
@@ -1244,13 +1300,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/work-experience/detail",
+              "raw": "{{base_url}}/work_experience_detail",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "work-experience",
-                "detail"
+                "work_experience_detail"
               ]
             }
           },
@@ -1262,13 +1317,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/work-experience/detail?session={{session}}&draw=1&page=1&per_page=10&filter[work_experience_id]=1",
+              "raw": "{{base_url}}/work_experience_detail?session={{session}}&draw=1&page=1&per_page=10&filter[work_experience_id]=1",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "work-experience",
-                "detail"
+                "work_experience_detail"
               ],
               "query": [
                 {
@@ -1288,26 +1342,6 @@
                   "value": "10"
                 },
                 {
-                  "key": "id",
-                  "value": "5",
-                  "disabled": true
-                },
-                {
-                  "key": "search",
-                  "value": "",
-                  "disabled": true
-                },
-                {
-                  "key": "sort",
-                  "value": "display_order",
-                  "disabled": true
-                },
-                {
-                  "key": "filter[visibility]",
-                  "value": "1",
-                  "disabled": true
-                },
-                {
                   "key": "filter[work_experience_id]",
                   "value": "1"
                 }
@@ -1322,13 +1356,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/work-experience/detail/4?session={{session}}",
+              "raw": "{{base_url}}/work_experience_detail/4?session={{session}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "work-experience",
-                "detail",
+                "work_experience_detail",
                 "4"
               ],
               "query": [
@@ -1356,13 +1389,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/work-experience/detail/4",
+              "raw": "{{base_url}}/work_experience_detail/4",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "work-experience",
-                "detail",
+                "work_experience_detail",
                 "4"
               ]
             }
@@ -1384,13 +1416,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/work-experience/detail/1",
+              "raw": "{{base_url}}/work_experience_detail/1",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "work-experience",
-                "detail",
+                "work_experience_detail",
                 "1"
               ]
             }
@@ -1412,13 +1443,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/work-experience/detail/1/restore",
+              "raw": "{{base_url}}/work_experience_detail/1/restore",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "work-experience",
-                "detail",
+                "work_experience_detail",
                 "1",
                 "restore"
               ]
@@ -1441,13 +1471,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/work-experience/detail/2/force-delete",
+              "raw": "{{base_url}}/work_experience_detail/2/force-delete",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "work-experience",
-                "detail",
+                "work_experience_detail",
                 "2",
                 "force-delete"
               ]
@@ -1475,12 +1504,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application",
+              "raw": "{{base_url}}/job_application",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application"
+                "job_application"
               ]
             }
           },
@@ -1492,12 +1521,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/job-application?session={{session}}&draw=1&page=1&sort=-id",
+              "raw": "{{base_url}}/job_application?session={{session}}&draw=1&page=1&sort=-id",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application"
+                "job_application"
               ],
               "query": [
                 {
@@ -1511,21 +1540,6 @@
                 {
                   "key": "page",
                   "value": "1"
-                },
-                {
-                  "key": "per_page",
-                  "value": "10",
-                  "disabled": true
-                },
-                {
-                  "key": "id",
-                  "value": "30",
-                  "disabled": true
-                },
-                {
-                  "key": "search",
-                  "value": "",
-                  "disabled": true
                 },
                 {
                   "key": "sort",
@@ -1543,12 +1557,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/job-application/30?session={{session}}",
+              "raw": "{{base_url}}/job_application/30?session={{session}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
+                "job_application",
                 "30"
               ],
               "query": [
@@ -1576,12 +1590,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/9",
+              "raw": "{{base_url}}/job_application/9",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
+                "job_application",
                 "9"
               ]
             }
@@ -1603,12 +1617,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/183",
+              "raw": "{{base_url}}/job_application/183",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
+                "job_application",
                 "183"
               ]
             }
@@ -1630,12 +1644,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/1/restore",
+              "raw": "{{base_url}}/job_application/1/restore",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
+                "job_application",
                 "1",
                 "restore"
               ]
@@ -1658,12 +1672,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/1/force-delete",
+              "raw": "{{base_url}}/job_application/1/force-delete",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
+                "job_application",
                 "1",
                 "force-delete"
               ]
@@ -1751,6 +1765,34 @@
             "description": "Mempromosikan status gerbang lowongan dari `PENDING_REVIEW` ke `APPLIED` (mengisi `applied_at` bila kosong) atau `SKIPPED`. Mendukung metode `POST`, `PUT`, atau `PATCH`."
           },
           "response": []
+        },
+        {
+          "name": "Skip (Career-Ops Gate)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"session\": \"{{session}}\",\n  \"note\": \"Skipped via Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/job-application/194/skip",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "job-application",
+                "194",
+                "skip"
+              ]
+            }
+          },
+          "response": []
         }
       ]
     },
@@ -1772,13 +1814,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/activity",
+              "raw": "{{base_url}}/job_application_activity",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "activity"
+                "job_application_activity"
               ]
             }
           },
@@ -1799,13 +1840,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/activity",
+              "raw": "{{base_url}}/job_application_activity",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "activity"
+                "job_application_activity"
               ]
             }
           },
@@ -1817,13 +1857,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/job-application/activity?session={{session}}&draw=1&page=1&per_page=10&sort=-id",
+              "raw": "{{base_url}}/job_application_activity?session={{session}}&draw=1&page=1&per_page=10&sort=-id",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "activity"
+                "job_application_activity"
               ],
               "query": [
                 {
@@ -1843,33 +1882,8 @@
                   "value": "10"
                 },
                 {
-                  "key": "id",
-                  "value": "5",
-                  "disabled": true
-                },
-                {
-                  "key": "search",
-                  "value": "",
-                  "disabled": true
-                },
-                {
                   "key": "sort",
                   "value": "-id"
-                },
-                {
-                  "key": "filter[job_application_id]",
-                  "value": "6",
-                  "disabled": true
-                },
-                {
-                  "key": "filter[activity_type]",
-                  "value": "PAGE_VIEW",
-                  "disabled": true
-                },
-                {
-                  "key": "filter[status]",
-                  "value": "3",
-                  "disabled": true
                 }
               ]
             }
@@ -1882,13 +1896,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/job-application/activity/1?session={{session}}",
+              "raw": "{{base_url}}/job_application_activity/1?session={{session}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "activity",
+                "job_application_activity",
                 "1"
               ],
               "query": [
@@ -1916,13 +1929,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/activity/14",
+              "raw": "{{base_url}}/job_application_activity/14",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "activity",
+                "job_application_activity",
                 "14"
               ]
             }
@@ -1944,13 +1956,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/activity/14",
+              "raw": "{{base_url}}/job_application_activity/14",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "activity",
+                "job_application_activity",
                 "14"
               ]
             }
@@ -1972,13 +1983,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/activity/14/restore",
+              "raw": "{{base_url}}/job_application_activity/14/restore",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "activity",
+                "job_application_activity",
                 "14",
                 "restore"
               ]
@@ -2001,13 +2011,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/activity/14/force-delete",
+              "raw": "{{base_url}}/job_application_activity/14/force-delete",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "activity",
+                "job_application_activity",
                 "14",
                 "force-delete"
               ]
@@ -2026,14 +2035,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/job-application/activity/location?session={{session}}&draw=1&page=1&per_page=10&sort=-id",
+              "raw": "{{base_url}}/job_application_activity_location?session={{session}}&draw=1&page=1&per_page=10&sort=-id",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "activity",
-                "location"
+                "job_application_activity_location"
               ],
               "query": [
                 {
@@ -2053,38 +2060,8 @@
                   "value": "10"
                 },
                 {
-                  "key": "id",
-                  "value": "5",
-                  "disabled": true
-                },
-                {
-                  "key": "search",
-                  "value": "",
-                  "disabled": true
-                },
-                {
                   "key": "sort",
                   "value": "-id"
-                },
-                {
-                  "key": "filter[country_name][operator]",
-                  "value": "LIKE",
-                  "disabled": true
-                },
-                {
-                  "key": "filter[country_name][value]",
-                  "value": "Indonesia",
-                  "disabled": true
-                },
-                {
-                  "key": "job_application_activity_id",
-                  "value": "316",
-                  "disabled": true
-                },
-                {
-                  "key": "ip_address",
-                  "value": "110.137.102.8",
-                  "disabled": true
                 }
               ]
             }
@@ -2097,14 +2074,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/job-application/activity/location/5?session={{session}}",
+              "raw": "{{base_url}}/job_application_activity_location/5?session={{session}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "activity",
-                "location",
+                "job_application_activity_location",
                 "5"
               ],
               "query": [
@@ -2123,14 +2098,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/job-application/activity/location/detail?session={{session}}&job_application_activity_id=14&ip_address=103.165.122.135",
+              "raw": "{{base_url}}/job_application_activity_location/detail?session={{session}}&job_application_activity_id=14&ip_address=103.165.122.135",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "activity",
-                "location",
+                "job_application_activity_location",
                 "detail"
               ],
               "query": [
@@ -2171,13 +2144,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/section",
+              "raw": "{{base_url}}/job_application_section",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "section"
+                "job_application_section"
               ]
             }
           },
@@ -2189,13 +2161,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/job-application/section?session={{session}}&draw=1&page=1&per_page=1&sort=-id",
+              "raw": "{{base_url}}/job_application_section?session={{session}}&draw=1&page=1&per_page=1&sort=-id",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "section"
+                "job_application_section"
               ],
               "query": [
                 {
@@ -2215,23 +2186,8 @@
                   "value": "1"
                 },
                 {
-                  "key": "id",
-                  "value": "5",
-                  "disabled": true
-                },
-                {
-                  "key": "search",
-                  "value": "",
-                  "disabled": true
-                },
-                {
                   "key": "sort",
                   "value": "-id"
-                },
-                {
-                  "key": "filter[job_application_id]",
-                  "value": "111",
-                  "disabled": true
                 }
               ]
             }
@@ -2244,13 +2200,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/job-application/section/1?session={{session}}",
+              "raw": "{{base_url}}/job_application_section/1?session={{session}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "section",
+                "job_application_section",
                 "1"
               ],
               "query": [
@@ -2278,13 +2233,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/section/1",
+              "raw": "{{base_url}}/job_application_section/1",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "section",
+                "job_application_section",
                 "1"
               ]
             }
@@ -2306,13 +2260,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/section/1",
+              "raw": "{{base_url}}/job_application_section/1",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "section",
+                "job_application_section",
                 "1"
               ]
             }
@@ -2334,13 +2287,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/section/1/restore",
+              "raw": "{{base_url}}/job_application_section/1/restore",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "section",
+                "job_application_section",
                 "1",
                 "restore"
               ]
@@ -2363,13 +2315,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/section/1/force-delete",
+              "raw": "{{base_url}}/job_application_section/1/force-delete",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "section",
+                "job_application_section",
                 "1",
                 "force-delete"
               ]
@@ -2397,14 +2348,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/section/item",
+              "raw": "{{base_url}}/job_application_section_item",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "section",
-                "item"
+                "job_application_section_item"
               ]
             }
           },
@@ -2416,14 +2365,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/job-application/section/item?session={{session}}&draw=1&page=1&per_page=5&sort=-id",
+              "raw": "{{base_url}}/job_application_section_item?session={{session}}&draw=1&page=1&per_page=5&sort=-id",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "section",
-                "item"
+                "job_application_section_item"
               ],
               "query": [
                 {
@@ -2443,23 +2390,8 @@
                   "value": "5"
                 },
                 {
-                  "key": "id",
-                  "value": "5",
-                  "disabled": true
-                },
-                {
-                  "key": "search",
-                  "value": "",
-                  "disabled": true
-                },
-                {
                   "key": "sort",
                   "value": "-id"
-                },
-                {
-                  "key": "filter[job_application_section_id]",
-                  "value": "1",
-                  "disabled": true
                 }
               ]
             }
@@ -2472,14 +2404,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/job-application/section/item/1?session={{session}}",
+              "raw": "{{base_url}}/job_application_section_item/1?session={{session}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "section",
-                "item",
+                "job_application_section_item",
                 "1"
               ],
               "query": [
@@ -2507,14 +2437,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/section/item/1",
+              "raw": "{{base_url}}/job_application_section_item/1",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "section",
-                "item",
+                "job_application_section_item",
                 "1"
               ]
             }
@@ -2536,14 +2464,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/section/item/1",
+              "raw": "{{base_url}}/job_application_section_item/1",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "section",
-                "item",
+                "job_application_section_item",
                 "1"
               ]
             }
@@ -2565,14 +2491,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/section/item/1/restore",
+              "raw": "{{base_url}}/job_application_section_item/1/restore",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "section",
-                "item",
+                "job_application_section_item",
                 "1",
                 "restore"
               ]
@@ -2595,14 +2519,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/job-application/section/item/1/force-delete",
+              "raw": "{{base_url}}/job_application_section_item/1/force-delete",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "job-application",
-                "section",
-                "item",
+                "job_application_section_item",
                 "1",
                 "force-delete"
               ]
@@ -2621,12 +2543,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/dashboard?session={{session}}",
+              "raw": "{{base_url}}/dashboard_overview?session={{session}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "dashboard"
+                "dashboard_overview"
               ],
               "query": [
                 {
@@ -2644,48 +2566,17 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/dashboard/latest-activity?session={{session}}",
+              "raw": "{{base_url}}/dashboard_latest_activity?session={{session}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "dashboard",
-                "latest-activity"
+                "dashboard_latest_activity"
               ],
               "query": [
                 {
                   "key": "session",
                   "value": "{{session}}"
-                },
-                {
-                  "key": "draw",
-                  "value": "1",
-                  "disabled": true
-                },
-                {
-                  "key": "page",
-                  "value": "1",
-                  "disabled": true
-                },
-                {
-                  "key": "per_page",
-                  "value": "2",
-                  "disabled": true
-                },
-                {
-                  "key": "search",
-                  "value": "",
-                  "disabled": true
-                },
-                {
-                  "key": "sort",
-                  "value": "-id",
-                  "disabled": true
-                },
-                {
-                  "key": "filter[status]",
-                  "value": "1",
-                  "disabled": true
                 }
               ]
             }
@@ -2698,13 +2589,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/dashboard/recent-cv-access?session={{session}}&draw=1&page=1&per_page=10&sort=-id",
+              "raw": "{{base_url}}/dashboard_recent_cv_access?session={{session}}&draw=1&page=1&per_page=10&sort=-id",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "dashboard",
-                "recent-cv-access"
+                "dashboard_recent_cv_access"
               ],
               "query": [
                 {
@@ -2722,11 +2612,6 @@
                 {
                   "key": "per_page",
                   "value": "10"
-                },
-                {
-                  "key": "search",
-                  "value": "",
-                  "disabled": true
                 },
                 {
                   "key": "sort",
@@ -2757,12 +2642,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/rejection-reason",
+              "raw": "{{base_url}}/rejection_reason",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "rejection-reason"
+                "rejection_reason"
               ]
             }
           },
@@ -2774,12 +2659,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/rejection-reason?session={{session}}&draw=1&page=1&per_page=20&sort=-id",
+              "raw": "{{base_url}}/rejection_reason?session={{session}}&draw=1&page=1&per_page=20&sort=-id",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "rejection-reason"
+                "rejection_reason"
               ],
               "query": [
                 {
@@ -2799,33 +2684,8 @@
                   "value": "20"
                 },
                 {
-                  "key": "id",
-                  "value": "5",
-                  "disabled": true
-                },
-                {
-                  "key": "search",
-                  "value": "",
-                  "disabled": true
-                },
-                {
                   "key": "sort",
                   "value": "-id"
-                },
-                {
-                  "key": "is_active",
-                  "value": "1",
-                  "disabled": true
-                },
-                {
-                  "key": "all",
-                  "value": "true",
-                  "disabled": true
-                },
-                {
-                  "key": "only_trashed",
-                  "value": "true",
-                  "disabled": true
                 }
               ]
             }
@@ -2838,12 +2698,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/rejection-reason/5?session={{session}}",
+              "raw": "{{base_url}}/rejection_reason/5?session={{session}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "rejection-reason",
+                "rejection_reason",
                 "5"
               ],
               "query": [
@@ -2871,12 +2731,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/rejection-reason/5/keywords",
+              "raw": "{{base_url}}/rejection_reason/5/keywords",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "rejection-reason",
+                "rejection_reason",
                 "5",
                 "keywords"
               ]
@@ -2899,12 +2759,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/rejection-reason/1/keywords/remove",
+              "raw": "{{base_url}}/rejection_reason/1/keywords/remove",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "rejection-reason",
+                "rejection_reason",
                 "1",
                 "keywords",
                 "remove"
@@ -2928,12 +2788,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/rejection-reason/11",
+              "raw": "{{base_url}}/rejection_reason/11",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "rejection-reason",
+                "rejection_reason",
                 "11"
               ]
             }
@@ -2955,12 +2815,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/rejection-reason/1",
+              "raw": "{{base_url}}/rejection_reason/1",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "rejection-reason",
+                "rejection_reason",
                 "1"
               ]
             }
@@ -2982,12 +2842,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/rejection-reason/1/restore",
+              "raw": "{{base_url}}/rejection_reason/1/restore",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "rejection-reason",
+                "rejection_reason",
                 "1",
                 "restore"
               ]
@@ -3010,12 +2870,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/rejection-reason/1/force-delete",
+              "raw": "{{base_url}}/rejection_reason/1/force-delete",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "rejection-reason",
+                "rejection_reason",
                 "1",
                 "force-delete"
               ]
@@ -3238,13 +3098,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/notification/device?session={{session}}",
+              "raw": "{{base_url}}/notification_device?session={{session}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "notification",
-                "device"
+                "notification_device"
               ],
               "query": [
                 {
@@ -3271,13 +3130,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/notification/device/sync",
+              "raw": "{{base_url}}/notification_device/sync",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "notification",
-                "device",
+                "notification_device",
                 "sync"
               ]
             }
@@ -3299,13 +3157,12 @@
               }
             },
             "url": {
-              "raw": "{{base_url}}/notification/device/revoke",
+              "raw": "{{base_url}}/notification_device/revoke",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "notification",
-                "device",
+                "notification_device",
                 "revoke"
               ]
             }
@@ -4510,6 +4367,11 @@
     {
       "key": "session",
       "value": ""
+    },
+    {
+      "key": "refresh_token",
+      "value": "",
+      "type": "string"
     },
     {
       "key": "queue_secret",
