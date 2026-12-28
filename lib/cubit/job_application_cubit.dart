@@ -145,19 +145,53 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
     }
   }
 
+  bool _matchesSearchFilter(JobApplicationModel item) {
+    final query = _search.trim().toLowerCase();
+    if (query.isEmpty) return true;
+    final position = (item.position ?? '').toLowerCase();
+    final companyName = (item.company?.name ?? '').toLowerCase();
+    final jobIdentity = (item.jobIdentity ?? '').toLowerCase();
+    final location = (item.location ?? '').toLowerCase();
+    return position.contains(query) ||
+        companyName.contains(query) ||
+        jobIdentity.contains(query) ||
+        location.contains(query);
+  }
+
   Future<ApiReturnValueModel<JobApplicationModel>> createJobApplication(
     JobApplicationModel payload,
   ) async {
     final result = await JobApplicationService().create(payload);
     if (result.status == true && !isClosed) {
-      await fetch(
-        page: '1',
-        perPage: _perPage,
-        search: _search,
-        gateStatus: _gateStatus,
-        onlyTrashed: _onlyTrashed,
-        silent: true,
-      );
+      final created = result.data;
+      final currentState = state;
+      if (created != null && currentState is JobApplicationSuccess) {
+        if (!_onlyTrashed &&
+            _matchesGateFilter(created) &&
+            _matchesSearchFilter(created)) {
+          final exists =
+              created.id != null &&
+              currentState.data.any((item) => item.id == created.id);
+          if (!exists) {
+            emit(
+              JobApplicationSuccess(
+                [created, ...currentState.data],
+                isNextPage: currentState.isNextPage,
+                onlyTrashed: currentState.onlyTrashed,
+              ),
+            );
+          }
+        }
+      } else {
+        await fetch(
+          page: '1',
+          perPage: _perPage,
+          search: _search,
+          gateStatus: _gateStatus,
+          onlyTrashed: _onlyTrashed,
+          silent: true,
+        );
+      }
     }
     return result;
   }
@@ -168,14 +202,58 @@ class JobApplicationCubit extends Cubit<JobApplicationState> {
   ) async {
     final result = await JobApplicationService().update(id, payload);
     if (result.status == true && !isClosed) {
-      await fetch(
-        page: '1',
-        perPage: _perPage,
-        search: _search,
-        gateStatus: _gateStatus,
-        onlyTrashed: _onlyTrashed,
-        silent: true,
-      );
+      final currentState = state;
+      final returned = result.data;
+      if (currentState is JobApplicationSuccess) {
+        JobApplicationModel? existing;
+        for (final item in currentState.data) {
+          if (item.id == id) {
+            existing = item;
+            break;
+          }
+        }
+        if (returned != null) {
+          final merged = existing == null
+              ? returned
+              : returned.copyWith(
+                  id: returned.id ?? existing.id,
+                  company: returned.company ?? existing.company,
+                  jobApplicationActivities:
+                      (returned.jobApplicationActivities != null &&
+                          returned.jobApplicationActivities!.isNotEmpty)
+                      ? returned.jobApplicationActivities
+                      : existing.jobApplicationActivities,
+                  jobApplicationSections:
+                      (returned.jobApplicationSections != null &&
+                          returned.jobApplicationSections!.isNotEmpty)
+                      ? returned.jobApplicationSections
+                      : existing.jobApplicationSections,
+                );
+          syncUpdatedItem(merged);
+        } else if (existing != null) {
+          final merged = existing.copyWith(
+            companyId: payload.companyId ?? existing.companyId,
+            position: payload.position ?? existing.position,
+            jobType: payload.jobType ?? existing.jobType,
+            location: payload.location ?? existing.location,
+            source: payload.source ?? existing.source,
+            applyIn: payload.applyIn ?? existing.applyIn,
+            appliedAt: payload.appliedAt ?? existing.appliedAt,
+            salary: payload.salary ?? existing.salary,
+            notes: payload.notes ?? existing.notes,
+          );
+          syncUpdatedItem(merged);
+        }
+      } else if (returned != null) {
+        await fetch(
+          page: '1',
+          perPage: _perPage,
+          search: _search,
+          gateStatus: _gateStatus,
+          onlyTrashed: _onlyTrashed,
+          silent: true,
+        );
+      }
     }
     return result;
   }

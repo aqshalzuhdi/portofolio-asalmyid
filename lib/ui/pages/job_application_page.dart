@@ -212,12 +212,9 @@ class _JobApplicationPageState extends State<JobApplicationPage> {
   }
 
   Future<void> _openForm([JobApplicationModel? application]) async {
-    final result = await Get.to<bool>(
+    await Get.to<bool>(
       () => JobApplicationFormPage(jobApplication: application),
     );
-    if (result == true && mounted) {
-      _onRefresh();
-    }
   }
 
   Future<void> _openDetail(JobApplicationModel application) async {
