@@ -60,7 +60,7 @@ function middlewareAuth(requestObject, isPost) {
 
     var sessionIndex = headers.indexOf("session");
     if (sessionIndex === -1) {
-        return failResponse("Internal error: column 'session' not found.", 500);
+        return failResponse("Authentication service error. Please try again later.", 500);
     }
 
     var deletedAtIndex = headers.indexOf("deleted_at");

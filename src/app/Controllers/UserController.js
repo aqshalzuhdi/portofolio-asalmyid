@@ -78,7 +78,7 @@ class UserController extends Controller {
         const targetId = this._resolveTargetId(request, id, data);
 
         if (targetId === undefined || targetId === null || targetId === "") {
-            return failResponse("User ID is required.", 422);
+            return failResponse("Please select a user first.", 422);
         }
 
         const user = User.find(targetId);
@@ -118,7 +118,7 @@ class UserController extends Controller {
         const targetId = this._resolveTargetId(request, id, nested);
 
         if (targetId === undefined || targetId === null || targetId === "") {
-            return failResponse("User ID is required.", 422);
+            return failResponse("Please select a user first.", 422);
         }
 
         const user = User.find(targetId);
@@ -134,7 +134,7 @@ class UserController extends Controller {
         const targetId = this._resolveTargetId(request, id, nested);
 
         if (targetId === undefined || targetId === null || targetId === "") {
-            return failResponse("User ID is required.", 422);
+            return failResponse("Please select a user first.", 422);
         }
 
         const user = User.onlyTrashed().find(targetId);
@@ -150,7 +150,7 @@ class UserController extends Controller {
         const targetId = this._resolveTargetId(request, id, nested);
 
         if (targetId === undefined || targetId === null || targetId === "") {
-            return failResponse("User ID is required.", 422);
+            return failResponse("Please select a user first.", 422);
         }
 
         const user = User.withTrashed().find(targetId);
